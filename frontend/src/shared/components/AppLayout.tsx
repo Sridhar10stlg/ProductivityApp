@@ -29,6 +29,8 @@ import GridViewIcon from '@mui/icons-material/GridView';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import CodeIcon from '@mui/icons-material/Code';
 import SettingsIcon from '@mui/icons-material/Settings';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
+import InsightsIcon from '@mui/icons-material/Insights';
 
 const DRAWER_WIDTH = 240;
 
@@ -70,6 +72,20 @@ const modules: ModuleConfig[] = [
       { label: 'Weekly', icon: <ViewWeekIcon />, path: '/streaks/weekly' },
       { label: 'LeetCode', icon: <CodeIcon />, path: '/streaks/leetcode' },
       { label: 'Settings', icon: <SettingsIcon />, path: '/streaks/settings' },
+    ],
+  },
+  {
+    key: 'ibs',
+    label: 'IBS Tracker',
+    icon: <MonitorHeartIcon />,
+    color: '#00897b',
+    basePath: '/ibs',
+    ready: true,
+    subItems: [
+      { label: 'Today', icon: <TodayIcon />, path: '/ibs' },
+      { label: 'Calendar', icon: <CalendarMonthIcon />, path: '/ibs/calendar' },
+      { label: 'Trends', icon: <InsightsIcon />, path: '/ibs/trends' },
+      { label: 'Settings', icon: <SettingsIcon />, path: '/ibs/settings' },
     ],
   },
   {

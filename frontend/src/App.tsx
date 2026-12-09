@@ -13,6 +13,10 @@ import { StreaksWeeklyPage } from './modules/streaks/pages/StreaksWeeklyPage';
 import { HabitDetailPage } from './modules/streaks/pages/HabitDetailPage';
 import { LeetCodePage } from './modules/streaks/pages/LeetCodePage';
 import { StreaksSettingsPage } from './modules/streaks/pages/StreaksSettingsPage';
+import { IbsTodayPage } from './modules/ibs/pages/IbsTodayPage';
+import { IbsCalendarPage } from './modules/ibs/pages/IbsCalendarPage';
+import { IbsTrendsPage } from './modules/ibs/pages/IbsTrendsPage';
+import { IbsSettingsPage } from './modules/ibs/pages/IbsSettingsPage';
 
 function App() {
   return (
@@ -31,6 +35,10 @@ function App() {
         <Route path="/streaks/habit/:id" element={<HabitDetailPage />} />
         <Route path="/streaks/leetcode" element={<LeetCodePage />} />
         <Route path="/streaks/settings" element={<StreaksSettingsPage />} />
+        <Route path="/ibs" element={<IbsTodayPage />} />
+        <Route path="/ibs/calendar" element={<IbsCalendarPage />} />
+        <Route path="/ibs/trends" element={<IbsTrendsPage />} />
+        <Route path="/ibs/settings" element={<IbsSettingsPage />} />
       </Routes>
     </AppLayout>
   );

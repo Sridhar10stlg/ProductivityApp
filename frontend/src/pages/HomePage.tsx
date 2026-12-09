@@ -4,6 +4,7 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import TableChartIcon from '@mui/icons-material/TableChart';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 
 const modules = [
   {
@@ -20,6 +21,14 @@ const modules = [
     icon: <WhatshotIcon sx={{ fontSize: 48 }} />,
     color: '#f57c00',
     path: '/streaks',
+    ready: true,
+  },
+  {
+    title: 'IBS Tracker',
+    description: 'Log meals, movements and how each day felt, and spot patterns over time. Tracking, not medical advice.',
+    icon: <MonitorHeartIcon sx={{ fontSize: 48 }} />,
+    color: '#00897b',
+    path: '/ibs',
     ready: true,
   },
   {

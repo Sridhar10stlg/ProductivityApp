@@ -13,6 +13,8 @@ Single user, no authentication, runs entirely on localhost.
   worklog grid
 - **Daily Streaks** — a habit tracker with phases, a daily check-in, streak chains, a weekly review,
   a LeetCode log and Excel import/export; habits, phases and thresholds are editable in-app
+- **IBS Tracker** — a gut-health log: daily status, movements on the Bristol scale, meals with trigger tags,
+  a calendar, trend charts and trigger insights (tracking, not medical advice)
 
 ## Tech Stack
 
@@ -226,8 +228,18 @@ All endpoints are versioned under `/api/v1`.
 | POST | `/tasks/data/import` | PDF (Microsoft To-Do print export), Excel, JSON, CSV |
 | POST | `/worklog/data/import` | Excel, JSON, CSV |
 | GET/POST | `/streaks/data/export`, `/streaks/data/import` | Excel (habit tracker workbook) |
+| GET/POST | `/ibs/data/export`, `/ibs/data/import` | JSON (IBS tracker backup, safe to re-import) |
 
 Uploads are capped at 10MB and held in memory (never written to disk).
+
+### IBS Tracker
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/ibs/reference` | The 7 Bristol types (single source of truth) |
+| GET/PUT | `/ibs/days`, `/ibs/days/:date` | Days with movements, meals, computed gut score; set status, reason, flags |
+| POST/PUT/DELETE | `/ibs/movements`, `/ibs/meals`, `/ibs/triggers` (and `/:id`) | Log entries and trigger tags |
+| GET | `/ibs/summary`, `/ibs/bristol`, `/ibs/insights` | Status streak and counts, Bristol charts and stats, trigger insights |
 
 ### Streaks
 

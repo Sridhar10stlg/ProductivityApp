@@ -14,6 +14,8 @@ import { worklogImportExportRoutes } from './modules/worklog/worklogImportExport
 import { streaksRoutes } from './modules/streaks/streaks.routes';
 import { leetCodeRoutes } from './modules/streaks/leetcode.routes';
 import { streaksImportExportRoutes } from './modules/streaks/streaksImportExport.routes';
+import { ibsRoutes } from './modules/ibs/ibs.routes';
+import { ibsImportExportRoutes } from './modules/ibs/ibsImportExport.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -41,6 +43,10 @@ app.use('/api/v1/worklog', worklogRoutes);
 app.use('/api/v1/streaks/data', streaksImportExportRoutes);
 app.use('/api/v1/streaks/leetcode', leetCodeRoutes);
 app.use('/api/v1/streaks', streaksRoutes);
+
+// API Routes — IBS Tracker (/data before the base path)
+app.use('/api/v1/ibs/data', ibsImportExportRoutes);
+app.use('/api/v1/ibs', ibsRoutes);
 
 // Health check
 app.get('/api/health', (_req, res) => {
