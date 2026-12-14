@@ -42,12 +42,22 @@ const DEFAULT_TRIGGERS: { name: string; category: string }[] = [
   { name: 'Gluten', category: 'FOOD' },
   { name: 'Onion and garlic', category: 'FOOD' },
   { name: 'Spicy food', category: 'FOOD' },
+  { name: 'Outside food', category: 'FOOD' },
+  { name: 'Fast food', category: 'FOOD' },
   { name: 'Fatty or fried food', category: 'FOOD' },
   { name: 'Sweeteners', category: 'FOOD' },
   { name: 'Large meal', category: 'OTHER' },
   { name: 'Late meal', category: 'OTHER' },
   { name: 'Caffeine', category: 'DRINK' },
   { name: 'Alcohol', category: 'DRINK' },
+  { name: 'Beans and lentils', category: 'FOOD' },
+  { name: 'Maida or refined wheat', category: 'FOOD' },
+  { name: 'Raw salad', category: 'FOOD' },
+  { name: 'Carbonated drinks', category: 'DRINK' },
+  { name: 'Skipped meal', category: 'OTHER' },
+  { name: 'Poor sleep', category: 'OTHER' },
+  { name: 'High stress', category: 'OTHER' },
+  { name: 'Travel or routine change', category: 'OTHER' },
 ];
 
 let defaultsReady = false;
