@@ -3,7 +3,7 @@ import SentimentSatisfiedIcon from '@mui/icons-material/SentimentSatisfied';
 import SentimentDissatisfiedIcon from '@mui/icons-material/SentimentDissatisfied';
 import SickIcon from '@mui/icons-material/Sick';
 import type { ReactElement } from 'react';
-import type { BristolBand, GutBand, MealKind, RedFlag, SickReason, Status } from '../types/ibs.types';
+import type { BristolBand, GutBand, HabitAuto, MealKind, RedFlag, SickReason, Status } from '../types/ibs.types';
 
 // ─── Daily status ───────────────────────────────────────────
 // Colours are green, light green, amber and red as asked, but colour is never the only signal: every
@@ -85,3 +85,11 @@ export const RED_FLAG_LABEL: Record<RedFlag, string> = {
 export const DISCLAIMER = 'Tracking, not medical advice. This log helps you spot patterns and never diagnoses anything.';
 export const RED_FLAG_HINT =
   'These have shown up several times recently. If they keep happening, consider speaking to a doctor.';
+
+// What makes an automatic food habit tick (worked out from the meal log; the tag names match the backend rules)
+export const HABIT_AUTO_LABEL: Record<HabitAuto, string> = {
+  ALL_MEALS: 'Ticked when breakfast, lunch and dinner are all logged',
+  EARLY_DINNER: 'Ticked when dinner is logged before 8 pm',
+  NO_OUTSIDE_FOOD: 'Ticked when meals are logged and none is tagged Outside food or Fast food',
+  NO_SPICY_OILY: 'Ticked when meals are logged and none is tagged Spicy food, Oily food or Fatty or fried food',
+};

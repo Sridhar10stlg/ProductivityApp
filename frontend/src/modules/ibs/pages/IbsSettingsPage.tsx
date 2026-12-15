@@ -28,6 +28,7 @@ import { PageHeader } from '../../../shared/components/PageHeader';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { Disclaimer } from '../components/Notes';
+import { HABIT_AUTO_LABEL } from '../utils/ibsStyle';
 import {
   useCreateHabitMutation,
   useCreateTriggerMutation,
@@ -39,7 +40,7 @@ import {
   useUpdateHabitMutation,
   useUpdateTriggerMutation,
 } from '../store/ibsApi';
-import type { Habit, IbsImportResult, TriggerCategory, TriggerTag } from '../types/ibs.types';
+import type { Habit, HabitAuto, IbsImportResult, TriggerCategory, TriggerTag } from '../types/ibs.types';
 
 const CATEGORIES: TriggerCategory[] = ['FOOD', 'DRINK', 'OTHER'];
 const CATEGORY_LABEL: Record<TriggerCategory, string> = { FOOD: 'Food', DRINK: 'Drink', OTHER: 'Other' };
@@ -53,6 +54,7 @@ export function IbsSettingsPage() {
   const [updateHabit] = useUpdateHabitMutation();
   const [deleteHabit] = useDeleteHabitMutation();
   const [newHabit, setNewHabit] = useState('');
+  const [newHabitAuto, setNewHabitAuto] = useState<HabitAuto | ''>('');
   const [editingHabit, setEditingHabit] = useState<{ id: number; name: string } | null>(null);
   const [deleteHabitTarget, setDeleteHabitTarget] = useState<Habit | null>(null);
   const [habitError, setHabitError] = useState<string | null>(null);
@@ -100,8 +102,9 @@ export function IbsSettingsPage() {
     if (!newHabit.trim()) return;
     setHabitError(null);
     try {
-      await createHabit({ name: newHabit.trim() }).unwrap();
+      await createHabit({ name: newHabit.trim(), auto: newHabitAuto || null }).unwrap();
       setNewHabit('');
+      setNewHabitAuto('');
     } catch (e) {
       setHabitError(errorText(e, 'Could not add the habit.'));
     }
@@ -224,18 +227,31 @@ export function IbsSettingsPage() {
             <CardContent>
               <Typography variant="h6" fontWeight={700}>Food habits</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                The daily checklist on the Today page. Tick what you did; more ticks is better. Archive a habit to hide it from the
+                The daily checklist on the Today page. Tick what you did; more ticks is better. Habits marked Auto tick themselves from your meal log, and you can still change any day by hand. Archive a habit to hide it from the
                 checklist without losing its history.
               </Typography>
-              <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+              <Box sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                 <TextField
                   size="small"
                   label="New habit"
                   value={newHabit}
                   onChange={(e) => setNewHabit(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addHabit()}
-                  sx={{ flex: 1 }}
+                  sx={{ flex: 1, minWidth: 180 }}
                 />
+                <TextField
+                  select
+                  size="small"
+                  label="Ticked"
+                  value={newHabitAuto}
+                  onChange={(e) => setNewHabitAuto(e.target.value as HabitAuto | '')}
+                  sx={{ minWidth: 190 }}
+                >
+                  <MenuItem value="">By hand</MenuItem>
+                  {(Object.keys(HABIT_AUTO_LABEL) as HabitAuto[]).map((k) => (
+                    <MenuItem key={k} value={k}>Automatic: {HABIT_AUTO_LABEL[k].replace('Ticked when ', '')}</MenuItem>
+                  ))}
+                </TextField>
                 <Button variant="contained" startIcon={<AddIcon />} onClick={addHabit} disabled={!newHabit.trim()}>Add</Button>
               </Box>
               {habitError && <Alert severity="error" sx={{ mb: 1 }}>{habitError}</Alert>}
@@ -273,7 +289,16 @@ export function IbsSettingsPage() {
                     ) : (
                       <ListItemText
                         sx={{ pr: 22 }}
-                        primary={h.name}
+                        primary={
+                          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+                            {h.name}
+                            {h.auto && (
+                              <Tooltip title={HABIT_AUTO_LABEL[h.auto]}>
+                                <Chip size="small" variant="outlined" label="Auto" sx={{ height: 20 }} />
+                              </Tooltip>
+                            )}
+                          </Box>
+                        }
                         secondary={`${h.last7} of the last 7 days · ${h.last30} of the last 30`}
                       />
                     )}

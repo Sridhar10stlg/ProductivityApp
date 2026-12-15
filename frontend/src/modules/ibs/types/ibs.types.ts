@@ -56,11 +56,16 @@ export interface Meal {
   triggers: TriggerRef[];
 }
 
+export type HabitAuto = 'ALL_MEALS' | 'EARLY_DINNER' | 'NO_OUTSIDE_FOOD' | 'NO_SPICY_OILY';
+
 export interface DayHabit {
   id: number;
   name: string;
   archived: boolean;
+  auto: HabitAuto | null;
   done: boolean;
+  autoValue: boolean | null; // what the meal rule says (automatic habits only)
+  overridden: boolean; // changed by hand for this day
 }
 
 export interface Habit {
@@ -68,6 +73,7 @@ export interface Habit {
   name: string;
   archived: boolean;
   sortOrder: number;
+  auto: HabitAuto | null;
   last7: number;
   last30: number;
   total: number;

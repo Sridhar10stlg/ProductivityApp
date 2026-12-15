@@ -1,5 +1,6 @@
-import { Box, Card, CardContent, Checkbox, FormControlLabel, LinearProgress, Typography } from '@mui/material';
+import { Box, Card, CardContent, Checkbox, Chip, FormControlLabel, LinearProgress, Tooltip, Typography } from '@mui/material';
 import { useSetHabitCheckMutation } from '../store/ibsApi';
+import { HABIT_AUTO_LABEL } from '../utils/ibsStyle';
 import type { IbsDay } from '../types/ibs.types';
 
 // The day's food habits as a checklist. A tick means done; an untick clears it. Progress is shown as a count
@@ -39,7 +40,20 @@ export function HabitChecklist({ day }: { day: IbsDay }) {
                 onChange={(e) => setCheck({ date: day.date, habitId: h.id, done: e.target.checked })}
               />
             }
-            label={h.archived ? `${h.name} (archived)` : h.name}
+            label={
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+                {h.archived ? `${h.name} (archived)` : h.name}
+                {h.auto && (
+                  <Tooltip
+                    title={`${HABIT_AUTO_LABEL[h.auto]}. The meal log says: ${h.autoValue ? 'ticked' : 'not ticked'}.${
+                      h.overridden ? ' You changed this day; set it back to match the meal log to return to automatic.' : ' Tick or untick it to change it for this day.'
+                    }`}
+                  >
+                    <Chip size="small" variant={h.overridden ? 'filled' : 'outlined'} label={h.overridden ? 'Edited' : 'Auto'} sx={{ height: 20 }} />
+                  </Tooltip>
+                )}
+              </Box>
+            }
           />
         ))}
       </Box>

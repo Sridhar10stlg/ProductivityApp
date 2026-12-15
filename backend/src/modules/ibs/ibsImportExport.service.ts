@@ -1,5 +1,6 @@
 import prisma from '../../shared/db/prisma';
 import { normText, splitNewAndDuplicate } from '../../shared/utils/dedupe';
+import type { HabitAuto } from './ibs.engine';
 import { ensureDefaults } from './ibs.service';
 import { importFileSchema } from './ibs.types';
 
@@ -23,8 +24,8 @@ export async function exportJson() {
     version: 1,
     exportedAt: new Date().toISOString(),
     triggers: triggers.map((t) => ({ name: t.name, category: t.category })),
-    habits: habits.map((h) => ({ name: h.name, archived: h.archived })),
-    habitChecks: checks.map((c) => ({ date: c.date, habit: c.habit.name })),
+    habits: habits.map((h) => ({ name: h.name, archived: h.archived, auto: h.auto })),
+    habitChecks: checks.map((c) => ({ date: c.date, habit: c.habit.name, done: c.done })),
     days: days.map((d) => ({
       date: d.date,
       status: d.status,
@@ -114,24 +115,24 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
 
       // 1b. Food habits: create the missing ones (including names that only appear on checks), then add the ticks
       const habitIdByName = new Map((await tx.ibsHabit.findMany()).map((h) => [h.name.toLowerCase(), h.id]));
-      const habitWanted = new Map<string, { name: string; archived: boolean }>();
-      for (const h of file.habits) habitWanted.set(h.name.toLowerCase(), { name: h.name, archived: h.archived ?? false });
-      for (const c of file.habitChecks) if (!habitWanted.has(c.habit.toLowerCase())) habitWanted.set(c.habit.toLowerCase(), { name: c.habit, archived: false });
+      const habitWanted = new Map<string, { name: string; archived: boolean; auto: HabitAuto | null }>();
+      for (const h of file.habits) habitWanted.set(h.name.toLowerCase(), { name: h.name, archived: h.archived ?? false, auto: h.auto ?? null });
+      for (const c of file.habitChecks) if (!habitWanted.has(c.habit.toLowerCase())) habitWanted.set(c.habit.toLowerCase(), { name: c.habit, archived: false, auto: null });
       let nextOrder = ((await tx.ibsHabit.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
       for (const [lower, h] of habitWanted) {
         if (habitIdByName.has(lower)) continue;
-        const created = await tx.ibsHabit.create({ data: { name: h.name, archived: h.archived, sortOrder: nextOrder++ } });
+        const created = await tx.ibsHabit.create({ data: { name: h.name, archived: h.archived, auto: h.auto, sortOrder: nextOrder++ } });
         habitIdByName.set(lower, created.id);
         result.habitsCreated++;
       }
       if (file.habitChecks.length) {
         const existingChecks = new Set((await tx.ibsHabitCheck.findMany()).map((c) => `${c.date}|${c.habitId}`));
-        const fresh: { date: string; habitId: number }[] = [];
+        const fresh: { date: string; habitId: number; done: boolean }[] = [];
         for (const c of file.habitChecks) {
           const habitId = habitIdByName.get(c.habit.toLowerCase());
           if (habitId === undefined || existingChecks.has(`${c.date}|${habitId}`)) continue;
           existingChecks.add(`${c.date}|${habitId}`);
-          fresh.push({ date: c.date, habitId });
+          fresh.push({ date: c.date, habitId, done: c.done ?? true });
         }
         if (fresh.length) await tx.ibsHabitCheck.createMany({ data: fresh });
         result.habitChecksAdded = fresh.length;

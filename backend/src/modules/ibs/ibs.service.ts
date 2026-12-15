@@ -6,11 +6,14 @@ import {
   SickReason,
   Status,
   addDays,
+  AutoMeal,
+  autoHabitDone,
   bristolStats,
   dateRange,
   dayBristolValue,
   dayRedFlags,
   disagrees,
+  HabitAuto,
   gutScore,
   isNonIbsDay,
   RED_FLAG_MIN_DAYS,
@@ -64,15 +67,16 @@ const DEFAULT_TRIGGERS: { name: string; category: string }[] = [
 ];
 
 // Daily food habits: each one is a thing to do (ticked = done), so more ticks is better.
-export const DEFAULT_HABITS = [
-  'Home-cooked food only',
-  'Ate meals on time',
-  'Light, early dinner',
-  'No spicy or oily food',
-  'No outside or fast food',
-  'Drank enough water',
-  'Ate slowly, no screens',
-  'Walked after a meal',
+export const DEFAULT_HABITS: { name: string; auto?: HabitAuto }[] = [
+  { name: 'Home-cooked food only' },
+  { name: 'Ate meals on time' },
+  { name: 'Did not skip a meal', auto: 'ALL_MEALS' },
+  { name: 'Light, early dinner', auto: 'EARLY_DINNER' },
+  { name: 'No spicy or oily food', auto: 'NO_SPICY_OILY' },
+  { name: 'No outside or fast food', auto: 'NO_OUTSIDE_FOOD' },
+  { name: 'Drank enough water' },
+  { name: 'Ate slowly, no screens' },
+  { name: 'Walked after a meal' },
 ];
 
 let defaultsReady = false;
@@ -84,7 +88,7 @@ export async function ensureDefaults() {
     await prisma.ibsTrigger.createMany({ data: DEFAULT_TRIGGERS });
   }
   if ((await prisma.ibsHabit.count()) === 0) {
-    await prisma.ibsHabit.createMany({ data: DEFAULT_HABITS.map((name, i) => ({ name, sortOrder: i })) });
+    await prisma.ibsHabit.createMany({ data: DEFAULT_HABITS.map((h, i) => ({ name: h.name, auto: h.auto ?? null, sortOrder: i })) });
   }
   defaultsReady = true;
 }
@@ -146,14 +150,43 @@ interface HabitRow {
   name: string;
   archived: boolean;
   sortOrder: number;
+  auto: string | null;
+}
+
+const toAutoMeal = (m: MealRow): AutoMeal => ({ kind: m.kind, time: m.time, tags: m.triggers.map((t) => t.trigger.name) });
+
+interface HabitState {
+  done: boolean;
+  autoValue: boolean | null; // what the rule says for an automatic habit, otherwise null
+  overridden: boolean; // an automatic habit the user changed by hand for this day
+}
+
+// How each habit stands on a date. A manual habit is done when it has a tick row. An automatic habit follows its
+// meal rule unless the user changed it by hand that day (a row, with done = true or false, then wins).
+function habitStates(habits: HabitRow[], rows: { habitId: number; done: boolean }[], meals: AutoMeal[]) {
+  const byHabit = new Map(rows.map((r) => [r.habitId, r.done]));
+  const states = new Map<number, HabitState>();
+  for (const h of habits) {
+    const row = byHabit.get(h.id);
+    if (h.auto) {
+      const autoValue = autoHabitDone(h.auto as HabitAuto, meals);
+      states.set(h.id, { done: row ?? autoValue, autoValue, overridden: row !== undefined });
+    } else {
+      states.set(h.id, { done: row === true, autoValue: null, overridden: false });
+    }
+  }
+  return states;
 }
 
 // The checklist for one day: every active habit, plus an archived one only if it was ticked that day.
-function habitView(habits: HabitRow[], doneIds: Set<number>) {
+function habitView(habits: HabitRow[], states: Map<number, HabitState>) {
   return habits
-    .filter((h) => !h.archived || doneIds.has(h.id))
+    .filter((h) => !h.archived || states.get(h.id)?.done)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((h) => ({ id: h.id, name: h.name, archived: h.archived, done: doneIds.has(h.id) }));
+    .map((h) => {
+      const st = states.get(h.id) as HabitState;
+      return { id: h.id, name: h.name, archived: h.archived, auto: (h.auto as HabitAuto | null) ?? null, done: st.done, autoValue: st.autoValue, overridden: st.overridden };
+    });
 }
 
 function assembleDay(
@@ -162,11 +195,11 @@ function assembleDay(
   movements: MovementRow[],
   meals: MealRow[],
   habits: HabitRow[],
-  doneIds: Set<number>
+  states: Map<number, HabitState>
 ) {
   const fields = dayFields(date, row);
   const gut = gutScore(fields, movements);
-  const habitList = habitView(habits, doneIds);
+  const habitList = habitView(habits, states);
   return {
     ...fields,
     habits: habitList,
@@ -180,7 +213,7 @@ function assembleDay(
     disagrees: disagrees(fields.status, fields.sickReason, gut.band),
     redFlags: dayRedFlags(fields, movements),
     excludedFromInsights: isNonIbsDay(fields.sickReason),
-    hasData: !!row || movements.length > 0 || meals.length > 0 || doneIds.size > 0,
+    hasData: !!row || movements.length > 0 || meals.length > 0 || Array.from(states.values()).some((st) => st.done),
   };
 }
 
@@ -199,7 +232,8 @@ export async function getDays(from: string, to: string) {
     prisma.ibsHabit.findMany(),
     prisma.ibsHabitCheck.findMany({ where: { date: { gte: from, lte: to } } }),
   ]);
-  const doneOn = (date: string) => new Set(checks.filter((c) => c.date === date).map((c) => c.habitId));
+  const statesOn = (date: string, dayMeals: MealRow[]) =>
+    habitStates(habits, checks.filter((c) => c.date === date), dayMeals.map(toAutoMeal));
   const dates = new Set<string>([
     ...dayRows.map((d) => d.date),
     ...movements.map((m) => m.date),
@@ -215,7 +249,7 @@ export async function getDays(from: string, to: string) {
         movements.filter((m) => m.date === date),
         meals.filter((m) => m.date === date),
         habits,
-        doneOn(date)
+        statesOn(date, meals.filter((m) => m.date === date))
       )
     );
 }
@@ -230,7 +264,7 @@ export async function getDay(date: string) {
     prisma.ibsHabit.findMany(),
     prisma.ibsHabitCheck.findMany({ where: { date } }),
   ]);
-  return assembleDay(date, row, movements, meals, habits, new Set(checks.map((c) => c.habitId)));
+  return assembleDay(date, row, movements, meals, habits, habitStates(habits, checks, meals.map(toAutoMeal)));
 }
 
 // ─── Manual daily marks ─────────────────────────────────────
@@ -371,12 +405,20 @@ export async function deleteTrigger(id: number) {
 
 // ─── Food habits ────────────────────────────────────────────
 
-// Ticks or clears one habit on one day. A row means done; no row means not done.
+// Ticks or clears one habit on one day. For a manual habit a row means done and no row means not done. An automatic
+// habit starts from its meal rule; changing it to something else stores an override, and changing it back to what the
+// rule says removes the override again.
 export async function setHabitCheck(date: string, habitId: number, done: boolean) {
   const habit = await prisma.ibsHabit.findUnique({ where: { id: habitId } });
   if (!habit) throw new Error('Habit not found');
-  if (done) {
-    await prisma.ibsHabitCheck.upsert({ where: { date_habitId: { date, habitId } }, update: {}, create: { date, habitId } });
+  const key = { date_habitId: { date, habitId } };
+  if (habit.auto) {
+    const meals = await loadMeals(date, date);
+    const ruleSays = autoHabitDone(habit.auto as HabitAuto, meals.map(toAutoMeal));
+    if (done === ruleSays) await prisma.ibsHabitCheck.deleteMany({ where: { date, habitId } });
+    else await prisma.ibsHabitCheck.upsert({ where: key, update: { done }, create: { date, habitId, done } });
+  } else if (done) {
+    await prisma.ibsHabitCheck.upsert({ where: key, update: { done: true }, create: { date, habitId, done: true } });
   } else {
     await prisma.ibsHabitCheck.deleteMany({ where: { date, habitId } });
   }
@@ -389,20 +431,33 @@ export async function listHabits() {
   const today = todayString();
   const from30 = addDays(today, -29);
   const from7 = addDays(today, -6);
-  const [habits, checks, totals] = await Promise.all([
+  const [habits, checks, totals, meals] = await Promise.all([
     prisma.ibsHabit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     prisma.ibsHabitCheck.findMany({ where: { date: { gte: from30, lte: today } } }),
     prisma.ibsHabitCheck.groupBy({ by: ['habitId'], _count: { _all: true } }),
+    prisma.ibsMeal.findMany({ where: { date: { gte: from30, lte: today } }, include: { triggers: { include: { trigger: true } } } }),
   ]);
-  return habits.map((h) => ({
-    id: h.id,
-    name: h.name,
-    archived: h.archived,
-    sortOrder: h.sortOrder,
-    last7: checks.filter((c) => c.habitId === h.id && c.date >= from7).length,
-    last30: checks.filter((c) => c.habitId === h.id).length,
-    total: totals.find((t) => t.habitId === h.id)?._count._all ?? 0,
-  }));
+  // The days of the last 30 on which a habit counts as done (an automatic one: its rule, unless changed by hand that day)
+  const doneDays = (h: (typeof habits)[number]) => {
+    if (!h.auto) return checks.filter((c) => c.habitId === h.id && c.done).map((c) => c.date);
+    return dateRange(from30, today).filter((d) => {
+      const row = checks.find((c) => c.habitId === h.id && c.date === d);
+      return row ? row.done : autoHabitDone(h.auto as HabitAuto, meals.filter((m) => m.date === d).map(toAutoMeal));
+    });
+  };
+  return habits.map((h) => {
+    const days = doneDays(h);
+    return {
+      id: h.id,
+      name: h.name,
+      archived: h.archived,
+      sortOrder: h.sortOrder,
+      auto: (h.auto as HabitAuto | null) ?? null,
+      last7: days.filter((d) => d >= from7).length,
+      last30: days.length,
+      total: totals.find((t) => t.habitId === h.id)?._count._all ?? 0,
+    };
+  });
 }
 
 async function assertUniqueHabit(name: string, exceptId?: number) {
@@ -416,7 +471,7 @@ export async function createHabit(data: CreateHabitInput) {
   await ensureDefaults();
   await assertUniqueHabit(data.name);
   const last = await prisma.ibsHabit.aggregate({ _max: { sortOrder: true } });
-  return prisma.ibsHabit.create({ data: { name: data.name, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+  return prisma.ibsHabit.create({ data: { name: data.name, auto: data.auto ?? null, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
 }
 
 export async function updateHabit(id: number, data: UpdateHabitInput) {
@@ -427,6 +482,7 @@ export async function updateHabit(id: number, data: UpdateHabitInput) {
   }
   if (data.archived !== undefined) update.archived = data.archived;
   if (data.sortOrder !== undefined) update.sortOrder = data.sortOrder;
+  if (data.auto !== undefined) update.auto = data.auto;
   return prisma.ibsHabit.update({ where: { id }, data: update });
 }
 
