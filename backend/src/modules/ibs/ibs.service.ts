@@ -44,6 +44,7 @@ const DEFAULT_TRIGGERS: { name: string; category: string }[] = [
   { name: 'Spicy food', category: 'FOOD' },
   { name: 'Outside food', category: 'FOOD' },
   { name: 'Fast food', category: 'FOOD' },
+  { name: 'Oily food', category: 'FOOD' },
   { name: 'Fatty or fried food', category: 'FOOD' },
   { name: 'Sweeteners', category: 'FOOD' },
   { name: 'Large meal', category: 'OTHER' },
