@@ -284,3 +284,23 @@ model IbsMealTrigger {
 
   @@id([mealId, triggerId])
 }
+
+// A daily food habit to tick off (home-cooked food, ate on time, ...). A check row means "done that day";
+// no row means not done. Everything else (counts, streaks) is computed on read.
+model IbsHabit {
+  id        Int             @id @default(autoincrement())
+  name      String          @unique
+  archived  Boolean         @default(false)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  checks    IbsHabitCheck[]
+}
+
+model IbsHabitCheck {
+  date    String // "YYYY-MM-DD"
+  habitId Int
+  habit   IbsHabit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@id([date, habitId])
+  @@index([date])
+}

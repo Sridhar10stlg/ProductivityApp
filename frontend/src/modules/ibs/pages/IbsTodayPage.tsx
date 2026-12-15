@@ -14,6 +14,7 @@ import { ScaleSelect } from '../components/ScaleSelect';
 import { MovementDialog } from '../components/MovementDialog';
 import { MealDialog } from '../components/MealDialog';
 import { MealItem, MovementItem } from '../components/LogItems';
+import { HabitChecklistCard } from '../components/HabitChecklist';
 import { Disclaimer, RedFlagChips, RedFlagHint } from '../components/Notes';
 import {
   useDeleteMealMutation,
@@ -84,6 +85,8 @@ export function IbsTodayPage() {
           </Box>
         </CardContent>
       </Card>
+
+      <HabitChecklistCard day={day} />
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3, mb: 3 }}>
         <Card>
