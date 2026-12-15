@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip } from '@mui/material';
+import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button } from '@mui/material';
+import dayjs from 'dayjs';
 import AddIcon from '@mui/icons-material/Add';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import StarIcon from '@mui/icons-material/Star';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
-import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation } from '../store/todoApi';
-import { selectTask } from '../store/todoUiSlice';
+import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation } from '../store/todoApi';
+import { selectTask, setRepeatNotice } from '../store/todoUiSlice';
 import { TaskItem } from './TaskItem';
 import { TodoImportExportDialog } from './TodoImportExportDialog';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
@@ -24,7 +25,8 @@ const VIEW_CONFIG: Record<string, { title: string; icon: React.ReactNode; color:
 
 export function TaskListView() {
   const dispatch = useDispatch();
-  const { selectedView, selectedListId, selectedTaskId } = useSelector((state: RootState) => state.todoUi);
+  const { selectedView, selectedListId, selectedTaskId, repeatNotice } = useSelector((state: RootState) => state.todoUi);
+  const [updateTask] = useUpdateTaskMutation();
   const { data: lists = [] } = useGetListsQuery();
   const [createTask] = useCreateTaskMutation();
 
@@ -141,6 +143,27 @@ export function TaskListView() {
       <TodoImportExportDialog
         open={showImportExport}
         onClose={() => setShowImportExport(false)}
+      />
+
+      <Snackbar
+        open={!!repeatNotice}
+        autoHideDuration={8000}
+        onClose={(_, reason) => reason !== 'clickaway' && dispatch(setRepeatNotice(null))}
+        message={repeatNotice ? `Done. Next "${repeatNotice.title}" is due ${dayjs(repeatNotice.nextDue).format('ddd D MMM')}` : ''}
+        action={
+          <Button
+            color="primary"
+            size="small"
+            onClick={async () => {
+              if (!repeatNotice) return;
+              // Reopening removes the occurrence that was just created
+              await updateTask({ id: repeatNotice.taskId, data: { completed: false } });
+              dispatch(setRepeatNotice(null));
+            }}
+          >
+            Undo
+          </Button>
+        }
       />
     </Box>
   );

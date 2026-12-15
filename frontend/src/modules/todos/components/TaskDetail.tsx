@@ -18,6 +18,7 @@ import AddIcon from '@mui/icons-material/Add';
 import dayjs from 'dayjs';
 import { useUpdateTaskMutation, useDeleteTaskMutation, useCreateSubTaskMutation, useGetListsQuery } from '../store/todoApi';
 import { SubTaskItem } from './SubTaskItem';
+import { RepeatControl } from './RepeatControl';
 import type { Task, Priority } from '../types/todo.types';
 
 const PRIORITIES: { value: Priority; label: string; color: string }[] = [
@@ -160,9 +161,14 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
           type="date"
           size="small"
           value={task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : ''}
-          onChange={(e) => updateTask({ id: task.id, data: { dueDate: e.target.value || null } })}
+          // A repeating task needs a due date, so it cannot be cleared until the repeat is removed
+          onChange={(e) => (e.target.value || !task.repeatUnit) && updateTask({ id: task.id, data: { dueDate: e.target.value || null } })}
+          helperText={task.repeatUnit ? 'Remove the repeat to clear the due date' : undefined}
           InputLabelProps={{ shrink: true }}
         />
+
+        {/* Repeat */}
+        <RepeatControl task={task} />
 
         {/* Priority */}
         <TextField

@@ -1,6 +1,7 @@
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import { CreateTaskInput, UpdateTaskInput, TaskQuery, CreateSubTaskInput, UpdateSubTaskInput } from './task.types';
+import { RepeatRule, RepeatUnit, nextDueDate, parseRepeatDays } from './recurrence';
 import { createWorklogFromTask, createWorklogFromSubTask } from '../worklog/worklog.service';
 
 const taskInclude = { subtasks: { orderBy: { sortOrder: 'asc' as const } }, list: true };
@@ -45,8 +46,16 @@ export async function getTaskById(id: number) {
   });
 }
 
+const dateOnly = (d: Date | null | undefined) => (d ? dayjs(d).format('YYYY-MM-DD') : null);
+
+// The stored repeat columns for a rule: days only apply to a weekly repeat, and "no repeat" resets the rest.
+function repeatColumns(unit: RepeatUnit | null, every: number | undefined, days: string | null | undefined) {
+  if (!unit) return { repeatUnit: null, repeatEvery: 1, repeatDays: null };
+  return { repeatUnit: unit, repeatEvery: every ?? 1, repeatDays: unit === 'WEEKLY' ? parseRepeatDays(days)?.join(',') ?? null : null };
+}
+
 export async function createTask(data: CreateTaskInput) {
-  const { start, end } = todayRange();
+  if (data.repeatUnit && !data.dueDate) throw new Error('A repeating task needs a due date');
 
   return prisma.task.create({
     data: {
@@ -58,12 +67,16 @@ export async function createTask(data: CreateTaskInput) {
       important: data.important || false,
       myDay: data.myDay || false,
       myDayDate: data.myDay ? new Date() : undefined,
+      ...repeatColumns(data.repeatUnit ?? null, data.repeatEvery, data.repeatDays),
     },
     include: taskInclude,
   });
 }
 
 export async function updateTask(id: number, data: UpdateTaskInput) {
+  const existing = await prisma.task.findUnique({ where: { id } });
+  if (!existing) throw new Error('Task not found');
+
   const updateData: Record<string, unknown> = {};
 
   if (data.title !== undefined) updateData.title = data.title;
@@ -89,10 +102,72 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
     updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
   }
 
-  const task = await prisma.task.update({
-    where: { id },
-    data: updateData,
-    include: taskInclude,
+  // Repeat rule: work out the rule the task will have after this update, and check it makes sense.
+  const touchesRepeat = data.repeatUnit !== undefined || data.repeatEvery !== undefined || data.repeatDays !== undefined;
+  const unitAfter = (data.repeatUnit !== undefined ? data.repeatUnit : (existing.repeatUnit as RepeatUnit | null)) ?? null;
+  const dueAfter = data.dueDate !== undefined ? (data.dueDate ? data.dueDate : null) : existing.dueDate;
+  if (unitAfter && !dueAfter) throw new Error('A repeating task needs a due date. Remove the repeat first to clear the due date.');
+  if (touchesRepeat) {
+    Object.assign(
+      updateData,
+      repeatColumns(
+        unitAfter,
+        data.repeatEvery ?? existing.repeatEvery,
+        data.repeatDays !== undefined ? data.repeatDays : existing.repeatDays
+      )
+    );
+  }
+
+  // Reopening a task that already spawned its next occurrence: take the new one back, unless it has been completed.
+  let removeSpawnedId: number | null = null;
+  if (data.completed === false && existing.completed && existing.spawnedTaskId) {
+    const spawned = await prisma.task.findUnique({ where: { id: existing.spawnedTaskId } });
+    if (spawned && !spawned.completed) {
+      removeSpawnedId = spawned.id;
+      updateData.spawnedTaskId = null;
+    }
+  }
+
+  // Completing a repeating task (a real open -> done change) creates the next occurrence, once.
+  const rule: RepeatRule | null = unitAfter
+    ? {
+        unit: unitAfter,
+        every: (updateData.repeatEvery as number | undefined) ?? existing.repeatEvery,
+        days: parseRepeatDays((updateData.repeatDays as string | null | undefined) !== undefined ? (updateData.repeatDays as string | null) : existing.repeatDays),
+      }
+    : null;
+  const wantsNext = completingNow && !existing.completed && !!rule && !!dueAfter;
+  const spawnedStillThere = existing.spawnedTaskId ? !!(await prisma.task.findUnique({ where: { id: existing.spawnedTaskId }, select: { id: true } })) : false;
+
+  const { task, nextTask } = await prisma.$transaction(async (tx) => {
+    if (removeSpawnedId) await tx.task.delete({ where: { id: removeSpawnedId } });
+
+    let next: Awaited<ReturnType<typeof tx.task.create>> | null = null;
+    if (wantsNext && !spawnedStillThere && rule && dueAfter) {
+      const due = dateOnly(dueAfter instanceof Date ? dueAfter : new Date(dueAfter)) as string;
+      const nextDue = nextDueDate(rule, due, dayjs().format('YYYY-MM-DD'));
+      const subtasks = await tx.subTask.findMany({ where: { taskId: id }, orderBy: { sortOrder: 'asc' } });
+      next = await tx.task.create({
+        data: {
+          title: (updateData.title as string | undefined) ?? existing.title,
+          note: ((updateData.note as string | null | undefined) !== undefined ? (updateData.note as string | null) : existing.note),
+          listId: ((updateData.listId as number | null | undefined) !== undefined ? (updateData.listId as number | null) : existing.listId),
+          important: (updateData.important as boolean | undefined) ?? existing.important,
+          priority: (updateData.priority as string | undefined) ?? existing.priority,
+          sortOrder: existing.sortOrder,
+          dueDate: new Date(nextDue),
+          repeatUnit: rule.unit,
+          repeatEvery: rule.every,
+          repeatDays: rule.days ? rule.days.join(',') : null,
+          // Subtasks come across unticked
+          subtasks: { create: subtasks.map((s) => ({ title: s.title, sortOrder: s.sortOrder })) },
+        },
+      });
+      updateData.spawnedTaskId = next.id;
+    }
+
+    const updated = await tx.task.update({ where: { id }, data: updateData, include: taskInclude });
+    return { task: updated, nextTask: next };
   });
 
   if (completingNow) {
@@ -108,7 +183,8 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
     }
   }
 
-  return task;
+  // The new occurrence rides along so the UI can say when the next one is due
+  return nextTask ? { ...task, nextTask: await getTaskById(nextTask.id) } : task;
 }
 
 export async function deleteTask(id: number) {

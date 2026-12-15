@@ -2,6 +2,7 @@ import { splitNewAndDuplicate, normText } from '../../shared/utils/dedupe';
 import * as XLSX from 'xlsx';
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
+import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
 dayjs.extend(customParseFormat);
@@ -14,6 +15,18 @@ interface ParsedTask {
   important: boolean;
   dueDate: string | null;
   subtasks: { title: string; completed: boolean }[];
+  repeatUnit?: RepeatUnit | null;
+  repeatEvery?: number;
+  repeatDays?: string | null;
+}
+
+// Repeat settings from a file row. Anything unrecognised means "does not repeat"; a repeat without a due date is dropped
+// (a repeating task needs one).
+function readRepeat(unit: unknown, every: unknown, days: unknown, dueDate: string | null) {
+  const u = String(unit ?? '').toUpperCase() as RepeatUnit;
+  if (!dueDate || !REPEAT_UNITS.includes(u)) return {};
+  const n = Math.min(99, Math.max(1, parseInt(String(every ?? '1'), 10) || 1));
+  return { repeatUnit: u, repeatEvery: n, repeatDays: u === 'WEEKLY' ? parseRepeatDays(days ? String(days) : null)?.join(',') ?? null : null };
 }
 
 interface ImportResult {
@@ -198,15 +211,17 @@ function parseExcelTasks(buffer: Buffer): ParsedTask[] {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-  return rows.map((row) => ({
-    title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
-    completed: Boolean(row['Completed'] || row['completed'] || row['Done'] || row['done']),
-    important: Boolean(row['Important'] || row['important'] || row['Starred'] || row['starred']),
-    dueDate: row['Due Date'] || row['dueDate'] || row['due_date']
-      ? String(row['Due Date'] || row['dueDate'] || row['due_date'])
-      : null,
-    subtasks: [],
-  })).filter((t) => t.title.trim().length > 0);
+  return rows.map((row) => {
+    const dueDate = row['Due Date'] || row['dueDate'] || row['due_date'] ? String(row['Due Date'] || row['dueDate'] || row['due_date']) : null;
+    return {
+      title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
+      completed: Boolean(row['Completed'] || row['completed'] || row['Done'] || row['done']),
+      important: Boolean(row['Important'] || row['important'] || row['Starred'] || row['starred']),
+      dueDate,
+      subtasks: [],
+      ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
+    };
+  }).filter((t) => t.title.trim().length > 0);
 }
 
 // ─── JSON Parsing ───────────────────────────────────
@@ -215,18 +230,22 @@ function parseJsonTasks(buffer: Buffer): ParsedTask[] {
   const data = JSON.parse(buffer.toString('utf8'));
   const items = Array.isArray(data) ? data : data.tasks || data.items || [];
 
-  return items.map((item: Record<string, unknown>) => ({
-    title: String(item.title || ''),
-    completed: Boolean(item.completed),
-    important: Boolean(item.important),
-    dueDate: item.dueDate ? String(item.dueDate) : null,
-    subtasks: Array.isArray(item.subtasks)
-      ? item.subtasks.map((s: Record<string, unknown>) => ({
-          title: String(s.title || ''),
-          completed: Boolean(s.completed),
-        }))
-      : [],
-  })).filter((t: ParsedTask) => t.title.trim().length > 0);
+  return items.map((item: Record<string, unknown>) => {
+    const dueDate = item.dueDate ? String(item.dueDate) : null;
+    return {
+      title: String(item.title || ''),
+      completed: Boolean(item.completed),
+      important: Boolean(item.important),
+      dueDate,
+      subtasks: Array.isArray(item.subtasks)
+        ? item.subtasks.map((s: Record<string, unknown>) => ({
+            title: String(s.title || ''),
+            completed: Boolean(s.completed),
+          }))
+        : [],
+      ...readRepeat(item.repeatUnit, item.repeatEvery, item.repeatDays, dueDate),
+    };
+  }).filter((t: ParsedTask) => t.title.trim().length > 0);
 }
 
 // ─── CSV Parsing ────────────────────────────────────
@@ -237,15 +256,17 @@ function parseCsvTasks(buffer: Buffer): ParsedTask[] {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-  return rows.map((row) => ({
-    title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
-    completed: String(row['Completed'] || row['completed'] || row['Done'] || row['done'] || 'false').toLowerCase() === 'true',
-    important: String(row['Important'] || row['important'] || 'false').toLowerCase() === 'true',
-    dueDate: row['Due Date'] || row['dueDate']
-      ? String(row['Due Date'] || row['dueDate'])
-      : null,
-    subtasks: [],
-  })).filter((t) => t.title.trim().length > 0);
+  return rows.map((row) => {
+    const dueDate = row['Due Date'] || row['dueDate'] ? String(row['Due Date'] || row['dueDate']) : null;
+    return {
+      title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
+      completed: String(row['Completed'] || row['completed'] || row['Done'] || row['done'] || 'false').toLowerCase() === 'true',
+      important: String(row['Important'] || row['important'] || 'false').toLowerCase() === 'true',
+      dueDate,
+      subtasks: [],
+      ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
+    };
+  }).filter((t) => t.title.trim().length > 0);
 }
 
 // ─── Import ─────────────────────────────────────────
@@ -322,6 +343,9 @@ export async function importTasks(
         completedAt: task.completed ? new Date() : null,
         important: task.important,
         dueDate: task.dueDate ? new Date(task.dueDate) : null,
+        repeatUnit: task.repeatUnit ?? null,
+        repeatEvery: task.repeatEvery ?? 1,
+        repeatDays: task.repeatDays ?? null,
         listId: targetListId,
         priority: 'NONE',
         subtasks: {
@@ -374,6 +398,9 @@ export async function exportToExcel(listId?: number): Promise<Buffer> {
       'Important': task.important ? 'Yes' : 'No',
       'Priority': task.priority,
       'Due Date': task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : '',
+      'Repeat Unit': task.repeatUnit || '',
+      'Repeat Every': task.repeatUnit ? task.repeatEvery : '',
+      'Repeat Days': task.repeatDays || '',
       'List': task.list?.name || '',
       'Note': task.note || '',
       'Subtasks': task.subtasks.map((s) => `[${s.completed ? 'x' : ' '}] ${s.title}`).join('; '),
@@ -385,7 +412,7 @@ export async function exportToExcel(listId?: number): Promise<Buffer> {
   const sheet = XLSX.utils.json_to_sheet(rows);
   sheet['!cols'] = [
     { wch: 50 }, { wch: 10 }, { wch: 10 }, { wch: 8 },
-    { wch: 12 }, { wch: 15 }, { wch: 30 }, { wch: 50 }, { wch: 18 },
+    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 30 }, { wch: 50 }, { wch: 18 },
   ];
   XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks');
 
@@ -401,6 +428,9 @@ export async function exportToJson(listId?: number): Promise<string> {
     important: task.important,
     priority: task.priority,
     dueDate: task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : null,
+    repeatUnit: task.repeatUnit,
+    repeatEvery: task.repeatEvery,
+    repeatDays: task.repeatDays,
     list: task.list?.name || '',
     note: task.note,
     subtasks: task.subtasks.map((s) => ({
@@ -422,6 +452,9 @@ export async function exportToCsv(listId?: number): Promise<Buffer> {
     'Important': task.important,
     'Priority': task.priority,
     'Due Date': task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : '',
+    'Repeat Unit': task.repeatUnit || '',
+    'Repeat Every': task.repeatUnit ? task.repeatEvery : '',
+    'Repeat Days': task.repeatDays || '',
     'List': task.list?.name || '',
     'Note': task.note || '',
     'Subtasks': task.subtasks.map((s) => `[${s.completed ? 'x' : ' '}] ${s.title}`).join('; '),
