@@ -8,8 +8,10 @@ import { importFileSchema } from './ibs.types';
 
 export async function exportJson() {
   await ensureDefaults();
-  const [triggers, days, movements, meals] = await Promise.all([
+  const [triggers, habits, checks, days, movements, meals] = await Promise.all([
     prisma.ibsTrigger.findMany({ orderBy: { name: 'asc' } }),
+    prisma.ibsHabit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+    prisma.ibsHabitCheck.findMany({ orderBy: { date: 'asc' }, include: { habit: true } }),
     prisma.ibsDay.findMany({ orderBy: { date: 'asc' } }),
     prisma.ibsMovement.findMany({ orderBy: [{ date: 'asc' }, { time: 'asc' }] }),
     prisma.ibsMeal.findMany({
@@ -21,6 +23,8 @@ export async function exportJson() {
     version: 1,
     exportedAt: new Date().toISOString(),
     triggers: triggers.map((t) => ({ name: t.name, category: t.category })),
+    habits: habits.map((h) => ({ name: h.name, archived: h.archived })),
+    habitChecks: checks.map((c) => ({ date: c.date, habit: c.habit.name })),
     days: days.map((d) => ({
       date: d.date,
       status: d.status,
@@ -54,6 +58,8 @@ export async function exportJson() {
 
 export interface IbsImportResult {
   triggersCreated: number;
+  habitsCreated: number;
+  habitChecksAdded: number;
   daysAdded: number;
   daysSkipped: number;
   movementsAdded: number;
@@ -72,13 +78,15 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
   const parsed = importFileSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Unrecognised format: expected an IBS export with days, movements and meals');
   const file = parsed.data;
-  if (!file.days.length && !file.movements.length && !file.meals.length) {
-    throw new Error('The file has no days, movements or meals to import');
+  if (!file.days.length && !file.movements.length && !file.meals.length && !file.habitChecks.length) {
+    throw new Error('The file has no days, movements, meals or habit checks to import');
   }
 
   await ensureDefaults();
   const result: IbsImportResult = {
     triggersCreated: 0,
+    habitsCreated: 0,
+    habitChecksAdded: 0,
     daysAdded: 0,
     daysSkipped: 0,
     movementsAdded: 0,
@@ -102,6 +110,31 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
         const created = await tx.ibsTrigger.create({ data: { name: displayName.get(lower) as string, category } });
         idByName.set(lower, created.id);
         result.triggersCreated++;
+      }
+
+      // 1b. Food habits: create the missing ones (including names that only appear on checks), then add the ticks
+      const habitIdByName = new Map((await tx.ibsHabit.findMany()).map((h) => [h.name.toLowerCase(), h.id]));
+      const habitWanted = new Map<string, { name: string; archived: boolean }>();
+      for (const h of file.habits) habitWanted.set(h.name.toLowerCase(), { name: h.name, archived: h.archived ?? false });
+      for (const c of file.habitChecks) if (!habitWanted.has(c.habit.toLowerCase())) habitWanted.set(c.habit.toLowerCase(), { name: c.habit, archived: false });
+      let nextOrder = ((await tx.ibsHabit.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
+      for (const [lower, h] of habitWanted) {
+        if (habitIdByName.has(lower)) continue;
+        const created = await tx.ibsHabit.create({ data: { name: h.name, archived: h.archived, sortOrder: nextOrder++ } });
+        habitIdByName.set(lower, created.id);
+        result.habitsCreated++;
+      }
+      if (file.habitChecks.length) {
+        const existingChecks = new Set((await tx.ibsHabitCheck.findMany()).map((c) => `${c.date}|${c.habitId}`));
+        const fresh: { date: string; habitId: number }[] = [];
+        for (const c of file.habitChecks) {
+          const habitId = habitIdByName.get(c.habit.toLowerCase());
+          if (habitId === undefined || existingChecks.has(`${c.date}|${habitId}`)) continue;
+          existingChecks.add(`${c.date}|${habitId}`);
+          fresh.push({ date: c.date, habitId });
+        }
+        if (fresh.length) await tx.ibsHabitCheck.createMany({ data: fresh });
+        result.habitChecksAdded = fresh.length;
       }
 
       // 2. Days: a day that already exists is left as it is

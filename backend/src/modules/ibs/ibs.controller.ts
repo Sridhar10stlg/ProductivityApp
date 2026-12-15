@@ -2,12 +2,15 @@ import { Request, Response } from 'express';
 import * as service from './ibs.service';
 import {
   bristolQuerySchema,
+  createHabitSchema,
   createMealSchema,
   createMovementSchema,
   createTriggerSchema,
   dateParamSchema,
+  habitCheckSchema,
   rangeQuerySchema,
   saveDaySchema,
+  updateHabitSchema,
   updateMealSchema,
   updateMovementSchema,
   updateTriggerSchema,
@@ -94,6 +97,35 @@ export async function updateTrigger(req: Request, res: Response) {
 export async function deleteTrigger(req: Request, res: Response) {
   await service.deleteTrigger(idOf(req));
   res.json({ success: true });
+}
+
+// ─── Food habits ────────────────────────────────────────────
+
+export async function listHabits(_req: Request, res: Response) {
+  res.json({ success: true, data: await service.listHabits() });
+}
+
+export async function createHabit(req: Request, res: Response) {
+  const data = createHabitSchema.parse(req.body);
+  res.status(201).json({ success: true, data: await service.createHabit(data) });
+}
+
+export async function updateHabit(req: Request, res: Response) {
+  const data = updateHabitSchema.parse(req.body);
+  res.json({ success: true, data: await service.updateHabit(idOf(req), data) });
+}
+
+export async function deleteHabit(req: Request, res: Response) {
+  await service.deleteHabit(idOf(req));
+  res.json({ success: true });
+}
+
+export async function setHabitCheck(req: Request, res: Response) {
+  const date = dateParamSchema.parse(req.params.date);
+  const habitId = parseInt(req.params.habitId, 10);
+  if (Number.isNaN(habitId)) throw new Error('Invalid id');
+  const { done } = habitCheckSchema.parse(req.body);
+  res.json({ success: true, data: await service.setHabitCheck(date, habitId, done) });
 }
 
 // ─── Reports ────────────────────────────────────────────────

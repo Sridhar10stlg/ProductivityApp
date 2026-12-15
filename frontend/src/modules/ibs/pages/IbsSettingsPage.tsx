@@ -18,6 +18,8 @@ import {
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
@@ -27,13 +29,17 @@ import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { Disclaimer } from '../components/Notes';
 import {
+  useCreateHabitMutation,
   useCreateTriggerMutation,
+  useDeleteHabitMutation,
   useDeleteTriggerMutation,
+  useGetHabitsQuery,
   useGetTriggersQuery,
   useImportIbsMutation,
+  useUpdateHabitMutation,
   useUpdateTriggerMutation,
 } from '../store/ibsApi';
-import type { IbsImportResult, TriggerCategory, TriggerTag } from '../types/ibs.types';
+import type { Habit, IbsImportResult, TriggerCategory, TriggerTag } from '../types/ibs.types';
 
 const CATEGORIES: TriggerCategory[] = ['FOOD', 'DRINK', 'OTHER'];
 const CATEGORY_LABEL: Record<TriggerCategory, string> = { FOOD: 'Food', DRINK: 'Drink', OTHER: 'Other' };
@@ -42,6 +48,14 @@ const errorText = (e: unknown, fallback: string) => (e as { data?: { error?: str
 
 export function IbsSettingsPage() {
   const { data: triggers } = useGetTriggersQuery();
+  const { data: habits } = useGetHabitsQuery();
+  const [createHabit] = useCreateHabitMutation();
+  const [updateHabit] = useUpdateHabitMutation();
+  const [deleteHabit] = useDeleteHabitMutation();
+  const [newHabit, setNewHabit] = useState('');
+  const [editingHabit, setEditingHabit] = useState<{ id: number; name: string } | null>(null);
+  const [deleteHabitTarget, setDeleteHabitTarget] = useState<Habit | null>(null);
+  const [habitError, setHabitError] = useState<string | null>(null);
   const [createTrigger] = useCreateTriggerMutation();
   const [updateTrigger] = useUpdateTriggerMutation();
   const [deleteTrigger] = useDeleteTriggerMutation();
@@ -58,7 +72,7 @@ export function IbsSettingsPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  if (!triggers) return <LoadingSpinner />;
+  if (!triggers || !habits) return <LoadingSpinner />;
 
   const add = async () => {
     if (!newName.trim()) return;
@@ -82,6 +96,39 @@ export function IbsSettingsPage() {
     }
   };
 
+  const addHabit = async () => {
+    if (!newHabit.trim()) return;
+    setHabitError(null);
+    try {
+      await createHabit({ name: newHabit.trim() }).unwrap();
+      setNewHabit('');
+    } catch (e) {
+      setHabitError(errorText(e, 'Could not add the habit.'));
+    }
+  };
+
+  const saveHabitName = async () => {
+    if (!editingHabit) return;
+    setHabitError(null);
+    try {
+      await updateHabit({ id: editingHabit.id, data: { name: editingHabit.name.trim() } }).unwrap();
+      setEditingHabit(null);
+    } catch (e) {
+      setHabitError(errorText(e, 'Could not rename the habit.'));
+    }
+  };
+
+  // Swaps sort order with the neighbour; the list is already in order.
+  const moveHabit = async (index: number, delta: -1 | 1) => {
+    const other = habits[index + delta];
+    const mine = habits[index];
+    if (!other) return;
+    await Promise.all([
+      updateHabit({ id: mine.id, data: { sortOrder: other.sortOrder === mine.sortOrder ? other.sortOrder + delta : other.sortOrder } }),
+      updateHabit({ id: other.id, data: { sortOrder: mine.sortOrder } }),
+    ]);
+  };
+
   const runImport = async () => {
     if (!file) return;
     setResult(null);
@@ -97,7 +144,7 @@ export function IbsSettingsPage() {
 
   return (
     <Box>
-      <PageHeader title="IBS Settings" subtitle="Trigger tags, backup and how the gut score works" />
+      <PageHeader title="IBS Settings" subtitle="Trigger tags, food habits, backup and how the gut score works" />
       <Disclaimer />
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3 }}>
@@ -175,6 +222,69 @@ export function IbsSettingsPage() {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <Card>
             <CardContent>
+              <Typography variant="h6" fontWeight={700}>Food habits</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                The daily checklist on the Today page. Tick what you did; more ticks is better. Archive a habit to hide it from the
+                checklist without losing its history.
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+                <TextField
+                  size="small"
+                  label="New habit"
+                  value={newHabit}
+                  onChange={(e) => setNewHabit(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addHabit()}
+                  sx={{ flex: 1 }}
+                />
+                <Button variant="contained" startIcon={<AddIcon />} onClick={addHabit} disabled={!newHabit.trim()}>Add</Button>
+              </Box>
+              {habitError && <Alert severity="error" sx={{ mb: 1 }}>{habitError}</Alert>}
+              <List dense>
+                {habits.map((h, i) => (
+                  <ListItem
+                    key={h.id}
+                    divider
+                    sx={{ opacity: h.archived ? 0.55 : 1 }}
+                    secondaryAction={
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        <IconButton size="small" aria-label="Move up" disabled={i === 0} onClick={() => moveHabit(i, -1)}><ArrowUpwardIcon fontSize="small" /></IconButton>
+                        <IconButton size="small" aria-label="Move down" disabled={i === habits.length - 1} onClick={() => moveHabit(i, 1)}><ArrowDownwardIcon fontSize="small" /></IconButton>
+                        <Tooltip title={h.archived ? 'Archived: hidden from the checklist' : 'Active'}>
+                          <Switch size="small" checked={!h.archived} onChange={(e) => updateHabit({ id: h.id, data: { archived: !e.target.checked } })} />
+                        </Tooltip>
+                        <IconButton size="small" aria-label="Rename" onClick={() => setEditingHabit({ id: h.id, name: h.name })}><EditIcon fontSize="small" /></IconButton>
+                        <IconButton size="small" aria-label="Delete" onClick={() => setDeleteHabitTarget(h)}><DeleteIcon fontSize="small" /></IconButton>
+                      </Box>
+                    }
+                  >
+                    {editingHabit?.id === h.id ? (
+                      <TextField
+                        size="small"
+                        autoFocus
+                        value={editingHabit.name}
+                        onChange={(e) => setEditingHabit({ id: h.id, name: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') saveHabitName();
+                          if (e.key === 'Escape') setEditingHabit(null);
+                        }}
+                        onBlur={saveHabitName}
+                        sx={{ mr: 24 }}
+                      />
+                    ) : (
+                      <ListItemText
+                        sx={{ pr: 22 }}
+                        primary={h.name}
+                        secondary={`${h.last7} of the last 7 days · ${h.last30} of the last 30`}
+                      />
+                    )}
+                  </ListItem>
+                ))}
+              </List>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent>
               <Typography variant="h6" fontWeight={700}>Backup</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Export everything as JSON, or import a file. Importing the same file again adds nothing twice, and a day that already
@@ -209,7 +319,7 @@ export function IbsSettingsPage() {
               </Box>
               {result && (
                 <Alert severity="success" sx={{ mt: 2 }}>
-                  Added {result.movementsAdded} movements, {result.mealsAdded} meals and {result.daysAdded} days
+                  Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.daysAdded} days and {result.habitChecksAdded} habit ticks
                   {result.triggersCreated > 0 ? `, and ${result.triggersCreated} new trigger tags` : ''}.
                   {result.movementsDuplicate + result.mealsDuplicate > 0
                     ? ` ${result.movementsDuplicate + result.mealsDuplicate} entries already existed.`
@@ -245,6 +355,16 @@ export function IbsSettingsPage() {
         </Box>
       </Box>
 
+      <ConfirmDialog
+        open={!!deleteHabitTarget}
+        title="Delete food habit"
+        message={`Delete "${deleteHabitTarget?.name}"? Its ${deleteHabitTarget?.total ?? 0} tick(s) are deleted with it. To keep the history, archive it instead.`}
+        onConfirm={async () => {
+          if (deleteHabitTarget) await deleteHabit(deleteHabitTarget.id);
+          setDeleteHabitTarget(null);
+        }}
+        onCancel={() => setDeleteHabitTarget(null)}
+      />
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete trigger tag"

@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type {
   BristolReport,
+  Habit,
   IbsDay,
   IbsImportResult,
   Insights,
@@ -25,8 +26,8 @@ const unwrap = <T,>(response: ApiResponse<T>) => response.data;
 export const ibsApi = createApi({
   reducerPath: 'ibsApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api/v1/ibs' }),
-  // IbsDay: anything derived from the log (days, summaries, charts, insights). IbsTrigger: the tag list.
-  tagTypes: ['IbsDay', 'IbsTrigger'],
+  // IbsDay: anything derived from the log (days, summaries, charts, insights). IbsTrigger: the tag list. IbsHabit: the habit list.
+  tagTypes: ['IbsDay', 'IbsTrigger', 'IbsHabit'],
   endpoints: (builder) => ({
     getReference: builder.query<Reference, void>({
       query: () => '/reference',
@@ -48,6 +49,12 @@ export const ibsApi = createApi({
       query: ({ date, data }) => ({ url: `/days/${date}`, method: 'PUT', body: data }),
       transformResponse: unwrap<IbsDay>,
       invalidatesTags: ['IbsDay'],
+    }),
+
+    setHabitCheck: builder.mutation<IbsDay, { date: string; habitId: number; done: boolean }>({
+      query: ({ date, habitId, done }) => ({ url: `/days/${date}/habits/${habitId}`, method: 'PUT', body: { done } }),
+      transformResponse: unwrap<IbsDay>,
+      invalidatesTags: ['IbsDay', 'IbsHabit'],
     }),
 
     // ─── Movements ───
@@ -103,6 +110,27 @@ export const ibsApi = createApi({
       invalidatesTags: ['IbsTrigger', 'IbsDay'],
     }),
 
+    // ─── Food habits ───
+    getHabits: builder.query<Habit[], void>({
+      query: () => '/habits',
+      transformResponse: unwrap<Habit[]>,
+      providesTags: ['IbsHabit'],
+    }),
+    createHabit: builder.mutation<Habit, { name: string }>({
+      query: (body) => ({ url: '/habits', method: 'POST', body }),
+      transformResponse: unwrap<Habit>,
+      invalidatesTags: ['IbsHabit', 'IbsDay'],
+    }),
+    updateHabit: builder.mutation<Habit, { id: number; data: Partial<Pick<Habit, 'name' | 'archived' | 'sortOrder'>> }>({
+      query: ({ id, data }) => ({ url: `/habits/${id}`, method: 'PUT', body: data }),
+      transformResponse: unwrap<Habit>,
+      invalidatesTags: ['IbsHabit', 'IbsDay'],
+    }),
+    deleteHabit: builder.mutation<void, number>({
+      query: (id) => ({ url: `/habits/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['IbsHabit', 'IbsDay'],
+    }),
+
     // ─── Reports ───
     getSummary: builder.query<Summary, { from: string; to: string }>({
       query: (params) => ({ url: '/summary', params }),
@@ -128,7 +156,7 @@ export const ibsApi = createApi({
         return { url: '/data/import', method: 'POST', body };
       },
       transformResponse: unwrap<IbsImportResult>,
-      invalidatesTags: ['IbsDay', 'IbsTrigger'],
+      invalidatesTags: ['IbsDay', 'IbsTrigger', 'IbsHabit'],
     }),
   }),
 });
@@ -138,6 +166,11 @@ export const {
   useGetDaysQuery,
   useGetDayQuery,
   useSaveDayMutation,
+  useSetHabitCheckMutation,
+  useGetHabitsQuery,
+  useCreateHabitMutation,
+  useUpdateHabitMutation,
+  useDeleteHabitMutation,
   useCreateMovementMutation,
   useUpdateMovementMutation,
   useDeleteMovementMutation,

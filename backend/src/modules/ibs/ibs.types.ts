@@ -60,9 +60,19 @@ export const updateTriggerSchema = z.object({
   archived: z.boolean().optional(),
 });
 
+export const createHabitSchema = z.object({ name: z.string().trim().min(1, 'Name is required') });
+export const updateHabitSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  archived: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+});
+export const habitCheckSchema = z.object({ done: z.boolean() });
+
 // Import file (JSON). Lenient on optional fields so older exports still load.
 export const importFileSchema = z.object({
   triggers: z.array(z.object({ name: z.string().min(1), category: z.enum(TRIGGER_CATEGORIES).optional() })).default([]),
+  habits: z.array(z.object({ name: z.string().min(1), archived: z.boolean().optional() })).default([]),
+  habitChecks: z.array(z.object({ date: ymd, habit: z.string().min(1) })).default([]),
   days: z
     .array(
       z.object({
@@ -110,6 +120,8 @@ export type CreateMovementInput = z.infer<typeof createMovementSchema>;
 export type UpdateMovementInput = z.infer<typeof updateMovementSchema>;
 export type CreateMealInput = z.infer<typeof createMealSchema>;
 export type UpdateMealInput = z.infer<typeof updateMealSchema>;
+export type CreateHabitInput = z.infer<typeof createHabitSchema>;
+export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type CreateTriggerInput = z.infer<typeof createTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof updateTriggerSchema>;
 export type ImportFile = z.infer<typeof importFileSchema>;

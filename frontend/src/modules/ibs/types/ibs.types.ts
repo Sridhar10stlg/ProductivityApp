@@ -56,6 +56,23 @@ export interface Meal {
   triggers: TriggerRef[];
 }
 
+export interface DayHabit {
+  id: number;
+  name: string;
+  archived: boolean;
+  done: boolean;
+}
+
+export interface Habit {
+  id: number;
+  name: string;
+  archived: boolean;
+  sortOrder: number;
+  last7: number;
+  last30: number;
+  total: number;
+}
+
 export interface IbsDay {
   date: string;
   status: Status | null;
@@ -68,6 +85,9 @@ export interface IbsDay {
   notes: string | null;
   movements: Movement[];
   meals: Meal[];
+  habits: DayHabit[];
+  habitsDone: number;
+  habitsTotal: number;
   gut: GutScore;
   disagrees: boolean;
   redFlags: RedFlag[];
@@ -169,6 +189,8 @@ export interface Insights {
 
 export interface IbsImportResult {
   triggersCreated: number;
+  habitsCreated: number;
+  habitChecksAdded: number;
   daysAdded: number;
   daysSkipped: number;
   movementsAdded: number;

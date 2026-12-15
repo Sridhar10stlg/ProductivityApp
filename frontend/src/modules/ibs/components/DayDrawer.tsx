@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Chip, Divider, Drawer, IconButton, Typography } from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import dayjs from 'dayjs';
 import { useGetDayQuery } from '../store/ibsApi';
@@ -72,6 +73,28 @@ export function DayDrawer({ date, onClose }: DayDrawerProps) {
               {day.bloating !== null && day.painMax !== null ? ' · ' : ''}
               {day.painMax !== null ? `Peak pain ${day.painMax}/10` : ''}
             </Typography>
+          )}
+
+          {day.habitsTotal > 0 && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Food habits · {day.habitsDone} of {day.habitsTotal}
+              </Typography>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                {day.habits.map((h) => (
+                  <Chip
+                    key={h.id}
+                    size="small"
+                    variant={h.done ? 'filled' : 'outlined'}
+                    color={h.done ? 'success' : 'default'}
+                    icon={h.done ? <CheckIcon /> : undefined}
+                    label={h.name}
+                    sx={h.done ? undefined : { color: 'text.secondary' }}
+                  />
+                ))}
+              </Box>
+            </>
           )}
 
           <Divider sx={{ my: 2 }} />

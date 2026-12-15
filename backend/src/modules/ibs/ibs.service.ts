@@ -23,10 +23,12 @@ import {
 } from './ibs.engine';
 import { BRISTOL_NOTE, BRISTOL_TYPES, bristolBand } from './ibs.bristol';
 import {
+  CreateHabitInput,
   CreateMealInput,
   CreateMovementInput,
   CreateTriggerInput,
   SaveDayInput,
+  UpdateHabitInput,
   UpdateMealInput,
   UpdateMovementInput,
   UpdateTriggerInput,
@@ -61,13 +63,28 @@ const DEFAULT_TRIGGERS: { name: string; category: string }[] = [
   { name: 'Travel or routine change', category: 'OTHER' },
 ];
 
+// Daily food habits: each one is a thing to do (ticked = done), so more ticks is better.
+export const DEFAULT_HABITS = [
+  'Home-cooked food only',
+  'Ate meals on time',
+  'Light, early dinner',
+  'No spicy or oily food',
+  'No outside or fast food',
+  'Drank enough water',
+  'Ate slowly, no screens',
+  'Walked after a meal',
+];
+
 let defaultsReady = false;
 
-// Creates the starter trigger tags the first time the module is used (not by `prisma db seed`).
+// Creates the starter trigger tags and food habits the first time the module is used (not by `prisma db seed`).
 export async function ensureDefaults() {
   if (defaultsReady) return;
   if ((await prisma.ibsTrigger.count()) === 0) {
     await prisma.ibsTrigger.createMany({ data: DEFAULT_TRIGGERS });
+  }
+  if ((await prisma.ibsHabit.count()) === 0) {
+    await prisma.ibsHabit.createMany({ data: DEFAULT_HABITS.map((name, i) => ({ name, sortOrder: i })) });
   }
   defaultsReady = true;
 }
@@ -124,16 +141,37 @@ function mealView(m: MealRow) {
   };
 }
 
+interface HabitRow {
+  id: number;
+  name: string;
+  archived: boolean;
+  sortOrder: number;
+}
+
+// The checklist for one day: every active habit, plus an archived one only if it was ticked that day.
+function habitView(habits: HabitRow[], doneIds: Set<number>) {
+  return habits
+    .filter((h) => !h.archived || doneIds.has(h.id))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+    .map((h) => ({ id: h.id, name: h.name, archived: h.archived, done: doneIds.has(h.id) }));
+}
+
 function assembleDay(
   date: string,
   row: Awaited<ReturnType<typeof prisma.ibsDay.findUnique>>,
   movements: MovementRow[],
-  meals: MealRow[]
+  meals: MealRow[],
+  habits: HabitRow[],
+  doneIds: Set<number>
 ) {
   const fields = dayFields(date, row);
   const gut = gutScore(fields, movements);
+  const habitList = habitView(habits, doneIds);
   return {
     ...fields,
+    habits: habitList,
+    habitsDone: habitList.filter((h) => h.done).length,
+    habitsTotal: habitList.length,
     notes: row?.notes ?? null,
     movements: [...movements].sort(byTime),
     meals: meals.map(mealView).sort(byTime),
@@ -142,7 +180,7 @@ function assembleDay(
     disagrees: disagrees(fields.status, fields.sickReason, gut.band),
     redFlags: dayRedFlags(fields, movements),
     excludedFromInsights: isNonIbsDay(fields.sickReason),
-    hasData: !!row || movements.length > 0 || meals.length > 0,
+    hasData: !!row || movements.length > 0 || meals.length > 0 || doneIds.size > 0,
   };
 }
 
@@ -153,12 +191,21 @@ function checkRange(from: string, to: string) {
 
 export async function getDays(from: string, to: string) {
   checkRange(from, to);
-  const [dayRows, movements, meals] = await Promise.all([
+  await ensureDefaults();
+  const [dayRows, movements, meals, habits, checks] = await Promise.all([
     prisma.ibsDay.findMany({ where: { date: { gte: from, lte: to } } }),
     prisma.ibsMovement.findMany({ where: { date: { gte: from, lte: to } } }),
     loadMeals(from, to),
+    prisma.ibsHabit.findMany(),
+    prisma.ibsHabitCheck.findMany({ where: { date: { gte: from, lte: to } } }),
   ]);
-  const dates = new Set<string>([...dayRows.map((d) => d.date), ...movements.map((m) => m.date), ...meals.map((m) => m.date)]);
+  const doneOn = (date: string) => new Set(checks.filter((c) => c.date === date).map((c) => c.habitId));
+  const dates = new Set<string>([
+    ...dayRows.map((d) => d.date),
+    ...movements.map((m) => m.date),
+    ...meals.map((m) => m.date),
+    ...checks.map((c) => c.date),
+  ]);
   return Array.from(dates)
     .sort()
     .map((date) =>
@@ -166,19 +213,24 @@ export async function getDays(from: string, to: string) {
         date,
         dayRows.find((d) => d.date === date) ?? null,
         movements.filter((m) => m.date === date),
-        meals.filter((m) => m.date === date)
+        meals.filter((m) => m.date === date),
+        habits,
+        doneOn(date)
       )
     );
 }
 
 // Always returns a day, with empty defaults when nothing has been logged yet.
 export async function getDay(date: string) {
-  const [row, movements, meals] = await Promise.all([
+  await ensureDefaults();
+  const [row, movements, meals, habits, checks] = await Promise.all([
     prisma.ibsDay.findUnique({ where: { date } }),
     prisma.ibsMovement.findMany({ where: { date } }),
     loadMeals(date, date),
+    prisma.ibsHabit.findMany(),
+    prisma.ibsHabitCheck.findMany({ where: { date } }),
   ]);
-  return assembleDay(date, row, movements, meals);
+  return assembleDay(date, row, movements, meals, habits, new Set(checks.map((c) => c.habitId)));
 }
 
 // ─── Manual daily marks ─────────────────────────────────────
@@ -315,6 +367,72 @@ export async function updateTrigger(id: number, data: UpdateTriggerInput) {
 // Deleting a tag removes it from the meals that used it; the meals themselves stay.
 export async function deleteTrigger(id: number) {
   return prisma.ibsTrigger.delete({ where: { id } });
+}
+
+// ─── Food habits ────────────────────────────────────────────
+
+// Ticks or clears one habit on one day. A row means done; no row means not done.
+export async function setHabitCheck(date: string, habitId: number, done: boolean) {
+  const habit = await prisma.ibsHabit.findUnique({ where: { id: habitId } });
+  if (!habit) throw new Error('Habit not found');
+  if (done) {
+    await prisma.ibsHabitCheck.upsert({ where: { date_habitId: { date, habitId } }, update: {}, create: { date, habitId } });
+  } else {
+    await prisma.ibsHabitCheck.deleteMany({ where: { date, habitId } });
+  }
+  return getDay(date);
+}
+
+// Habits with how often each was ticked over the last 7 and 30 days (today included).
+export async function listHabits() {
+  await ensureDefaults();
+  const today = todayString();
+  const from30 = addDays(today, -29);
+  const from7 = addDays(today, -6);
+  const [habits, checks, totals] = await Promise.all([
+    prisma.ibsHabit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+    prisma.ibsHabitCheck.findMany({ where: { date: { gte: from30, lte: today } } }),
+    prisma.ibsHabitCheck.groupBy({ by: ['habitId'], _count: { _all: true } }),
+  ]);
+  return habits.map((h) => ({
+    id: h.id,
+    name: h.name,
+    archived: h.archived,
+    sortOrder: h.sortOrder,
+    last7: checks.filter((c) => c.habitId === h.id && c.date >= from7).length,
+    last30: checks.filter((c) => c.habitId === h.id).length,
+    total: totals.find((t) => t.habitId === h.id)?._count._all ?? 0,
+  }));
+}
+
+async function assertUniqueHabit(name: string, exceptId?: number) {
+  const all = await prisma.ibsHabit.findMany({ select: { id: true, name: true } });
+  if (all.some((h) => h.id !== exceptId && h.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error('A habit with that name already exists');
+  }
+}
+
+export async function createHabit(data: CreateHabitInput) {
+  await ensureDefaults();
+  await assertUniqueHabit(data.name);
+  const last = await prisma.ibsHabit.aggregate({ _max: { sortOrder: true } });
+  return prisma.ibsHabit.create({ data: { name: data.name, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+}
+
+export async function updateHabit(id: number, data: UpdateHabitInput) {
+  const update: Record<string, unknown> = {};
+  if (data.name !== undefined) {
+    await assertUniqueHabit(data.name, id);
+    update.name = data.name;
+  }
+  if (data.archived !== undefined) update.archived = data.archived;
+  if (data.sortOrder !== undefined) update.sortOrder = data.sortOrder;
+  return prisma.ibsHabit.update({ where: { id }, data: update });
+}
+
+// Deleting a habit also deletes its ticks; archive it instead to keep the history.
+export async function deleteHabit(id: number) {
+  return prisma.ibsHabit.delete({ where: { id } });
 }
 
 // ─── Summary (status streak, monthly counts, red-flag hint) ─

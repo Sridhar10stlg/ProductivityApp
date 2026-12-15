@@ -129,7 +129,7 @@ Pages: Today, Calendar, Trends, Settings. Plan and decisions: `docs/plans/ibs-tr
 - Backend: `backend/src/modules/ibs/` (ibs.*, ibsImportExport.*, `ibs.bristol.ts`, `ibs.engine.ts`)
 - Frontend: `frontend/src/modules/ibs/`
 - DB models: `IbsDay` (manual status/reason/flags, bloating, peak pain), `IbsMovement`, `IbsMeal`, `IbsTrigger`,
-  `IbsMealTrigger`
+  `IbsMealTrigger`, `IbsHabit`, `IbsHabitCheck`
 - **Everything derived is computed on read, never stored**, in the pure functions of `ibs.engine.ts`: the gut score
   (0-100, weighted Bristol/pain/bloating/urgency/blood, bands GOOD/OKAY/ROUGH/SEVERE), status streak, month counts,
   Bristol stats, trend note and trigger insights. Weights and thresholds are constants at the top of that file.
@@ -140,6 +140,9 @@ Pages: Today, Calendar, Trends, Settings. Plan and decisions: `docs/plans/ibs-tr
   and adds only colour and glyph (`ibsStyle.tsx`). Transit times there are rounded approximate averages.
 - Dates are `"YYYY-MM-DD"` and times `"HH:mm"` strings. Default trigger tags are created lazily by `ensureDefaults()`.
 - Tracking, not medical advice: red flags (blood, mucus, pain 7+/10, fever) are highlighted, never diagnosed.
+- **Food habits checklist**: a daily list of things to do (home-cooked food, ate on time, ...), editable in Settings, ticked on
+  the Today page, shown in the day drawer. A `IbsHabitCheck` row means done, no row means not done; counts are computed on read.
+  Archiving a habit keeps its history; deleting removes its ticks. Defaults are created lazily by `ensureDefaults()`.
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export
@@ -165,7 +168,7 @@ decoding its glyph markers — `K` = active task, `O` = completed, `þ`/`ÿ` = s
 | `/api/v1/streaks` | Habit config (`/config`, `/settings`, `/phases`, `/habits`), daily log (`/days`), `/summary`, `/weekly` |
 | `/api/v1/streaks/leetcode` | LeetCode log (CRUD + stats; mounted before `/streaks`) |
 | `/api/v1/streaks/data` | Habit tracker Excel import/export, plus JSON (`/import-json/preview`, `/import-json`, `/export-json`) (mounted before `/streaks`) |
-| `/api/v1/ibs` | IBS tracker: `/reference`, `/days`, `/movements`, `/meals`, `/triggers`, `/summary`, `/bristol`, `/insights` |
+| `/api/v1/ibs` | IBS tracker: `/reference`, `/days`, `/movements`, `/meals`, `/triggers`, `/habits`, `/summary`, `/bristol`, `/insights` |
 | `/api/v1/ibs/data` | IBS JSON export/import (mounted before `/ibs`) |
 | `/api/health` | Health check |
 
@@ -176,7 +179,7 @@ mounted **before** `/tasks`, `/worklog` and `/streaks`, or the `/:id` routes wil
 - Backend API responses use shape: `{ success: boolean, data?: T, error?: string }`
 - Frontend RTK Query slices use `transformResponse` to unwrap the `data` field
 - Cache invalidation via RTK Query tags — finance: `['Transaction', 'Category', 'Summary',
-  'Account', 'Budget']`; todos: `['Task', 'TaskList', 'TaskStats']`; worklog: `['Worklog']`; streaks: `['StreakConfig', 'StreakDay', 'LeetCode']`; ibs: `['IbsDay', 'IbsTrigger']`
+  'Account', 'Budget']`; todos: `['Task', 'TaskList', 'TaskStats']`; worklog: `['Worklog']`; streaks: `['StreakConfig', 'StreakDay', 'LeetCode']`; ibs: `['IbsDay', 'IbsTrigger', 'IbsHabit']`
 - Partial updates: services build an `updateData` object with `if (x !== undefined)` guards
   rather than passing the payload straight through
 - MUI for all UI components, Inter font family

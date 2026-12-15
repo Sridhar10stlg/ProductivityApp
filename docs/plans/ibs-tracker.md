@@ -254,3 +254,20 @@ These are my inferences, not requirements from you:
 10. The addendum asks me to follow the **dataviz skill**. That skill is not available in this session, so the charts
     will follow general good practice instead: colour-blind-safe palette, direct labels, shape and number as well as
     colour, and readable at phone width.
+
+## 7. Addendum C: food habits checklist
+
+Added after the first build. A short daily checklist of food habits, separate from the meal log and its trigger tags.
+
+- **Model:** `IbsHabit` (name, archived, sortOrder) and `IbsHabitCheck` (date + habit; a row means done, no row means not done).
+  Additive migration `add_ibs_food_habits`.
+- **Defaults** (created lazily, editable): home-cooked food only, ate meals on time, light early dinner, no spicy or oily food,
+  no outside or fast food, drank enough water, ate slowly with no screens, walked after a meal.
+- **API:** `GET/POST /habits`, `PUT/DELETE /habits/:id`, `PUT /days/:date/habits/:habitId` with `{ done }`. Days carry `habits`,
+  `habitsDone` and `habitsTotal`. Archived habits show on a day only if they were ticked that day.
+- **UI:** a "Food habits" card on the Today page (progress shown as "5 of 8", not a score), a chip list in the day drawer, and a
+  habit manager in Settings (add, rename, reorder, archive, delete, plus "N of the last 7 / 30 days").
+- **Backup:** habits and ticks are part of the JSON export and import (idempotent).
+- **Not done (open):** the habits do not feed the gut score or the trigger insights. Relating habit days to gut days is a possible
+  follow-up once there is enough data.
+
