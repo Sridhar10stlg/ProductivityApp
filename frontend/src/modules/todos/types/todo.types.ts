@@ -1,4 +1,5 @@
 export type Priority = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+export type RepeatUnit = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 export type SmartView = 'myday' | 'important' | 'planned' | 'all';
 
 export interface TaskList {
@@ -30,6 +31,10 @@ export interface Task {
   dueDate: string | null;
   priority: Priority;
   sortOrder: number;
+  repeatUnit: RepeatUnit | null;
+  repeatEvery: number;
+  repeatDays: string | null; // weekly only, "1,3,5" (0 = Sunday)
+  spawnedTaskId: number | null;
   listId: number | null;
   list: TaskList | null;
   subtasks: SubTask[];
@@ -65,4 +70,10 @@ export interface UpdateTaskData {
   priority?: Priority;
   listId?: number | null; // null = take the task out of its list
   sortOrder?: number;
+  repeatUnit?: RepeatUnit | null; // null = stop repeating
+  repeatEvery?: number;
+  repeatDays?: string | null;
 }
+
+// What updating a task returns. Completing a repeating task also returns the occurrence it just created.
+export type UpdatedTask = Task & { nextTask?: Task };

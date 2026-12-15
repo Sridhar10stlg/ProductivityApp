@@ -1,8 +1,12 @@
-import { Box, Checkbox, Typography, IconButton } from '@mui/material';
+import { useDispatch } from 'react-redux';
+import { Box, Checkbox, Typography, IconButton, Tooltip } from '@mui/material';
+import RepeatIcon from '@mui/icons-material/Repeat';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import dayjs from 'dayjs';
 import { useUpdateTaskMutation } from '../store/todoApi';
+import { setRepeatNotice } from '../store/todoUiSlice';
+import { describeRepeat } from '../utils/repeat';
 import type { Task } from '../types/todo.types';
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -19,10 +23,19 @@ interface TaskItemProps {
 
 export function TaskItem({ task, selected, onClick }: TaskItemProps) {
   const [updateTask] = useUpdateTaskMutation();
+  const dispatch = useDispatch();
 
-  const toggleCompleted = (e: React.MouseEvent) => {
+  const toggleCompleted = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    updateTask({ id: task.id, data: { completed: !task.completed } });
+    try {
+      const result = await updateTask({ id: task.id, data: { completed: !task.completed } }).unwrap();
+      // Completing a repeating task creates the next one: say when it is due, with an Undo
+      if (result.nextTask?.dueDate) {
+        dispatch(setRepeatNotice({ taskId: task.id, title: task.title, nextDue: result.nextTask.dueDate }));
+      }
+    } catch {
+      /* the list refetches on its own; nothing to show */
+    }
   };
 
   const toggleImportant = (e: React.MouseEvent) => {
@@ -79,6 +92,11 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
             <Typography variant="caption" color={isOverdue ? 'error.main' : 'text.secondary'}>
               {dayjs(task.dueDate).format('MMM D')}
             </Typography>
+          )}
+          {task.repeatUnit && (
+            <Tooltip title={describeRepeat(task) ?? ''}>
+              <RepeatIcon aria-label={describeRepeat(task) ?? 'Repeats'} sx={{ fontSize: 14, color: 'text.secondary' }} />
+            </Tooltip>
           )}
           {subtaskTotal > 0 && (
             <Typography variant="caption" color="text.secondary">

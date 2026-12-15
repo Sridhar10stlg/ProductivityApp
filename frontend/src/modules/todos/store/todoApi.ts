@@ -1,5 +1,5 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { TaskList, Task, SubTask, TaskStats, CreateTaskData, UpdateTaskData, SmartView } from '../types/todo.types';
+import type { TaskList, Task, UpdatedTask, SubTask, TaskStats, CreateTaskData, UpdateTaskData, SmartView } from '../types/todo.types';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -54,9 +54,9 @@ export const todoApi = createApi({
       invalidatesTags: ['Task', 'TaskStats', 'TaskList'],
     }),
 
-    updateTask: builder.mutation<Task, { id: number; data: UpdateTaskData }>({
+    updateTask: builder.mutation<UpdatedTask, { id: number; data: UpdateTaskData }>({
       query: ({ id, data }) => ({ url: `/tasks/${id}`, method: 'PUT', body: data }),
-      transformResponse: (response: ApiResponse<Task>) => response.data,
+      transformResponse: (response: ApiResponse<UpdatedTask>) => response.data,
       invalidatesTags: ['Task', 'TaskStats', 'TaskList'],
     }),
 

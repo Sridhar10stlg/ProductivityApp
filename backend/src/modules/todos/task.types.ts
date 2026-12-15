@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { REPEAT_UNITS } from './recurrence';
+
+const repeatUnit = z.enum(REPEAT_UNITS);
+const repeatEvery = z.number().int().min(1).max(99);
+const repeatDays = z.string().regex(/^[0-6](,[0-6])*$/, 'Days must look like 1,3,5');
 
 export const createTaskSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -8,6 +13,9 @@ export const createTaskSchema = z.object({
   listId: z.number().int().positive().optional(),
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
+  repeatUnit: repeatUnit.optional(),
+  repeatEvery: repeatEvery.optional(),
+  repeatDays: repeatDays.optional(),
 });
 
 export const updateTaskSchema = z.object({
@@ -20,6 +28,9 @@ export const updateTaskSchema = z.object({
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   listId: z.number().int().positive().nullable().optional(), // null = take the task out of its list
   sortOrder: z.number().int().optional(),
+  repeatUnit: repeatUnit.nullable().optional(), // null = stop repeating
+  repeatEvery: repeatEvery.optional(),
+  repeatDays: repeatDays.nullable().optional(),
 });
 
 export const taskQuerySchema = z.object({

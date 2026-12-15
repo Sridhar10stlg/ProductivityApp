@@ -70,6 +70,15 @@ Planned, All) resolved server-side in `task.service.ts`.
 - Backend: `backend/src/modules/todos/` (task.*, taskList.*, todoImportExport.*)
 - Frontend: `frontend/src/modules/todos/` — single page with its own three-pane layout
 - DB models: `TaskList`, `Task`, `SubTask`
+
+**Recurring tasks:** a task can repeat (daily, weekdays, weekly on chosen days, monthly, yearly, every N). Completing a repeating task
+(`updateTask`) creates the **next occurrence as a new `Task`** in the same transaction, so every completion keeps its own id and the
+Worklog guard above still works unchanged. The date rule is pure code in `backend/src/modules/todos/recurrence.ts`: first scheduled
+date after the old due date **and** after today (a late task never comes back overdue or on the day it was finished). The new task
+copies title, note, list, priority, importance and the rule, with subtasks unticked and not in My Day. `Task.spawnedTaskId` stops a
+second spawn; reopening a completed task deletes the occurrence it spawned if that one is still open. A repeating task must have a due
+date. The response to completing one carries `nextTask`, which the UI uses for the "Next due ..." message with Undo. Excel, CSV and
+JSON export and import carry `Repeat Unit` / `Repeat Every` / `Repeat Days`. Plan: `docs/plans/recurring-tasks.md`.
 - This module renders its own sidebar; `AppLayout` hides the global drawer on `/todos`
 - `todoUiSlice` holds the selected view/list/task (the only non-RTK-Query client state)
 
