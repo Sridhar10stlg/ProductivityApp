@@ -218,3 +218,69 @@ model LeetCodeEntry {
 
   @@index([date])
 }
+
+// ─── IBS Tracker Module ──────────────────────────────
+// Dates are "YYYY-MM-DD" and times "HH:mm" strings (never DateTime) so a day never shifts with timezones.
+// The gut score, bands, streaks, stats and insights are computed on read, never stored (see ibs.engine.ts).
+model IbsDay {
+  id             Int      @id @default(autoincrement())
+  date           String   @unique
+  status         String?  // manual mark: GOOD, OKAY, FLARE, SICK (null = not marked)
+  sickReason     String?  // IBS_FLARE, COLD_FEVER, FOOD_POISONING, STOMACH_BUG, OTHER (only with FLARE or SICK)
+  fever          Boolean  @default(false)
+  vomiting       Boolean  @default(false)
+  tookMedication Boolean  @default(false)
+  bloating       Int?     // 0-10
+  painMax        Int?     // 0-10: the day's peak pain when it is not tied to one movement
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model IbsMovement {
+  id        Int      @id @default(autoincrement())
+  date      String
+  time      String?  // "HH:mm"
+  bristol   Int      // 1-7
+  urgency   Int      @default(0) // 0 none, 1 mild, 2 strong, 3 could not wait
+  pain      Int?     // 0-10
+  blood     Boolean  @default(false)
+  mucus     Boolean  @default(false)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}
+
+model IbsMeal {
+  id          Int              @id @default(autoincrement())
+  date        String
+  time        String?          // "HH:mm"
+  kind        String           // BREAKFAST, LUNCH, DINNER, SNACK, DRINK
+  description String           @default("")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  triggers    IbsMealTrigger[]
+
+  @@index([date])
+}
+
+// A tag you can put on a meal (dairy, caffeine, ...); the insights compare days with and without it.
+model IbsTrigger {
+  id        Int              @id @default(autoincrement())
+  name      String           @unique
+  category  String           @default("FOOD") // FOOD, DRINK, OTHER
+  archived  Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  meals     IbsMealTrigger[]
+}
+
+model IbsMealTrigger {
+  mealId    Int
+  triggerId Int
+  meal      IbsMeal    @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  trigger   IbsTrigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+
+  @@id([mealId, triggerId])
+}

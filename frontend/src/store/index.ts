@@ -4,6 +4,7 @@ import { todoApi } from '../modules/todos/store/todoApi';
 import { todoUiReducer } from '../modules/todos/store/todoUiSlice';
 import { worklogApi } from '../modules/worklog/store/worklogApi';
 import { streaksApi } from '../modules/streaks/store/streaksApi';
+import { ibsApi } from '../modules/ibs/store/ibsApi';
 
 export const store = configureStore({
   reducer: {
@@ -11,6 +12,7 @@ export const store = configureStore({
     [todoApi.reducerPath]: todoApi.reducer,
     [worklogApi.reducerPath]: worklogApi.reducer,
     [streaksApi.reducerPath]: streaksApi.reducer,
+    [ibsApi.reducerPath]: ibsApi.reducer,
     todoUi: todoUiReducer,
   },
   middleware: (getDefaultMiddleware) =>
@@ -18,7 +20,8 @@ export const store = configureStore({
       .concat(transactionApi.middleware)
       .concat(todoApi.middleware)
       .concat(worklogApi.middleware)
-      .concat(streaksApi.middleware),
+      .concat(streaksApi.middleware)
+      .concat(ibsApi.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;
