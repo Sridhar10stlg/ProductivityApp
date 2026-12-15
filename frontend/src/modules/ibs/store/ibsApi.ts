@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type {
   BristolReport,
   Habit,
+  HabitAuto,
   IbsDay,
   IbsImportResult,
   Insights,
@@ -116,12 +117,12 @@ export const ibsApi = createApi({
       transformResponse: unwrap<Habit[]>,
       providesTags: ['IbsHabit'],
     }),
-    createHabit: builder.mutation<Habit, { name: string }>({
+    createHabit: builder.mutation<Habit, { name: string; auto?: HabitAuto | null }>({
       query: (body) => ({ url: '/habits', method: 'POST', body }),
       transformResponse: unwrap<Habit>,
       invalidatesTags: ['IbsHabit', 'IbsDay'],
     }),
-    updateHabit: builder.mutation<Habit, { id: number; data: Partial<Pick<Habit, 'name' | 'archived' | 'sortOrder'>> }>({
+    updateHabit: builder.mutation<Habit, { id: number; data: Partial<Pick<Habit, 'name' | 'archived' | 'sortOrder' | 'auto'>> }>({
       query: ({ id, data }) => ({ url: `/habits/${id}`, method: 'PUT', body: data }),
       transformResponse: unwrap<Habit>,
       invalidatesTags: ['IbsHabit', 'IbsDay'],

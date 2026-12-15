@@ -427,3 +427,47 @@ export function triggerInsights(
 
 export { bristolBand };
 export type { BristolBand };
+
+// ─── Automatic food habits ──────────────────────────────────
+// Some habits tick themselves from the meal log instead of by hand. Computed on read, never stored.
+
+export const HABIT_AUTO_RULES = ['ALL_MEALS', 'EARLY_DINNER', 'NO_OUTSIDE_FOOD', 'NO_SPICY_OILY'] as const;
+export type HabitAuto = (typeof HABIT_AUTO_RULES)[number];
+
+// A dinner counts as early when it was eaten before this time (HH:mm).
+export const EARLY_DINNER_BEFORE = '20:00';
+
+// Trigger tags (matched by name, ignoring case) that break the two "no ..." habits. Renaming a tag in Settings
+// takes it out of the rule.
+export const OUTSIDE_FOOD_TAGS = ['Outside food', 'Fast food'];
+export const SPICY_OILY_TAGS = ['Spicy food', 'Oily food', 'Fatty or fried food'];
+
+export const HABIT_AUTO_LABEL: Record<HabitAuto, string> = {
+  ALL_MEALS: 'Breakfast, lunch and dinner all logged',
+  EARLY_DINNER: 'Dinner logged before 8 pm',
+  NO_OUTSIDE_FOOD: `Meals logged, none tagged ${OUTSIDE_FOOD_TAGS.join(' or ')}`,
+  NO_SPICY_OILY: `Meals logged, none tagged ${SPICY_OILY_TAGS.join(', ')}`,
+};
+
+export interface AutoMeal {
+  kind: string;
+  time: string | null;
+  tags: string[]; // trigger tag names
+}
+
+const hasTag = (m: AutoMeal, names: string[]) => m.tags.some((t) => names.some((n) => n.toLowerCase() === t.toLowerCase()));
+
+export function autoHabitDone(rule: HabitAuto, meals: AutoMeal[]): boolean {
+  if (rule === 'ALL_MEALS') {
+    const kinds = new Set(meals.map((m) => m.kind));
+    return kinds.has('BREAKFAST') && kinds.has('LUNCH') && kinds.has('DINNER');
+  }
+  if (rule === 'EARLY_DINNER') {
+    // Needs a dinner, and every dinner must have a time before the cut-off (no time = can't tell).
+    const dinners = meals.filter((m) => m.kind === 'DINNER');
+    return dinners.length > 0 && dinners.every((m) => m.time !== null && m.time < EARLY_DINNER_BEFORE);
+  }
+  // The two "no ..." rules need at least one logged meal: a day with nothing logged is unknown, not clean.
+  if (meals.length === 0) return false;
+  return !meals.some((m) => hasTag(m, rule === 'NO_OUTSIDE_FOOD' ? OUTSIDE_FOOD_TAGS : SPICY_OILY_TAGS));
+}

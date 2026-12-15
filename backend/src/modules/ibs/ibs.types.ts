@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SICK_REASONS, STATUSES } from './ibs.engine';
+import { HABIT_AUTO_RULES, SICK_REASONS, STATUSES } from './ibs.engine';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:mm');
@@ -60,19 +60,21 @@ export const updateTriggerSchema = z.object({
   archived: z.boolean().optional(),
 });
 
-export const createHabitSchema = z.object({ name: z.string().trim().min(1, 'Name is required') });
+const habitAuto = z.enum(HABIT_AUTO_RULES).nullable();
+export const createHabitSchema = z.object({ name: z.string().trim().min(1, 'Name is required'), auto: habitAuto.optional() });
 export const updateHabitSchema = z.object({
   name: z.string().trim().min(1).optional(),
   archived: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
+  auto: habitAuto.optional(),
 });
 export const habitCheckSchema = z.object({ done: z.boolean() });
 
 // Import file (JSON). Lenient on optional fields so older exports still load.
 export const importFileSchema = z.object({
   triggers: z.array(z.object({ name: z.string().min(1), category: z.enum(TRIGGER_CATEGORIES).optional() })).default([]),
-  habits: z.array(z.object({ name: z.string().min(1), archived: z.boolean().optional() })).default([]),
-  habitChecks: z.array(z.object({ date: ymd, habit: z.string().min(1) })).default([]),
+  habits: z.array(z.object({ name: z.string().min(1), archived: z.boolean().optional(), auto: habitAuto.optional() })).default([]),
+  habitChecks: z.array(z.object({ date: ymd, habit: z.string().min(1), done: z.boolean().optional() })).default([]),
   days: z
     .array(
       z.object({

@@ -143,6 +143,10 @@ Pages: Today, Calendar, Trends, Settings. Plan and decisions: `docs/plans/ibs-tr
 - **Food habits checklist**: a daily list of things to do (home-cooked food, ate on time, ...), editable in Settings, ticked on
   the Today page, shown in the day drawer. A `IbsHabitCheck` row means done, no row means not done; counts are computed on read.
   Archiving a habit keeps its history; deleting removes its ticks. Defaults are created lazily by `ensureDefaults()`.
+  A habit can be **automatic** (`IbsHabit.auto`): its default is worked out from the day's meals in `autoHabitDone` (`ibs.engine.ts`),
+  never stored. The user can still tick or untick it for a day: that stores an override (`IbsHabitCheck.done`, true or false), and
+  setting it back to what the rule says deletes the override. Rules: `ALL_MEALS` (breakfast, lunch and dinner logged), `EARLY_DINNER` (dinner before 20:00),
+  `NO_OUTSIDE_FOOD` and `NO_SPICY_OILY` (at least one meal logged and none carries the listed trigger tags, matched by name).
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export

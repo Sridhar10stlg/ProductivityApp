@@ -292,6 +292,7 @@ model IbsHabit {
   name      String          @unique
   archived  Boolean         @default(false)
   sortOrder Int             @default(0)
+  auto      String? // ALL_MEALS, EARLY_DINNER: ticked from the meal log instead of by hand
   createdAt DateTime        @default(now())
   checks    IbsHabitCheck[]
 }
@@ -299,6 +300,7 @@ model IbsHabit {
 model IbsHabitCheck {
   date    String // "YYYY-MM-DD"
   habitId Int
+  done    Boolean  @default(true) // false only on an automatic habit the user unticked by hand
   habit   IbsHabit @relation(fields: [habitId], references: [id], onDelete: Cascade)
 
   @@id([date, habitId])

@@ -268,6 +268,12 @@ Added after the first build. A short daily checklist of food habits, separate fr
 - **UI:** a "Food habits" card on the Today page (progress shown as "5 of 8", not a score), a chip list in the day drawer, and a
   habit manager in Settings (add, rename, reorder, archive, delete, plus "N of the last 7 / 30 days").
 - **Backup:** habits and ticks are part of the JSON export and import (idempotent).
+- **Automatic habits:** a habit can carry a rule (`IbsHabit.auto`) and then ticks itself from the meal log (computed on read) and
+  can still be changed by hand for a day: that stores an override row (`IbsHabitCheck.done`), and changing it back to what the
+  rule says removes the override. An "Auto" chip explains the rule; "Edited" marks an overridden day. Rules: all three meals logged; dinner before 8 pm (a dinner with no
+  time does not count); no meal tagged Outside food or Fast food; no meal tagged Spicy food, Oily food or Fatty or fried food.
+  The two "no ..." rules need at least one logged meal, because a day with nothing logged is unknown, not clean. Tags are matched
+  by name, so renaming a tag takes it out of the rule.
 - **Not done (open):** the habits do not feed the gut score or the trigger insights. Relating habit days to gut days is a possible
   follow-up once there is enough data.
 
