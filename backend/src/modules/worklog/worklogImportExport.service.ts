@@ -3,10 +3,9 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import { HttpError } from '../../shared/utils/httpError';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { PrismaClient } = require('@prisma/client');
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = new PrismaClient() as any;
+import prisma from '../../shared/db/prisma';
+
+const db = prisma;
 
 // ─── Column headers matching the worklog grid ────────
 
@@ -174,15 +173,19 @@ export async function importWorklog(
   }
 
   // Skip entries already in the worklog (same date and all text fields), so re-importing is safe.
-  const dated = parsed.map((e) => ({ ...e, time: new Date(e.date).getTime() }));
-  const times = dated.map((e) => e.time).filter((t) => !Number.isNaN(t));
-  const existing: { date: Date }[] & Record<string, unknown>[] = times.length
+  // Compared by calendar day: a row that came from a completed task carries a time of day, an imported row does not.
+  const dayOf = (d: Date | string) => dayjs(d).format('YYYY-MM-DD');
+  const dated = parsed.map((e) => ({ ...e, time: dayOf(e.date) }));
+  const times = parsed.map((e) => new Date(e.date).getTime()).filter((t) => !Number.isNaN(t));
+  const existing = times.length
     ? await db.worklogEntry.findMany({
-        where: { date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) } },
+        where: {
+          date: { gte: dayjs(Math.min(...times)).startOf('day').toDate(), lte: dayjs(Math.max(...times)).endOf('day').toDate() },
+        },
       })
     : [];
   type KeyFields = {
-    time: number;
+    time: string;
     natureOfWork: string | null;
     account: string | null;
     projectWork: string | null;
@@ -190,6 +193,7 @@ export async function importWorklog(
     toolsTechSkills: string | null;
     priority: string;
     remarks: string | null;
+    rowColor: string | null;
   };
   const keyOf = (e: KeyFields) =>
     [
@@ -201,30 +205,34 @@ export async function importWorklog(
       normText(e.toolsTechSkills),
       normText(e.remarks),
       e.priority,
+      e.rowColor ?? '',
     ].join('|');
   const { fresh, duplicates } = splitNewAndDuplicate(
     dated,
-    existing.map((e) => keyOf({ ...(e as unknown as KeyFields), time: e.date.getTime() })),
+    existing.map((e) => keyOf({ ...(e as unknown as KeyFields), time: dayOf(e.date) })),
     keyOf
   );
 
-  for (const entry of fresh) {
-    await db.worklogEntry.create({
-      data: {
-        date: new Date(entry.date),
-        natureOfWork: entry.natureOfWork,
-        account: entry.account,
-        projectWork: entry.projectWork,
-        importantTasksFeatures: entry.importantTasksFeatures,
-        toolsTechSkills: entry.toolsTechSkills,
-        priority: entry.priority,
-        remarks: entry.remarks,
-        attachments: entry.attachments,
-        rowColor: entry.rowColor,
-        sourceType: 'MANUAL',
-      },
-    });
-  }
+  // All new rows or none
+  await db.$transaction(
+    fresh.map((entry) =>
+      db.worklogEntry.create({
+        data: {
+          date: new Date(entry.date),
+          natureOfWork: entry.natureOfWork,
+          account: entry.account,
+          projectWork: entry.projectWork,
+          importantTasksFeatures: entry.importantTasksFeatures,
+          toolsTechSkills: entry.toolsTechSkills,
+          priority: entry.priority,
+          remarks: entry.remarks,
+          attachments: entry.attachments,
+          rowColor: entry.rowColor,
+          sourceType: 'MANUAL',
+        },
+      })
+    )
+  );
 
   return { imported: fresh.length, duplicates };
 }

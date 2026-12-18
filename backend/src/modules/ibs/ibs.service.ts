@@ -435,7 +435,7 @@ export async function listHabits() {
   const [habits, checks, totals, meals] = await Promise.all([
     prisma.ibsHabit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     prisma.ibsHabitCheck.findMany({ where: { date: { gte: from30, lte: today } } }),
-    prisma.ibsHabitCheck.groupBy({ by: ['habitId'], _count: { _all: true } }),
+    prisma.ibsHabitCheck.groupBy({ by: ['habitId'], where: { done: true }, _count: { _all: true } }),
     prisma.ibsMeal.findMany({ where: { date: { gte: from30, lte: today } }, include: { triggers: { include: { trigger: true } } } }),
   ]);
   // The days of the last 30 on which a habit counts as done (an automatic one: its rule, unless changed by hand that day)
@@ -541,8 +541,8 @@ export async function getBristol(from: string, to: string, heat: 'worst' | 'avg'
     prisma.ibsMovement.findMany({ where: { date: { gte: prevFrom, lte: prevTo } }, select: { bristol: true } }),
   ]);
 
-  const loggedDays = new Set<string>([...movements.map((m) => m.date), ...dayRows.map((d) => d.date)]).size;
-  const stats = bristolStats(movements, loggedDays, today);
+  const loggedDates = new Set<string>([...movements.map((m) => m.date), ...dayRows.map((d) => d.date)]);
+  const stats = bristolStats(movements, loggedDates.size, today, loggedDates);
 
   const typesByDate = new Map<string, number[]>();
   for (const m of movements) typesByDate.set(m.date, [...(typesByDate.get(m.date) ?? []), m.bristol]);

@@ -11,6 +11,7 @@ import {
   updateSettingsSchema,
 } from './streaks.types';
 import { HttpError } from '../../shared/utils/httpError';
+import { parseId } from '../../shared/utils/params';
 
 // ─── Configuration ──────────────────────────────────────────
 
@@ -44,14 +45,14 @@ export async function reorderHabits(req: Request, res: Response) {
 }
 
 export async function updateHabit(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const data = updateHabitSchema.parse(req.body);
   const habit = await service.updateHabit(id, data);
   res.json({ success: true, data: habit });
 }
 
 export async function removeHabit(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await service.deleteHabit(id);
   res.json({ success: true, data: null });
 }
@@ -90,7 +91,7 @@ export async function weekly(_req: Request, res: Response) {
 }
 
 export async function habitStats(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   if (Number.isNaN(id)) throw HttpError.badRequest('Invalid habit id');
   const data = await service.getHabitStats(id);
   res.json({ success: true, data });

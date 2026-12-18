@@ -297,7 +297,7 @@ model IbsHabit {
   name      String          @unique
   archived  Boolean         @default(false)
   sortOrder Int             @default(0)
-  auto      String? // ALL_MEALS, EARLY_DINNER: ticked from the meal log instead of by hand
+  auto      String? // ALL_MEALS, EARLY_DINNER, NO_OUTSIDE_FOOD, NO_SPICY_OILY: ticked from the meal log instead of by hand
   createdAt DateTime        @default(now())
   checks    IbsHabitCheck[]
 }

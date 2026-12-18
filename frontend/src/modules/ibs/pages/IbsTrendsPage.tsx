@@ -316,7 +316,7 @@ export function IbsTrendsPage() {
             <StatCard title="In the healthy range" value={s.healthyPct === null ? '-' : `${s.healthyPct}%`} note={`types 3-4, of ${s.total} movements`} />
             <StatCard title="Average type" value={s.avgType === null ? '-' : String(s.avgType)} note={`of ${s.total} movements`} />
             <StatCard title="Movements per day" value={s.perLoggedDay === null ? '-' : String(s.perLoggedDay)} note="on days with any log" />
-            <StatCard title="Longest gap" value={hoursText(s.longestGapHours)} note="approximate if times are missing" />
+            <StatCard title="Longest gap" value={hoursText(s.longestGapHours)} note="only across days you logged; approximate if times are missing" />
             <StatCard title="Since last type 3-4" value={s.daysSinceHealthy === null ? '-' : `${s.daysSinceHealthy} d`} note="days" />
           </Box>
 

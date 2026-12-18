@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateStringSchema } from '../../shared/utils/dateText';
 import { REPEAT_UNITS } from './recurrence';
 
 const repeatUnit = z.enum(REPEAT_UNITS);
@@ -8,7 +9,7 @@ const repeatDays = z.string().regex(/^[0-6](,[0-6])*$/, 'Days must look like 1,3
 export const createTaskSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   note: z.string().optional(),
-  dueDate: z.string().optional(),
+  dueDate: dateStringSchema.optional(),
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   listId: z.number().int().positive().optional(),
   parentId: z.number().int().positive().optional(), // makes it a sub-task (of a task) or a step (of a sub-task)
@@ -25,7 +26,7 @@ export const updateTaskSchema = z.object({
   completed: z.boolean().optional(),
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
-  dueDate: z.string().nullable().optional(),
+  dueDate: dateStringSchema.nullable().optional(),
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   listId: z.number().int().positive().nullable().optional(), // null = take the task out of its list
   sortOrder: z.number().int().optional(),

@@ -45,10 +45,26 @@ export function ExpenseDashboard() {
   const now = dayjs();
   const accountIds = selectedAccounts.length > 0 ? selectedAccounts.join(',') : undefined;
 
-  // Always fetch the full month data (needed for both modes)
-  const { data: transactions = [], isLoading: txLoading } = useGetTransactionsQuery({
+  const currentWeek = now.add(weekOffset, 'week');
+  const weekStart = currentWeek.startOf('isoWeek');
+  const weekEnd = currentWeek.endOf('isoWeek');
+
+  // The month is always fetched (summary cards, charts). In week mode the week is fetched by its own dates, because a week can
+  // run across two months and the selected month alone would miss days of it.
+  const { data: monthTransactions = [], isLoading: monthLoading } = useGetTransactionsQuery({
     year: selectedYear,
     month: selectedMonth,
+    accountIds,
+  });
+  const { data: weekTransactions = [], isLoading: weekLoading } = useGetTransactionsQuery(
+    { startDate: weekStart.toISOString(), endDate: weekEnd.toISOString(), accountIds },
+    { skip: periodMode !== 'week' }
+  );
+  // Today's expense is today's, whatever month is on screen
+  const { data: todayTransactions = [] } = useGetTransactionsQuery({
+    startDate: now.startOf('day').toISOString(),
+    endDate: now.endOf('day').toISOString(),
+    type: 'EXPENSE',
     accountIds,
   });
   const { data: monthlySummary } = useGetMonthlySummaryQuery({
@@ -62,19 +78,9 @@ export function ExpenseDashboard() {
     type: 'EXPENSE',
     accountIds,
   });
+  const txLoading = periodMode === 'week' ? weekLoading : monthLoading;
 
-  // Week filtering
-  const currentWeek = now.add(weekOffset, 'week');
-  const weekStart = currentWeek.startOf('isoWeek');
-  const weekEnd = currentWeek.endOf('isoWeek');
-
-  const filteredTransactions = useMemo(() => {
-    if (periodMode === 'month') return transactions;
-    return transactions.filter((t) => {
-      const d = dayjs(t.date);
-      return d.isAfter(weekStart.subtract(1, 'day')) && d.isBefore(weekEnd.add(1, 'day'));
-    });
-  }, [periodMode, transactions, weekStart, weekEnd]);
+  const filteredTransactions = periodMode === 'week' ? weekTransactions : monthTransactions;
 
   const weekSummary = useMemo(() => {
     if (periodMode === 'month') return null;
@@ -89,10 +95,7 @@ export function ExpenseDashboard() {
 
   const activeSummary = periodMode === 'week' && weekSummary ? weekSummary : monthlySummary;
 
-  const todayStr = now.format('YYYY-MM-DD');
-  const todayExpense = transactions
-    .filter((t) => dayjs(t.date).format('YYYY-MM-DD') === todayStr && t.type === 'EXPENSE')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const todayExpense = todayTransactions.reduce((sum, t) => sum + t.amount, 0);
 
   const recentTransactions = filteredTransactions.slice(0, 10);
 
@@ -105,7 +108,9 @@ export function ExpenseDashboard() {
     value: i + 1,
     label: dayjs().month(i).format('MMMM'),
   }));
-  const years = Array.from({ length: 5 }, (_, i) => now.year() - i);
+  // The last ten years, plus the selected year if it is older, so imported history stays reachable
+  const years = Array.from({ length: 10 }, (_, i) => now.year() - i);
+  if (!years.includes(selectedYear)) years.push(selectedYear);
 
   const handleEdit = (transaction: Transaction) => {
     setEditingTransaction(transaction);

@@ -273,28 +273,32 @@ export async function saveDay(date: string, data: SaveDayInput) {
   if (data.notes !== undefined) dayUpdate.notes = data.notes;
   if (data.wellSpent !== undefined) dayUpdate.wellSpent = data.wellSpent;
 
-  const day = await prisma.habitDay.upsert({
-    where: { date },
-    update: dayUpdate,
-    create: { date, plan: data.plan ?? 'A', notes: data.notes ?? null, wellSpent: data.wellSpent ?? false },
-  });
+  const habitIds = data.entries ? new Set((await prisma.habit.findMany({ select: { id: true } })).map((h) => h.id)) : new Set<number>();
 
-  if (data.entries) {
-    const habitIds = new Set((await prisma.habit.findMany({ select: { id: true } })).map((h) => h.id));
-    for (const [key, status] of Object.entries(data.entries)) {
-      const habitId = parseInt(key, 10);
-      if (!habitIds.has(habitId)) continue;
-      if (status === null) {
-        await prisma.habitEntry.deleteMany({ where: { dayId: day.id, habitId } });
-      } else {
-        await prisma.habitEntry.upsert({
-          where: { dayId_habitId: { dayId: day.id, habitId } },
-          update: { status },
-          create: { dayId: day.id, habitId, status },
-        });
+  // The day and all its entries are saved together or not at all
+  await prisma.$transaction(async (tx) => {
+    const day = await tx.habitDay.upsert({
+      where: { date },
+      update: dayUpdate,
+      create: { date, plan: data.plan ?? 'A', notes: data.notes ?? null, wellSpent: data.wellSpent ?? false },
+    });
+
+    if (data.entries) {
+      for (const [key, status] of Object.entries(data.entries)) {
+        const habitId = parseInt(key, 10);
+        if (!habitIds.has(habitId)) continue;
+        if (status === null) {
+          await tx.habitEntry.deleteMany({ where: { dayId: day.id, habitId } });
+        } else {
+          await tx.habitEntry.upsert({
+            where: { dayId_habitId: { dayId: day.id, habitId } },
+            update: { status },
+            create: { dayId: day.id, habitId, status },
+          });
+        }
       }
     }
-  }
+  });
 
   return getDay(date);
 }
@@ -403,9 +407,8 @@ export async function getHabitStats(id: number) {
   const habit = await prisma.habit.findUnique({ where: { id } });
   if (!habit) throw HttpError.notFound('Habit not found');
 
-  const ctx = await loadContext();
+  const baseCtx = await loadContext();
   const today = todayString();
-  const { habitScores } = await buildScores(ctx, today);
 
   // Archived habits are not in the scoring context but can still be viewed.
   const engineHabit: EngineHabit = {
@@ -417,6 +420,10 @@ export async function getHabitStats(id: number) {
     weekdays: parseWeekdays(habit.weekdays),
     weeklyTarget: habit.weeklyTarget,
   };
+  // An archived habit is left out of scoring, so its ticks would not reach the day scores and its streak would read 0.
+  // Score with it included for its own page; the other results are not used here.
+  const ctx = habit.archived ? { ...baseCtx, habits: [...baseCtx.habits, engineHabit] } : baseCtx;
+  const { habitScores } = await buildScores(ctx, today);
   const streak = habitStreak(engineHabit, habitScores, today);
 
   const rows = await prisma.habitEntry.findMany({

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { dateStringSchema } from '../../shared/utils/dateText';
 
 export const updateWorklogSchema = z.object({
-  date: z.string().optional(),
+  date: dateStringSchema.optional(),
   natureOfWork: z.string().nullable().optional(),
   account: z.string().nullable().optional(),
   projectWork: z.string().nullable().optional(),
@@ -14,7 +15,7 @@ export const updateWorklogSchema = z.object({
 });
 
 export const createWorklogSchema = z.object({
-  date: z.string(),
+  date: dateStringSchema,
   natureOfWork: z.string().nullable().optional(),
   account: z.string().nullable().optional(),
   projectWork: z.string().nullable().optional(),
@@ -24,13 +25,13 @@ export const createWorklogSchema = z.object({
   attachments: z.string().nullable().optional(),
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   rowColor: z.enum(['gold', 'green', 'red']).nullable().optional(),
-  sourceType: z.enum(['TASK', 'SUBTASK', 'MANUAL']).optional(),
+  sourceType: z.enum(['TASK', 'SUBTASK', 'STEP', 'MANUAL']).optional(),
   sourceId: z.number().int().positive().nullable().optional(),
 });
 
 export const worklogQuerySchema = z.object({
-  from: z.string().optional(),
-  to: z.string().optional(),
+  from: dateStringSchema.optional(),
+  to: dateStringSchema.optional(),
 });
 
 export type CreateWorklogInput = z.infer<typeof createWorklogSchema>;
