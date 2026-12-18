@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -9,13 +9,15 @@ import {
   Box,
 } from '@mui/material';
 import { IconPicker } from '../../../shared/components/IconPicker';
-import { useCreateCategoryMutation } from '../store/expenseApi';
-import type { TransactionType } from '../types/expense.types';
+import { useCreateCategoryMutation, useUpdateCategoryMutation } from '../store/expenseApi';
+import type { Category, TransactionType } from '../types/expense.types';
 
 interface CategoryFormDialogProps {
   open: boolean;
   onClose: () => void;
   type: TransactionType;
+  // When given, the dialog edits this category (its type cannot change)
+  category?: Category | null;
 }
 
 const COLOR_OPTIONS = [
@@ -23,24 +25,37 @@ const COLOR_OPTIONS = [
   '#f44336', '#00bcd4', '#607d8b', '#795548', '#3f51b5',
 ];
 
-export function CategoryFormDialog({ open, onClose, type }: CategoryFormDialogProps) {
+export function CategoryFormDialog({ open, onClose, type, category }: CategoryFormDialogProps) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('MoreHoriz');
   const [color, setColor] = useState('#607d8b');
-  const [createCategory, { isLoading }] = useCreateCategoryMutation();
+  const [createCategory, { isLoading: creating }] = useCreateCategoryMutation();
+  const [updateCategory, { isLoading: updating }] = useUpdateCategoryMutation();
+  const isLoading = creating || updating;
+  const isEditing = !!category;
+  const shownType = category?.type ?? type;
+
+  useEffect(() => {
+    if (!open) return;
+    setName(category?.name ?? '');
+    setIcon(category?.icon ?? 'MoreHoriz');
+    setColor(category?.color ?? '#607d8b');
+  }, [open, category]);
 
   const handleSubmit = async () => {
     if (!name.trim()) return;
-    await createCategory({ name: name.trim(), type, icon, color });
-    setName('');
-    setIcon('MoreHoriz');
-    setColor('#607d8b');
+    const result = category
+      ? await updateCategory({ id: category.id, data: { name: name.trim(), icon, color } })
+      : await createCategory({ name: name.trim(), type, icon, color });
+    if ('error' in result) return; // the error notice explains it, keep the dialog open
     onClose();
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>New {type === 'EXPENSE' ? 'Expense' : 'Income'} Category</DialogTitle>
+      <DialogTitle>
+        {isEditing ? 'Edit' : 'New'} {shownType === 'EXPENSE' ? 'Expense' : 'Income'} Category
+      </DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <TextField
@@ -78,7 +93,7 @@ export function CategoryFormDialog({ open, onClose, type }: CategoryFormDialogPr
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
         <Button onClick={handleSubmit} variant="contained" disabled={isLoading || !name.trim()}>
-          Create
+          {isEditing ? 'Save' : 'Create'}
         </Button>
       </DialogActions>
     </Dialog>

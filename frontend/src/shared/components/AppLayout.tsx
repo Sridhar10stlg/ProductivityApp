@@ -24,6 +24,7 @@ import WhatshotIcon from '@mui/icons-material/Whatshot';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ListAltIcon from '@mui/icons-material/ListAlt';
 import SavingsIcon from '@mui/icons-material/Savings';
 import TodayIcon from '@mui/icons-material/Today';
 import GridViewIcon from '@mui/icons-material/GridView';
@@ -55,9 +56,11 @@ const modules: ModuleConfig[] = [
     ready: true,
     subItems: [
       { label: 'Dashboard', icon: <AccountBalanceWalletIcon />, path: '/expenses' },
+      { label: 'Transactions', icon: <ListAltIcon />, path: '/expenses/transactions' },
       { label: 'Calendar', icon: <CalendarMonthIcon />, path: '/expenses/calendar' },
       { label: 'Analytics', icon: <BarChartIcon />, path: '/expenses/analytics' },
       { label: 'Budgets', icon: <SavingsIcon />, path: '/expenses/budgets' },
+      { label: 'Categories & Accounts', icon: <SettingsIcon />, path: '/expenses/manage' },
     ],
   },
   {

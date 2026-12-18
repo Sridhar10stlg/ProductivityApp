@@ -11,7 +11,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances, no search or full list, no category/account screen | Unvalidated budget/account/category input, week view loses days, month-range bug |
+| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances, no bulk delete on the new Transactions page | Unvalidated budget/account/category input, week view loses days, month-range bug |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
 | Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one), no trend charts | Archived-habit stats, all-N/A loophole, lossy Excel export |
@@ -78,9 +78,13 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
      and then makes the whole budget summary fail (checked: no period check, and the service throws on it).
    - A transaction can be given a category of the other type (expense vs income).
    - Import is not atomic, reports distinct names as "created", and matches category names case-sensitively.
-2. *Transactions page (M):* search by description and amount, date range, category and account filters, paging and
-   bulk delete. The dashboard shows only the last 10 with no "view all".
-3. *Category and account management screen (S-M):* the backend can edit and delete, there is no screen for it.
+2. *Transactions page (M), done 2026-12-18 except bulk delete:* `/expenses/transactions` with search (description, category, account,
+   amount), type, category, account, date range and amount range, paging (10-100 a page) and totals for every match.
+   Server side: `GET /transactions/search`. Known quirk: a `%` or `_` in the search box acts as a wildcard (SQLite LIKE).
+   Still open: bulk delete, a "view all" link from the Dashboard.
+3. *Category and account management screen (S-M), done 2026-12-18:* `/expenses/manage` lists, adds, edits (name, icon,
+   colour) and deletes categories and accounts, shows how many transactions use each, and disables delete while one is in use.
+   A category with budgets also cannot be deleted (it used to fail with a vague error).
 4. *Transfers and balances (L, needs a migration):* opening balance per account, a transfer type that is left out of
    income and expense totals. Until then a transfer between your own accounts counts as both.
 5. *Summaries in the database (S-M):* monthly, yearly and category totals are summed in JavaScript, and budgets run one

@@ -4,6 +4,7 @@ import {
   createTransactionSchema,
   updateTransactionSchema,
   transactionQuerySchema,
+  transactionSearchSchema,
 } from './transaction.types';
 import { parseId } from '../../shared/utils/params';
 
@@ -11,6 +12,12 @@ export async function list(req: Request, res: Response) {
   const query = transactionQuerySchema.parse(req.query);
   const transactions = await transactionService.getAllTransactions(query);
   res.json({ success: true, data: transactions });
+}
+
+export async function search(req: Request, res: Response) {
+  const query = transactionSearchSchema.parse(req.query);
+  const result = await transactionService.searchTransactions(query);
+  res.json({ success: true, data: result });
 }
 
 export async function getById(req: Request, res: Response) {

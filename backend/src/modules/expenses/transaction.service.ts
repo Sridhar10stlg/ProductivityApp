@@ -1,6 +1,7 @@
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
-import { CreateTransactionInput, UpdateTransactionInput, TransactionQuery } from './transaction.types';
+import { Prisma } from '@prisma/client';
+import { CreateTransactionInput, UpdateTransactionInput, TransactionQuery, TransactionSearchQuery } from './transaction.types';
 import { HttpError } from '../../shared/utils/httpError';
 import { getMonthRange, getYearRange } from '../../shared/utils/dateUtils';
 
@@ -47,6 +48,59 @@ export async function getAllTransactions(query: TransactionQuery) {
     include: { category: true, account: true },
     orderBy: { date: 'desc' },
   });
+}
+
+// Paged, searchable list for the Transactions page. Totals cover every match, not only the current page.
+export async function searchTransactions(query: TransactionSearchQuery) {
+  const where: Prisma.TransactionWhereInput = {};
+
+  if (query.startDate || query.endDate) {
+    where.date = {
+      ...(query.startDate && { gte: dayjs(query.startDate).startOf('day').toDate() }),
+      ...(query.endDate && { lte: dayjs(query.endDate).endOf('day').toDate() }),
+    };
+  }
+  if (query.type) where.type = query.type;
+  if (query.categoryId) where.categoryId = query.categoryId;
+  applyAccountFilter(where as Record<string, unknown>, undefined, query.accountIds);
+  if (query.minAmount !== undefined || query.maxAmount !== undefined) {
+    where.amount = {
+      ...(query.minAmount !== undefined && { gte: query.minAmount }),
+      ...(query.maxAmount !== undefined && { lte: query.maxAmount }),
+    };
+  }
+  if (query.q) {
+    const or: Prisma.TransactionWhereInput[] = [
+      { description: { contains: query.q } },
+      { category: { name: { contains: query.q } } },
+      { account: { name: { contains: query.q } } },
+    ];
+    const asNumber = Number(query.q.replace(/^₹/, '').replace(/,/g, ''));
+    if (query.q !== '' && Number.isFinite(asNumber)) or.push({ amount: asNumber });
+    where.OR = or;
+  }
+
+  const [items, total, sums] = await Promise.all([
+    prisma.transaction.findMany({
+      where,
+      include: { category: true, account: true },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+    }),
+    prisma.transaction.count({ where }),
+    prisma.transaction.groupBy({ by: ['type'], where, _sum: { amount: true } }),
+  ]);
+
+  const sumOf = (type: string) => sums.find((s) => s.type === type)?._sum.amount ?? 0;
+  return {
+    items,
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+    totalExpense: sumOf('EXPENSE'),
+    totalIncome: sumOf('INCOME'),
+  };
 }
 
 export async function getTransactionById(id: number) {

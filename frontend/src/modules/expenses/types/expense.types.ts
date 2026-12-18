@@ -8,6 +8,8 @@ export interface Category {
   icon: string | null;
   color: string | null;
   type: TransactionType;
+  // Only on the list endpoint
+  _count?: { transactions: number; budgets: number };
 }
 
 export interface Account {
@@ -15,6 +17,29 @@ export interface Account {
   name: string;
   icon: string | null;
   color: string | null;
+  _count?: { transactions: number };
+}
+
+export interface TransactionSearchParams {
+  q?: string;
+  type?: TransactionType;
+  categoryId?: number;
+  accountIds?: string;
+  startDate?: string;
+  endDate?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface TransactionSearchResult {
+  items: Transaction[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalExpense: number;
+  totalIncome: number;
 }
 
 export interface Transaction {

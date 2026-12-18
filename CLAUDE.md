@@ -67,9 +67,10 @@ Expenses **and** income, across multiple accounts, with budgets. Despite the `ex
 folder and route names, the core model is `Transaction` with a `type` of `EXPENSE` or `INCOME`.
 - Backend: `backend/src/modules/expenses/` (transaction.*, category.*, account.*, budget.*,
   importExport.*)
-- Frontend: `frontend/src/modules/expenses/` — 4 pages: Dashboard, Calendar, Analytics, Budgets
+- Frontend: `frontend/src/modules/expenses/` — 6 pages: Dashboard, Transactions (search, filters, paging), Calendar, Analytics, Budgets, Categories & Accounts
 - DB models: `Transaction`, `Category`, `Account`, `Budget`
 - Summaries (daily/monthly/yearly/category) are aggregated server-side, not in the browser
+- `GET /transactions/search` (mounted before `/:id`) is the paged, searchable list behind the Transactions page; it also returns totals for every match
 - Most endpoints accept an `accountIds` query param — comma-separated, e.g. `1,2,3`
 
 ### To-Do (`/todos`)

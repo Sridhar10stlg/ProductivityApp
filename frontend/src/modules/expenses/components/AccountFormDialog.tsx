@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -9,11 +9,14 @@ import {
   Box,
 } from '@mui/material';
 import { IconPicker } from '../../../shared/components/IconPicker';
-import { useCreateAccountMutation } from '../store/expenseApi';
+import { useCreateAccountMutation, useUpdateAccountMutation } from '../store/expenseApi';
+import type { Account } from '../types/expense.types';
 
 interface AccountFormDialogProps {
   open: boolean;
   onClose: () => void;
+  // When given, the dialog edits this account
+  account?: Account | null;
 }
 
 const COLOR_OPTIONS = [
@@ -21,24 +24,34 @@ const COLOR_OPTIONS = [
   '#f44336', '#00bcd4', '#607d8b', '#795548', '#3f51b5',
 ];
 
-export function AccountFormDialog({ open, onClose }: AccountFormDialogProps) {
+export function AccountFormDialog({ open, onClose, account }: AccountFormDialogProps) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('AccountBalance');
   const [color, setColor] = useState('#2196f3');
-  const [createAccount, { isLoading }] = useCreateAccountMutation();
+  const [createAccount, { isLoading: creating }] = useCreateAccountMutation();
+  const [updateAccount, { isLoading: updating }] = useUpdateAccountMutation();
+  const isLoading = creating || updating;
+  const isEditing = !!account;
+
+  useEffect(() => {
+    if (!open) return;
+    setName(account?.name ?? '');
+    setIcon(account?.icon ?? 'AccountBalance');
+    setColor(account?.color ?? '#2196f3');
+  }, [open, account]);
 
   const handleSubmit = async () => {
     if (!name.trim()) return;
-    await createAccount({ name: name.trim(), icon, color });
-    setName('');
-    setIcon('AccountBalance');
-    setColor('#2196f3');
+    const result = account
+      ? await updateAccount({ id: account.id, data: { name: name.trim(), icon, color } })
+      : await createAccount({ name: name.trim(), icon, color });
+    if ('error' in result) return; // the error notice explains it, keep the dialog open
     onClose();
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>New Account</DialogTitle>
+      <DialogTitle>{isEditing ? 'Edit Account' : 'New Account'}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <TextField
@@ -77,7 +90,7 @@ export function AccountFormDialog({ open, onClose }: AccountFormDialogProps) {
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
         <Button onClick={handleSubmit} variant="contained" disabled={isLoading || !name.trim()}>
-          Create
+          {isEditing ? 'Save' : 'Create'}
         </Button>
       </DialogActions>
     </Dialog>

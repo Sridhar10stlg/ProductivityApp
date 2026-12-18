@@ -5,6 +5,7 @@ export async function getAllCategories(type?: string) {
   return prisma.category.findMany({
     where: type ? { type } : undefined,
     orderBy: { name: 'asc' },
+    include: { _count: { select: { transactions: true, budgets: true } } },
   });
 }
 
@@ -23,6 +24,10 @@ export async function deleteCategory(id: number) {
   const txCount = await prisma.transaction.count({ where: { categoryId: id } });
   if (txCount > 0) {
     throw HttpError.conflict(`Cannot delete category: ${txCount} transactions are using it`);
+  }
+  const budgetCount = await prisma.budget.count({ where: { categoryId: id } });
+  if (budgetCount > 0) {
+    throw HttpError.conflict(`Cannot delete category: ${budgetCount} budget(s) use it. Delete those budgets first`);
   }
   return prisma.category.delete({ where: { id } });
 }

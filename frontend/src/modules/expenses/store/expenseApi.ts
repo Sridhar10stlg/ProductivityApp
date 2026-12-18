@@ -12,6 +12,8 @@ import type {
   CategoryBreakdownItem,
   TransactionFormData,
   TransactionType,
+  TransactionSearchParams,
+  TransactionSearchResult,
 } from '../types/expense.types';
 
 interface ApiResponse<T> {
@@ -28,6 +30,12 @@ export const transactionApi = createApi({
     getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionType; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
       query: (params) => ({ url: '/transactions', params }),
       transformResponse: (response: ApiResponse<Transaction[]>) => response.data,
+      providesTags: ['Transaction'],
+    }),
+
+    searchTransactions: builder.query<TransactionSearchResult, TransactionSearchParams>({
+      query: (params) => ({ url: '/transactions/search', params }),
+      transformResponse: (response: ApiResponse<TransactionSearchResult>) => response.data,
       providesTags: ['Transaction'],
     }),
 
@@ -86,6 +94,17 @@ export const transactionApi = createApi({
       invalidatesTags: ['Category'],
     }),
 
+    updateCategory: builder.mutation<Category, { id: number; data: { name?: string; icon?: string; color?: string } }>({
+      query: ({ id, data }) => ({ url: `/categories/${id}`, method: 'PUT', body: data }),
+      transformResponse: (response: ApiResponse<Category>) => response.data,
+      invalidatesTags: ['Category', 'Transaction', 'Summary', 'Budget'],
+    }),
+
+    deleteCategory: builder.mutation<void, number>({
+      query: (id) => ({ url: `/categories/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Category'],
+    }),
+
     // Accounts
     getAccounts: builder.query<Account[], void>({
       query: () => '/accounts',
@@ -96,6 +115,17 @@ export const transactionApi = createApi({
     createAccount: builder.mutation<Account, { name: string; icon?: string; color?: string }>({
       query: (body) => ({ url: '/accounts', method: 'POST', body }),
       transformResponse: (response: ApiResponse<Account>) => response.data,
+      invalidatesTags: ['Account'],
+    }),
+
+    updateAccount: builder.mutation<Account, { id: number; data: { name?: string; icon?: string; color?: string } }>({
+      query: ({ id, data }) => ({ url: `/accounts/${id}`, method: 'PUT', body: data }),
+      transformResponse: (response: ApiResponse<Account>) => response.data,
+      invalidatesTags: ['Account', 'Transaction', 'Summary'],
+    }),
+
+    deleteAccount: builder.mutation<void, number>({
+      query: (id) => ({ url: `/accounts/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Account'],
     }),
 
@@ -156,8 +186,13 @@ export const {
   useGetCategorySummaryQuery,
   useGetCategoriesQuery,
   useCreateCategoryMutation,
+  useUpdateCategoryMutation,
+  useDeleteCategoryMutation,
   useGetAccountsQuery,
   useCreateAccountMutation,
+  useUpdateAccountMutation,
+  useDeleteAccountMutation,
+  useSearchTransactionsQuery,
   useImportExcelMutation,
   useGetBudgetsQuery,
   useGetBudgetSummaryQuery,

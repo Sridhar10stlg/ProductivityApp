@@ -4,6 +4,7 @@ import { HttpError } from '../../shared/utils/httpError';
 export async function getAllAccounts() {
   return prisma.account.findMany({
     orderBy: { name: 'asc' },
+    include: { _count: { select: { transactions: true } } },
   });
 }
 

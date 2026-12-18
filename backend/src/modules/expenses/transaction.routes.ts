@@ -10,8 +10,10 @@ router.get('/summary/monthly', asyncHandler(controller.monthlySummary));
 router.get('/summary/yearly', asyncHandler(controller.yearlySummary));
 router.get('/summary/category', asyncHandler(controller.categorySummary));
 
+router.get('/search', asyncHandler(controller.search));
+
 // CRUD routes
-router.get('/', asyncHandler(controller.list));
+router.get('/',asyncHandler(controller.list));
 router.get('/:id', asyncHandler(controller.getById));
 router.post('/', asyncHandler(controller.create));
 router.put('/:id', asyncHandler(controller.update));
