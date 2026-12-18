@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
-import { Box } from '@mui/material';
+import { Box, Drawer, useMediaQuery, useTheme } from '@mui/material';
 import { TodoSidebar } from '../components/TodoSidebar';
 import { TaskListView } from '../components/TaskListView';
 import { TaskDetail } from '../components/TaskDetail';
@@ -12,6 +12,11 @@ import type { RootState } from '../../../store';
 export function TodoPage() {
   const dispatch = useDispatch();
   const { selectedTaskId } = useSelector((state: RootState) => state.todoUi);
+
+  // Under 900px the sidebar is a slide-in drawer and the task panel covers the screen
+  const isNarrow = useMediaQuery(useTheme().breakpoints.down('md'));
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => { if (!isNarrow) setSidebarOpen(false); }, [isNarrow]);
 
   // The panel loads the selected item itself: a sub-task or step is not always a row of the current view
   const { data: selectedTask } = useGetTaskQuery(selectedTaskId ?? 0, { skip: !selectedTaskId });
@@ -39,8 +44,14 @@ export function TodoPage() {
         bgcolor: 'background.default',
       }}
     >
-      <TodoSidebar />
-      <TaskListView />
+      {isNarrow ? (
+        <Drawer open={sidebarOpen} onClose={() => setSidebarOpen(false)} PaperProps={{ sx: { width: 260 } }}>
+          <TodoSidebar fullWidth onNavigate={() => setSidebarOpen(false)} />
+        </Drawer>
+      ) : (
+        <TodoSidebar />
+      )}
+      <TaskListView onOpenSidebar={isNarrow ? () => setSidebarOpen(true) : undefined} />
       {selectedTaskId && selectedTask && selectedTask.id === selectedTaskId && (
         // key: each item gets a fresh panel, so its title and note fields never show the previous item's text
         <TaskDetail key={selectedTask.id} task={selectedTask} onClose={() => dispatch(selectTask(null))} onNavigate={(id) => dispatch(selectTask(id))} />

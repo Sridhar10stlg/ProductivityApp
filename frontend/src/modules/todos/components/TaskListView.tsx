@@ -13,6 +13,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CheckIcon from '@mui/icons-material/Check';
+import MenuIcon from '@mui/icons-material/Menu';
 import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
 import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
@@ -30,7 +31,7 @@ const VIEW_CONFIG: Record<string, { title: string; icon: React.ReactNode; color:
   all: { title: 'All Tasks', icon: <ListAltIcon />, color: '#388e3c' },
 };
 
-export function TaskListView() {
+export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   const dispatch = useDispatch();
   const { selectedView, selectedListId, selectedTaskId, repeatNotice, searchQuery } = useSelector((state: RootState) => state.todoUi);
   const [updateTask] = useUpdateTaskMutation();
@@ -114,8 +115,11 @@ export function TaskListView() {
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       {/* Header */}
-      <Box sx={{ px: 3, py: 2 }}>
+      <Box sx={{ px: { xs: 1.5, md: 3 }, py: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {onOpenSidebar && (
+            <IconButton edge="start" aria-label="Open lists" onClick={onOpenSidebar}><MenuIcon /></IconButton>
+          )}
           {!searching && viewConfig && <Box sx={{ color: headerColor }}>{viewConfig.icon}</Box>}
           <Typography variant="h5" fontWeight={700} color={headerColor} sx={{ flex: 1 }}>
             {headerTitle}
@@ -148,15 +152,14 @@ export function TaskListView() {
       </Box>
 
       {searching && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 3, pb: 1.5 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ px: { xs: 1.5, md: 3 }, pb: 1.5 }}>
           {tasks.length >= 100 ? 'First 100 matches' : `${tasks.length} ${tasks.length === 1 ? 'match' : 'matches'}`} for "{searchQuery}" in ticket ids, titles and notes
         </Typography>
       )}
 
       {/* Add task */}
-      {!searching && <Box sx={{ px: 3, pb: 2, display: 'flex', gap: 1 }}>
+      {!searching && <Box sx={{ px: { xs: 1.5, md: 3 }, pb: 2, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           <TextField
-            fullWidth
             size="small"
             placeholder="Add a task"
             value={newTaskTitle}
@@ -170,6 +173,7 @@ export function TaskListView() {
               ),
             }}
             sx={{
+              flex: '1 1 200px',
               '& .MuiOutlinedInput-root': {
                 bgcolor: 'background.paper',
               },

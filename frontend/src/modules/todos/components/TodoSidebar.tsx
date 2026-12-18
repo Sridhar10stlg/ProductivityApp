@@ -33,7 +33,13 @@ const smartViews: { key: SmartView; label: string; icon: React.ReactNode; color:
   { key: 'all', label: 'All Tasks', icon: <ListAltIcon />, color: '#388e3c' },
 ];
 
-export function TodoSidebar() {
+interface TodoSidebarProps {
+  // Inside the phone drawer: fill the drawer and close it once something is picked
+  fullWidth?: boolean;
+  onNavigate?: () => void;
+}
+
+export function TodoSidebar({ fullWidth = false, onNavigate }: TodoSidebarProps) {
   const dispatch = useDispatch();
   const { selectedView, selectedListId, searchQuery } = useSelector((state: RootState) => state.todoUi);
   const { data: lists = [] } = useGetListsQuery();
@@ -56,7 +62,10 @@ export function TodoSidebar() {
     const q = text.trim();
     if (!/^[A-Za-z]{2,5}-\d+$/.test(q)) return;
     const r = await lookupByKey(q);
-    if (r.data) dispatch(selectTask(r.data.id));
+    if (r.data) {
+      dispatch(selectTask(r.data.id));
+      onNavigate?.();
+    }
   };
 
   const handleCreateList = async () => {
@@ -80,7 +89,7 @@ export function TodoSidebar() {
   };
 
   return (
-    <Box sx={{ width: 220, borderRight: '1px solid', borderColor: 'divider', height: '100%', overflow: 'auto' }}>
+    <Box sx={{ width: fullWidth ? '100%' : 220, borderRight: '1px solid', borderColor: 'divider', height: '100%', overflow: 'auto' }}>
       <Box sx={{ p: 1.5, pb: 0 }}>
         <TextField
           fullWidth
@@ -88,7 +97,7 @@ export function TodoSidebar() {
           placeholder="Search or ticket id"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleSearchEnter(); if (e.key === 'Escape') setText(''); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { handleSearchEnter(); if (text.trim()) onNavigate?.(); } if (e.key === 'Escape') setText(''); }}
           inputProps={{ 'aria-label': 'Search tasks' }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
@@ -110,7 +119,7 @@ export function TodoSidebar() {
           <ListItemButton
             key={sv.key}
             selected={!searchQuery && selectedView === sv.key}
-            onClick={() => dispatch(selectSmartView(sv.key))}
+            onClick={() => { dispatch(selectSmartView(sv.key)); onNavigate?.(); }}
             sx={{
               '&.Mui-selected': { bgcolor: `${sv.color}10`, borderRight: `3px solid ${sv.color}` },
             }}
@@ -146,7 +155,7 @@ export function TodoSidebar() {
           <ListItemButton
             key={list.id}
             selected={selectedListId === list.id}
-            onClick={() => dispatch(selectList(list.id))}
+            onClick={() => { dispatch(selectList(list.id)); onNavigate?.(); }}
             sx={{
               '&.Mui-selected': { bgcolor: '#388e3c10', borderRight: '3px solid #388e3c' },
             }}

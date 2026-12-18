@@ -105,10 +105,17 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
   return (
     <Box
       sx={{
-        width: 350,
+        // Beside the list on a wide screen; over the whole page (under the app bar) on a phone
+        width: { xs: '100%', md: 350 },
+        position: { xs: 'fixed', md: 'static' },
+        top: { xs: 56, sm: 64 },
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: { xs: 1050, md: 'auto' },
         borderLeft: '1px solid',
         borderColor: 'divider',
-        height: '100%',
+        height: { xs: 'auto', md: '100%' },
         overflow: 'auto',
         bgcolor: 'background.paper',
         display: 'flex',
