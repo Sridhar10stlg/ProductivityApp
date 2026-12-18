@@ -108,11 +108,10 @@ merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hier
 **To build, in order:**
 1. *Status codes and validation (S):* not-found, "a step cannot have sub-tasks" and repeat-rule errors all return 500
    today. Covered by cross-cutting item 3.
-2. *Lists (S):* there is no way to rename or delete a list (checked: only the prefix dialog uses the list mutations).
-3. *Planned view and sorting (M):* Planned is ordered by manual order, not due date. Add Overdue / Today / Later
-   groups and a sort menu.
-4. *Quick add (S):* the "Add a task" box cannot set a due date, so a task added in Planned has no date and vanishes
-   from that view.
+2. *Lists (S), done 2026-12-18:* a "List options" menu in the list header renames or deletes the list (delete names the task count and asks first).
+3. *Planned view and sorting (M), done 2026-12-18:* Planned groups by Overdue / Today / Tomorrow / This week / Later; a sort menu (manual,
+   due date, priority, title, newest) is in every view header. Sorting is in the browser, the choice resets when you change view.
+4. *Quick add (S), done 2026-12-18:* the "Add a task" row has a Due date box; in Planned it defaults to today.
 5. *Import fixes (S-M):* a real Excel date cell comes through as a number and fails; an unknown `listId` is not
    checked; cyclic parent chains and anything deeper than three levels are dropped without a message; duplicate
    detection by title alone can skip a real task.

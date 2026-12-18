@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material';
 import dayjs from 'dayjs';
 import AddIcon from '@mui/icons-material/Add';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -8,12 +8,19 @@ import StarIcon from '@mui/icons-material/Star';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
-import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation } from '../store/todoApi';
-import { selectTask, setRepeatNotice } from '../store/todoUiSlice';
+import SortIcon from '@mui/icons-material/Sort';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import CheckIcon from '@mui/icons-material/Check';
+import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation } from '../store/todoApi';
+import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
+import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
 import { TaskItem } from './TaskItem';
 import { TodoImportExportDialog } from './TodoImportExportDialog';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { EmptyState } from '../../../shared/components/EmptyState';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import type { RootState } from '../../../store';
 
 const VIEW_CONFIG: Record<string, { title: string; icon: React.ReactNode; color: string }> = {
@@ -48,6 +55,21 @@ export function TaskListView() {
   const [updateList, { error: prefixError }] = useUpdateListMutation();
   const [editPrefix, setEditPrefix] = useState<string | null>(null);
 
+  // Sort menu: an explicit choice wins, otherwise Planned sorts by due date and everything else keeps the manual order
+  const [sortChoice, setSortChoice] = useState<SortKey | null>(null);
+  const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSortChoice(null); }, [selectedView, selectedListId, searchQuery]);
+  const sortKey: SortKey = sortChoice ?? (selectedView === 'planned' && !searchQuery ? 'DUE' : 'MANUAL');
+
+  // List rename / delete
+  const [listMenuAnchor, setListMenuAnchor] = useState<HTMLElement | null>(null);
+  const [renameValue, setRenameValue] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteList] = useDeleteListMutation();
+
+  // Quick-add due date (Planned only shows dated tasks, so it defaults to today there)
+  const [newDue, setNewDue] = useState('');
+
   const currentList = !searching && selectedListId ? lists.find((l) => l.id === selectedListId) : null;
   const headerTitle = searching ? 'Search results' : viewConfig?.title || currentList?.name || 'Tasks';
   const headerColor = viewConfig?.color || currentList?.color || '#388e3c';
@@ -62,12 +84,32 @@ export function TaskListView() {
       listId: selectedListId || undefined,
       myDay: selectedView === 'myday' ? true : undefined,
       important: selectedView === 'important' ? true : undefined,
+      dueDate: newDue || (selectedView === 'planned' ? dayjs().format('YYYY-MM-DD') : undefined),
     });
     setNewTaskTitle('');
+    setNewDue('');
   };
 
-  const incompleteTasks = tasks.filter((t) => !t.completed);
+  const incompleteTasks = sortTasks(tasks.filter((t) => !t.completed), sortKey);
   const completedTasks = tasks.filter((t) => t.completed);
+  const grouped = sortKey === 'DUE' && !searching && selectedView === 'planned';
+
+  const renderTask = (task: (typeof tasks)[number]) => (
+    <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} />
+  );
+
+  const saveRename = async () => {
+    const name = (renameValue ?? '').trim();
+    if (!currentList || !name) return;
+    const r = await updateList({ id: currentList.id, data: { name } });
+    if (!('error' in r)) setRenameValue(null);
+  };
+  const removeList = async () => {
+    if (!currentList) return;
+    const r = await deleteList(currentList.id);
+    setConfirmDelete(false);
+    if (!('error' in r)) dispatch(selectSmartView('all'));
+  };
 
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -81,6 +123,20 @@ export function TaskListView() {
           {currentList && (
             <Tooltip title="Ticket prefix: ids in this list look like this. Click to change.">
               <Chip size="small" variant="outlined" label={`${currentList.keyPrefix}-`} onClick={() => setEditPrefix(currentList.keyPrefix)} />
+            </Tooltip>
+          )}
+          {!searching && tasks.length > 1 && (
+            <Tooltip title={`Sort: ${SORT_LABELS[sortKey]}`}>
+              <IconButton size="small" aria-label="Sort tasks" onClick={(e) => setSortAnchor(e.currentTarget)}>
+                <SortIcon />
+              </IconButton>
+            </Tooltip>
+          )}
+          {currentList && (
+            <Tooltip title="Rename or delete this list">
+              <IconButton size="small" aria-label="List options" onClick={(e) => setListMenuAnchor(e.currentTarget)}>
+                <MoreVertIcon />
+              </IconButton>
             </Tooltip>
           )}
           <Tooltip title="Import / Export">
@@ -98,7 +154,7 @@ export function TaskListView() {
       )}
 
       {/* Add task */}
-      {!searching && <Box sx={{ px: 3, pb: 2 }}>
+      {!searching && <Box sx={{ px: 3, pb: 2, display: 'flex', gap: 1 }}>
           <TextField
             fullWidth
             size="small"
@@ -119,6 +175,16 @@ export function TaskListView() {
               },
             }}
           />
+          <TextField
+            size="small"
+            type="date"
+            label="Due"
+            InputLabelProps={{ shrink: true }}
+            value={newDue}
+            onChange={(e) => setNewDue(e.target.value)}
+            sx={{ width: 160, flexShrink: 0, '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' } }}
+            inputProps={{ 'aria-label': 'Due date for the new task' }}
+          />
         </Box>}
 
       {/* Task list */}
@@ -129,14 +195,21 @@ export function TaskListView() {
           <EmptyState message={searching ? `Nothing matches "${searchQuery}"` : 'No tasks here yet'} />
         ) : (
           <>
-            {incompleteTasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                selected={selectedTaskId === task.id}
-                onClick={() => dispatch(selectTask(task.id))}
-              />
-            ))}
+            {grouped
+              ? groupByDue(incompleteTasks).map(({ group, tasks: rows }) => (
+                  <Box key={group}>
+                    <Typography
+                      variant="caption"
+                      fontWeight={700}
+                      color={group === 'Overdue' ? 'error.main' : 'text.secondary'}
+                      sx={{ px: 1.5, pt: 1.5, pb: 0.5, display: 'block', textTransform: 'uppercase' }}
+                    >
+                      {group} ({rows.length})
+                    </Typography>
+                    {rows.map(renderTask)}
+                  </Box>
+                ))
+              : incompleteTasks.map(renderTask)}
 
             {completedTasks.length > 0 && (
               <>
@@ -156,6 +229,51 @@ export function TaskListView() {
           </>
         )}
       </Box>
+
+      <Menu anchorEl={sortAnchor} open={!!sortAnchor} onClose={() => setSortAnchor(null)}>
+        {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+          <MenuItem key={k} selected={k === sortKey} onClick={() => { setSortChoice(k); setSortAnchor(null); }}>
+            <ListItemText>{SORT_LABELS[k]}</ListItemText>
+            {k === sortKey && <CheckIcon fontSize="small" sx={{ ml: 2 }} />}
+          </MenuItem>
+        ))}
+      </Menu>
+
+      <Menu anchorEl={listMenuAnchor} open={!!listMenuAnchor} onClose={() => setListMenuAnchor(null)}>
+        <MenuItem onClick={() => { setRenameValue(currentList?.name ?? ''); setListMenuAnchor(null); }}>
+          <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Rename list</ListItemText>
+        </MenuItem>
+        <Divider />
+        <MenuItem onClick={() => { setConfirmDelete(true); setListMenuAnchor(null); }} sx={{ color: 'error.main' }}>
+          <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>
+          <ListItemText>Delete list</ListItemText>
+        </MenuItem>
+      </Menu>
+
+      <Dialog open={renameValue !== null} onClose={() => setRenameValue(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Rename list</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus fullWidth size="small" margin="dense" label="List name"
+            value={renameValue ?? ''}
+            onChange={(e) => setRenameValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') saveRename(); }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRenameValue(null)}>Cancel</Button>
+          <Button variant="contained" disabled={!(renameValue ?? '').trim()} onClick={saveRename}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete list"
+        message={`Delete "${currentList?.name}" and its ${currentList?.taskCount ?? 0} task${currentList?.taskCount === 1 ? '' : 's'} (with their sub-tasks and steps)? This cannot be undone.`}
+        onConfirm={removeList}
+        onCancel={() => setConfirmDelete(false)}
+      />
 
       <Dialog open={editPrefix !== null} onClose={() => setEditPrefix(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Ticket prefix</DialogTitle>
