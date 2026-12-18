@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { CreateTaskInput, UpdateTaskInput, TaskQuery, CreateSubTaskInput, UpdateSubTaskInput } from './task.types';
 import { RepeatRule, RepeatUnit, nextDueDate, parseRepeatDays } from './recurrence';
 import { createWorklogFromTask, createWorklogFromSubTask, createWorklogFromStep } from '../worklog/worklog.service';
+import { HttpError } from '../../shared/utils/httpError';
 
 // Task > Sub-task > Step: one self-referencing Task table. level 0 = task, 1 = sub-task, 2 = step. A sub-task or step always
 // lives in its parent's list, and every item has a ticket id such as PER-12 that is assigned once and never changes.
@@ -128,10 +129,10 @@ function repeatColumns(unit: RepeatUnit | null, every: number | undefined, days:
 
 export async function createTask(data: CreateTaskInput) {
   const parent = data.parentId ? await prisma.task.findUnique({ where: { id: data.parentId } }) : null;
-  if (data.parentId && !parent) throw new Error('Parent task not found');
-  if (parent && parent.level >= MAX_LEVEL) throw new Error('A step cannot have sub-tasks');
-  if (parent && data.repeatUnit) throw new Error('Only a top-level task can repeat');
-  if (data.repeatUnit && !data.dueDate) throw new Error('A repeating task needs a due date');
+  if (data.parentId && !parent) throw HttpError.notFound('Parent task not found');
+  if (parent && parent.level >= MAX_LEVEL) throw HttpError.badRequest('A step cannot have sub-tasks');
+  if (parent && data.repeatUnit) throw HttpError.badRequest('Only a top-level task can repeat');
+  if (data.repeatUnit && !data.dueDate) throw HttpError.badRequest('A repeating task needs a due date');
 
   const id = await prisma.$transaction(async (tx) => {
     const listId = parent ? parent.listId : data.listId || null; // a sub-task or step follows its parent's list
@@ -190,7 +191,7 @@ async function copyChildren(tx: Tx, fromId: number, toId: number, listId: number
 
 export async function updateTask(id: number, data: UpdateTaskInput) {
   const existing = await prisma.task.findUnique({ where: { id } });
-  if (!existing) throw new Error('Task not found');
+  if (!existing) throw HttpError.notFound('Task not found');
 
   const updateData: Record<string, unknown> = {};
 
@@ -202,7 +203,7 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
 
   // A sub-task or step always lives in its parent's list; moving a task moves everything under it.
   const movesList = data.listId !== undefined && data.listId !== existing.listId;
-  if (movesList && existing.level > 0) throw new Error("A sub-task or step follows its parent's list. Move the parent task instead.");
+  if (movesList && existing.level > 0) throw HttpError.badRequest("A sub-task or step follows its parent's list. Move the parent task instead.");
   if (data.listId !== undefined) updateData.listId = data.listId;
 
   let completingNow = false;
@@ -224,9 +225,9 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
   // Repeat rule: work out the rule the task will have after this update, and check it makes sense.
   const touchesRepeat = data.repeatUnit !== undefined || data.repeatEvery !== undefined || data.repeatDays !== undefined;
   const unitAfter = (data.repeatUnit !== undefined ? data.repeatUnit : (existing.repeatUnit as RepeatUnit | null)) ?? null;
-  if (existing.level > 0 && unitAfter) throw new Error('Only a top-level task can repeat');
+  if (existing.level > 0 && unitAfter) throw HttpError.badRequest('Only a top-level task can repeat');
   const dueAfter = data.dueDate !== undefined ? (data.dueDate ? data.dueDate : null) : existing.dueDate;
-  if (unitAfter && !dueAfter) throw new Error('A repeating task needs a due date. Remove the repeat first to clear the due date.');
+  if (unitAfter && !dueAfter) throw HttpError.badRequest('A repeating task needs a due date. Remove the repeat first to clear the due date.');
   if (touchesRepeat) {
     Object.assign(
       updateData,

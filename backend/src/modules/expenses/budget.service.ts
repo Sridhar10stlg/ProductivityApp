@@ -1,6 +1,7 @@
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
+import { HttpError } from '../../shared/utils/httpError';
 
 dayjs.extend(isoWeek);
 
@@ -67,7 +68,7 @@ function getPeriodRange(period: string, referenceDate: dayjs.Dayjs) {
       return { start, end };
     }
     default:
-      throw new Error(`Invalid period: ${period}`);
+      throw HttpError.badRequest(`Invalid period: ${period}`);
   }
 }
 

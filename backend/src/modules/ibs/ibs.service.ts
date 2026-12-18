@@ -36,6 +36,7 @@ import {
   UpdateMovementInput,
   UpdateTriggerInput,
 } from './ibs.types';
+import { HttpError } from '../../shared/utils/httpError';
 
 const MAX_RANGE_DAYS = 400;
 export const todayString = () => dayjs().format('YYYY-MM-DD');
@@ -218,8 +219,8 @@ function assembleDay(
 }
 
 function checkRange(from: string, to: string) {
-  if (toDayNumber(to) < toDayNumber(from)) throw new Error('"to" must not be before "from"');
-  if (toDayNumber(to) - toDayNumber(from) + 1 > MAX_RANGE_DAYS) throw new Error(`Date range is limited to ${MAX_RANGE_DAYS} days`);
+  if (toDayNumber(to) < toDayNumber(from)) throw HttpError.badRequest('"to" must not be before "from"');
+  if (toDayNumber(to) - toDayNumber(from) + 1 > MAX_RANGE_DAYS) throw HttpError.badRequest(`Date range is limited to ${MAX_RANGE_DAYS} days`);
 }
 
 export async function getDays(from: string, to: string) {
@@ -377,7 +378,7 @@ export async function listTriggers() {
 async function assertUniqueTrigger(name: string, exceptId?: number) {
   const all = await prisma.ibsTrigger.findMany({ select: { id: true, name: true } });
   if (all.some((t) => t.id !== exceptId && t.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error('A trigger with that name already exists');
+    throw HttpError.conflict('A trigger with that name already exists');
   }
 }
 
@@ -410,7 +411,7 @@ export async function deleteTrigger(id: number) {
 // rule says removes the override again.
 export async function setHabitCheck(date: string, habitId: number, done: boolean) {
   const habit = await prisma.ibsHabit.findUnique({ where: { id: habitId } });
-  if (!habit) throw new Error('Habit not found');
+  if (!habit) throw HttpError.notFound('Habit not found');
   const key = { date_habitId: { date, habitId } };
   if (habit.auto) {
     const meals = await loadMeals(date, date);
@@ -463,7 +464,7 @@ export async function listHabits() {
 async function assertUniqueHabit(name: string, exceptId?: number) {
   const all = await prisma.ibsHabit.findMany({ select: { id: true, name: true } });
   if (all.some((h) => h.id !== exceptId && h.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error('A habit with that name already exists');
+    throw HttpError.conflict('A habit with that name already exists');
   }
 }
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ApiErrorNotice } from './ApiErrorNotice';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -329,6 +330,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       >
         {children}
       </Box>
+      <ApiErrorNotice />
     </Box>
   );
 }

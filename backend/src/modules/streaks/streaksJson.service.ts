@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import prisma from '../../shared/db/prisma';
 import { ensureDefaults, getConfig, getSummary, todayString } from './streaks.service';
+import { HttpError } from '../../shared/utils/httpError';
 
 // Import/export for the "completions per habit" JSON format used by other habit apps:
 //   { settings: {...}, streaks: [{ name, emoji, color, frequency, completions: ["YYYY-MM-DD", ...], ... }] }
@@ -42,11 +43,11 @@ function parseFile(buffer: Buffer) {
   try {
     raw = JSON.parse(buffer.toString('utf-8').replace(/^﻿/, ''));
   } catch {
-    throw new Error('This file is not valid JSON');
+    throw HttpError.badRequest('This file is not valid JSON');
   }
   const parsed = fileSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error('Unrecognised format: expected a "streaks" list where each item has a name and completions');
+    throw HttpError.badRequest('Unrecognised format: expected a "streaks" list where each item has a name and completions');
   }
   return parsed.data.streaks.map((s) => {
     const dates = Array.from(new Set(s.completions.filter((d) => YMD.test(d)))).sort();

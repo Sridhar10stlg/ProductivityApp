@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { HttpError } from '../../shared/utils/httpError';
 import { handleImport, handleExport } from './worklogImportExport.controller';
 
 const upload = multer({
@@ -13,7 +14,7 @@ const upload = multer({
     ) {
       cb(null, true);
     } else {
-      cb(new Error('Supported formats: Excel (.xlsx), JSON, CSV'));
+      cb(HttpError.badRequest('Supported formats: Excel (.xlsx), JSON, CSV'));
     }
   },
 });

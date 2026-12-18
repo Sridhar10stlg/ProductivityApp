@@ -1,4 +1,5 @@
 import prisma from '../../shared/db/prisma';
+import { HttpError } from '../../shared/utils/httpError';
 
 export async function getAllAccounts() {
   return prisma.account.findMany({
@@ -20,7 +21,7 @@ export async function updateAccount(id: number, data: { name?: string; icon?: st
 export async function deleteAccount(id: number) {
   const txCount = await prisma.transaction.count({ where: { accountId: id } });
   if (txCount > 0) {
-    throw new Error(`Cannot delete account: ${txCount} transactions are using it`);
+    throw HttpError.conflict(`Cannot delete account: ${txCount} transactions are using it`);
   }
   return prisma.account.delete({ where: { id } });
 }

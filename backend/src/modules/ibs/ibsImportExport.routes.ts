@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { HttpError } from '../../shared/utils/httpError';
 import { handleExport, handleImport } from './ibsImportExport.controller';
 
 const upload = multer({
@@ -7,7 +8,7 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (file.originalname.toLowerCase().endsWith('.json')) cb(null, true);
-    else cb(new Error('Supported format: JSON (.json)'));
+    else cb(HttpError.badRequest('Supported format: JSON (.json)'));
   },
 });
 

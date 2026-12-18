@@ -20,18 +20,28 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 ## 2. Cross-cutting work (do first: it touches every module)
 
-1. **Bind the server to `127.0.0.1` (S, checked).** `server.ts` calls `app.listen(PORT)` with no host, so any device on
-   the network can read and change everything, and there is no login. Also move the CORS origin to an env var.
-2. **Real backups (S).** OneDrive sync copies a damaged file as happily as a good one. Add a daily dated copy of
-   `dev.db` made with `VACUUM INTO`, keep the last 14.
-3. **Proper error codes (S).** Only validation errors map to 400. Not-found, duplicates, bad ids and bad JSON all return
+**Progress (2026-12-18, branch `feature/safety-pass`):** items 1, 2, 3, 4, 5 and 9 are done; 6 (dates), 7 (tests) and 8 (run without
+dev tools) are still open. Details of what was done are under each item.
+
+1. **DONE. Bind the server to `127.0.0.1` (S, checked).** `server.ts` calls `app.listen(PORT)` with no host, so any device on
+   the network can read and change everything, and there is no login. Now `HOST` defaults to `127.0.0.1`, CORS origin comes from
+   `CORS_ORIGIN`, the Vite proxy points at `127.0.0.1`, and the JSON body limit is explicit (2 MB).
+2. **DONE. Real backups (S).** OneDrive sync copies a damaged file as happily as a good one. Add a daily dated copy of
+   `dev.db` made with `VACUUM INTO`, keep the last 14. Now `shared/db/backup.ts` does this at start-up and every 6 hours into
+   `backups/` next to the database (checked: a copy passes SQLite's integrity check). Restoring is copying a file back.
+3. **DONE (mostly). Proper error codes (S).** Only validation errors map to 400. Not-found, duplicates, bad ids and bad JSON all return
    500. Add one `HttpError` (400/404/409) and map Prisma "not found" and "unique" errors in `errorHandler`. This single
-   fix removes about a dozen separate findings across modules.
-4. **Error states in the UI (S-M).** `isError` is used in only two files (checked). A failed request shows an empty
-   page or a spinner that never stops. Add one shared error component with a retry button and use it everywhere.
-5. **Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
-   which is no longer published to npm. Run `npm audit fix`, then decide whether to replace `xlsx` (for example
-   with `exceljs`).
+   fix removes about a dozen separate findings across modules. Done: `HttpError`, Prisma not-found/duplicate/foreign-key mapping,
+   malformed JSON and upload errors, every plain `throw new Error` converted, budget input validated. Still open: services that
+   check by hand (Finance account and category controllers, Worklog dates, the Streaks/IBS `parseInt` ids) belong to each module's
+   correctness pass.
+4. **DONE. Error states in the UI (S-M).** `isError` is used in only two files (checked). A failed request shows an empty
+   page or a spinner that never stops. Now one slice records every failed request: a snackbar says what failed ("Could not save: ..."),
+   and the loading spinner turns into the error with a Try again button when a load failed. Covers all five modules at once.
+5. **PARTLY DONE. Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
+   which is no longer published to npm. `npm audit fix` is done (Express, multer, body-parser and others updated; critical and
+   high issues in the server are gone). Left: `xlsx` (no fix exists; replace with `exceljs`, M), `zod` 3 to 4 (major upgrade, both
+   packages) and `react-router` (frontend, high).
 6. **Dates (S-M).** Dates are stored as UTC midnight and read back in local time. This is correct in India but would
    shift by a day west of UTC. Pick one rule (store and compare as `YYYY-MM-DD` day strings, as Streaks and IBS already
    do) and use it in Finance, To-Do and Worklog.
@@ -41,9 +51,11 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
    that runs both `tsc --noEmit` checks and `npm audit`.
 8. **Run it without dev tools (M).** The root has only `dev`. Add `build` and `start` with Express serving
    `frontend/dist`, so the app runs from one command.
-9. **Docs (S).** `AGENTS.md` is a copy of `CLAUDE.md` (collapse it to a pointer), `CLAUDE.md` says "four modules"
+9. **DONE. Docs (S).** `AGENTS.md` is a copy of `CLAUDE.md` (collapse it to a pointer), `CLAUDE.md` says "four modules"
    for import/export (there are five) and does not yet mention search or `/tasks/key/:key`, and
-   `docs/claude-architecture-prompt.md` is the original bootstrap prompt, not documentation.
+   `docs/claude-architecture-prompt.md` is the original bootstrap prompt, not documentation. Done: `AGENTS.md` is now a pointer to
+   `CLAUDE.md`, and `CLAUDE.md` covers search, errors, binding and backups. The bootstrap prompt file is still there; delete it if you
+   do not want it.
 10. **Later, if wanted:** dark mode and shared colour tokens, self-hosted fonts (Inter loads from Google), Prisma 7 and
     Express 5 upgrades (L).
 

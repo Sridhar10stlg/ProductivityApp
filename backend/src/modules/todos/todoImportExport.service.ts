@@ -6,6 +6,7 @@ import { defaultPrefix } from './taskList.service';
 import dayjs from 'dayjs';
 import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { HttpError } from '../../shared/utils/httpError';
 
 dayjs.extend(customParseFormat);
 
@@ -334,7 +335,7 @@ export async function importTasks(
   }
 
   if (parsed.length === 0) {
-    throw new Error('No tasks found in the uploaded file');
+    throw HttpError.badRequest('No tasks found in the uploaded file');
   }
 
   // Determine target list

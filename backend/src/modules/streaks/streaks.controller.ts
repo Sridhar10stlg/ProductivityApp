@@ -10,6 +10,7 @@ import {
   updateHabitSchema,
   updateSettingsSchema,
 } from './streaks.types';
+import { HttpError } from '../../shared/utils/httpError';
 
 // ─── Configuration ──────────────────────────────────────────
 
@@ -90,7 +91,7 @@ export async function weekly(_req: Request, res: Response) {
 
 export async function habitStats(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
-  if (Number.isNaN(id)) throw new Error('Invalid habit id');
+  if (Number.isNaN(id)) throw HttpError.badRequest('Invalid habit id');
   const data = await service.getHabitStats(id);
   res.json({ success: true, data });
 }

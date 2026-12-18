@@ -41,6 +41,12 @@ or rewrites a table.
 - Validation: Zod schemas in `*.types.ts` files
 - All routes use `asyncHandler`; `errorHandler` maps `ZodError` → 400, everything else → 500
 - File uploads use `multer` with memory storage and a 10MB cap
+- Errors: throw `HttpError.badRequest / notFound / conflict` (`shared/utils/httpError.ts`) for anything the client should see as
+  400 / 404 / 409. `errorHandler` also maps Prisma P2025 → 404, P2002 → 409, P2003 → 400, malformed JSON and multer errors → 400. A plain
+  `Error` is a 500, so reserve it for real bugs.
+- The server listens on `127.0.0.1` only (there is no login). Env overrides: `HOST`, `PORT`, `CORS_ORIGIN` (comma separated).
+- Backups: `shared/db/backup.ts` writes a dated copy (`dev-YYYY-MM-DD.db`, `VACUUM INTO`) to `backups/` next to the database file at start-up
+  and every 6 hours, keeping 14. Env: `BACKUP_DIR`, `BACKUP_DISABLED=true`.
 
 ### Frontend (`frontend/`)
 - Pattern: RTK Query for data fetching, modular feature folders
@@ -50,7 +56,9 @@ or rewrites a table.
   LoadingSpinner, EmptyState, IconPicker)
 - Modules: `frontend/src/modules/<module-name>/` with `types/`, `store/`, `hooks/`,
   `components/`, `pages/`
-- Vite proxies `/api` to `localhost:4000`
+- Vite proxies `/api` to `127.0.0.1:4000`
+- Failed requests: `store/apiErrorSlice.ts` records every failed RTK Query request; `ApiErrorNotice` (in `AppLayout`) shows a snackbar, and
+  `LoadingSpinner` shows the error with a retry instead of spinning forever when a load has failed
 
 ## Implemented Modules
 
