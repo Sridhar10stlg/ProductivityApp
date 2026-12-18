@@ -1,6 +1,8 @@
 import { splitNewAndDuplicate, normText } from '../../shared/utils/dedupe';
 import * as XLSX from 'xlsx';
 import prisma from '../../shared/db/prisma';
+import { nextTicketKey } from './task.service';
+import { defaultPrefix } from './taskList.service';
 import dayjs from 'dayjs';
 import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -9,15 +11,39 @@ dayjs.extend(customParseFormat);
 
 // ─── Types ──────────────────────────────────────────
 
+// A task, or one of its sub-tasks (and their steps) in the same shape: `subtasks` holds the next level down.
 interface ParsedTask {
   title: string;
   completed: boolean;
-  important: boolean;
-  dueDate: string | null;
-  subtasks: { title: string; completed: boolean }[];
+  important?: boolean;
+  dueDate?: string | null;
+  note?: string | null;
+  priority?: string;
+  subtasks: ParsedTask[];
   repeatUnit?: RepeatUnit | null;
   repeatEvery?: number;
   repeatDays?: string | null;
+  ticket?: string; // Excel/CSV only: this row's ticket id in the file, so other rows can name it as their parent
+  parentTicket?: string;
+}
+
+const PRIORITIES = ['NONE', 'LOW', 'MEDIUM', 'HIGH'];
+const readPriority = (v: unknown) => (PRIORITIES.includes(String(v ?? '').toUpperCase()) ? String(v).toUpperCase() : 'NONE');
+
+// Yes/No, true/false and 1/0 cells all work ("No" must not count as true)
+const truthy = (v: unknown) => v === true || ['yes', 'true', '1', 'y'].includes(String(v ?? '').trim().toLowerCase());
+
+// Rows that name a parent (the Parent column holds the parent's Ticket id from the same file) are nested under it; the
+// rest are top-level. Files without Ticket and Parent columns come out exactly as before.
+function nestRows(rows: ParsedTask[]): ParsedTask[] {
+  const byTicket = new Map(rows.filter((r) => r.ticket).map((r) => [r.ticket as string, r]));
+  const top: ParsedTask[] = [];
+  for (const r of rows) {
+    const parent = r.parentTicket ? byTicket.get(r.parentTicket) : undefined;
+    if (parent && parent !== r) parent.subtasks.push(r);
+    else top.push(r);
+  }
+  return top;
 }
 
 // Repeat settings from a file row. Anything unrecognised means "does not repeat"; a repeat without a due date is dropped
@@ -81,6 +107,7 @@ function parseMsToDoText(text: string): ParsedTask[] {
         currentTask.subtasks.push({
           title: line,
           completed: expectSubtaskTitle === 'completed',
+          subtasks: [],
         });
       }
       expectSubtaskTitle = null;
@@ -211,41 +238,45 @@ function parseExcelTasks(buffer: Buffer): ParsedTask[] {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-  return rows.map((row) => {
+  return nestRows(rows.map((row) => {
     const dueDate = row['Due Date'] || row['dueDate'] || row['due_date'] ? String(row['Due Date'] || row['dueDate'] || row['due_date']) : null;
     return {
       title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
-      completed: Boolean(row['Completed'] || row['completed'] || row['Done'] || row['done']),
-      important: Boolean(row['Important'] || row['important'] || row['Starred'] || row['starred']),
+      completed: truthy(row['Completed'] || row['completed'] || row['Done'] || row['done']),
+      important: truthy(row['Important'] || row['important'] || row['Starred'] || row['starred']),
       dueDate,
+      note: row['Note'] ? String(row['Note']) : null,
+      priority: readPriority(row['Priority']),
       subtasks: [],
+      ticket: row['Ticket'] ? String(row['Ticket']) : undefined,
+      parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
     };
-  }).filter((t) => t.title.trim().length > 0);
+  }).filter((t) => t.title.trim().length > 0));
 }
 
 // ─── JSON Parsing ───────────────────────────────────
 
+function parseJsonItem(item: Record<string, unknown>, level: number): ParsedTask {
+  const dueDate = item.dueDate ? String(item.dueDate) : null;
+  // Sub-tasks are `subtasks`; the steps inside a sub-task are `steps` (or `subtasks` again). Nothing nests below a step.
+  const kids = level >= 2 ? [] : Array.isArray(item.subtasks) ? item.subtasks : Array.isArray(item.steps) ? item.steps : [];
+  return {
+    title: String(item.title || ''),
+    completed: Boolean(item.completed),
+    important: Boolean(item.important),
+    dueDate,
+    note: item.note ? String(item.note) : null,
+    priority: readPriority(item.priority),
+    subtasks: (kids as Record<string, unknown>[]).map((k) => parseJsonItem(k, level + 1)).filter((t) => t.title.trim().length > 0),
+    ...(level === 0 ? readRepeat(item.repeatUnit, item.repeatEvery, item.repeatDays, dueDate) : {}),
+  };
+}
+
 function parseJsonTasks(buffer: Buffer): ParsedTask[] {
   const data = JSON.parse(buffer.toString('utf8'));
   const items = Array.isArray(data) ? data : data.tasks || data.items || [];
-
-  return items.map((item: Record<string, unknown>) => {
-    const dueDate = item.dueDate ? String(item.dueDate) : null;
-    return {
-      title: String(item.title || ''),
-      completed: Boolean(item.completed),
-      important: Boolean(item.important),
-      dueDate,
-      subtasks: Array.isArray(item.subtasks)
-        ? item.subtasks.map((s: Record<string, unknown>) => ({
-            title: String(s.title || ''),
-            completed: Boolean(s.completed),
-          }))
-        : [],
-      ...readRepeat(item.repeatUnit, item.repeatEvery, item.repeatDays, dueDate),
-    };
-  }).filter((t: ParsedTask) => t.title.trim().length > 0);
+  return items.map((item: Record<string, unknown>) => parseJsonItem(item, 0)).filter((t: ParsedTask) => t.title.trim().length > 0);
 }
 
 // ─── CSV Parsing ────────────────────────────────────
@@ -256,17 +287,21 @@ function parseCsvTasks(buffer: Buffer): ParsedTask[] {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-  return rows.map((row) => {
+  return nestRows(rows.map((row) => {
     const dueDate = row['Due Date'] || row['dueDate'] ? String(row['Due Date'] || row['dueDate']) : null;
     return {
       title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
-      completed: String(row['Completed'] || row['completed'] || row['Done'] || row['done'] || 'false').toLowerCase() === 'true',
-      important: String(row['Important'] || row['important'] || 'false').toLowerCase() === 'true',
+      completed: truthy(row['Completed'] || row['completed'] || row['Done'] || row['done']),
+      important: truthy(row['Important'] || row['important']),
       dueDate,
+      note: row['Note'] ? String(row['Note']) : null,
+      priority: readPriority(row['Priority']),
       subtasks: [],
+      ticket: row['Ticket'] ? String(row['Ticket']) : undefined,
+      parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
     };
-  }).filter((t) => t.title.trim().length > 0);
+  }).filter((t) => t.title.trim().length > 0));
 }
 
 // ─── Import ─────────────────────────────────────────
@@ -317,7 +352,7 @@ export async function importTasks(
       targetListId = sameName.id;
     } else {
       const newList = await prisma.taskList.create({
-        data: { name: targetListName, icon: 'FileDownload', color: '#1976d2' },
+        data: { name: targetListName, icon: 'FileDownload', color: '#1976d2', keyPrefix: defaultPrefix(targetListName) },
       });
       targetListId = newList.id;
     }
@@ -335,30 +370,46 @@ export async function importTasks(
   let tasksImported = 0;
   let subtasksImported = 0;
 
-  for (const task of newTasks) {
-    const created = await prisma.task.create({
+  // Each task is created with its whole tree (sub-tasks, then their steps) in one transaction, each item with a fresh ticket id.
+  // Everything below a task lives in the task's list; nothing nests below a step.
+  type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+  const createTree = async (tx: Tx, t: ParsedTask, parentId: number | null, level: number, sortOrder: number): Promise<number> => {
+    const created = await tx.task.create({
       data: {
-        title: task.title,
-        completed: task.completed,
-        completedAt: task.completed ? new Date() : null,
-        important: task.important,
-        dueDate: task.dueDate ? new Date(task.dueDate) : null,
-        repeatUnit: task.repeatUnit ?? null,
-        repeatEvery: task.repeatEvery ?? 1,
-        repeatDays: task.repeatDays ?? null,
+        title: t.title,
+        note: t.note ?? null,
+        completed: t.completed,
+        completedAt: t.completed ? new Date() : null,
+        important: t.important ?? false,
+        dueDate: t.dueDate ? new Date(t.dueDate) : null,
+        priority: t.priority ?? 'NONE',
+        repeatUnit: level === 0 ? t.repeatUnit ?? null : null,
+        repeatEvery: level === 0 ? t.repeatEvery ?? 1 : 1,
+        repeatDays: level === 0 ? t.repeatDays ?? null : null,
+        sortOrder,
         listId: targetListId,
-        priority: 'NONE',
-        subtasks: {
-          create: task.subtasks.map((s, idx) => ({
-            title: s.title,
-            completed: s.completed,
-            sortOrder: idx,
-          })),
-        },
+        parentId,
+        level,
+        ticketKey: await nextTicketKey(tx, targetListId),
       },
     });
+    if (level < 2) {
+      for (const [i, child] of t.subtasks.entries()) await createTree(tx, child, created.id, level + 1, i);
+    }
+    return created.id;
+  };
+
+  for (const task of newTasks) {
+    let below = 0;
+    await prisma.$transaction(
+      async (tx) => {
+        const rootId = await createTree(tx, task, null, 0, 0);
+        below = await tx.task.count({ where: { OR: [{ parentId: rootId }, { parent: { parentId: rootId } }] } });
+      },
+      { timeout: 60000, maxWait: 10000 }
+    );
     tasksImported++;
-    subtasksImported += task.subtasks.length;
+    subtasksImported += below;
   }
 
   const list = await prisma.taskList.findUnique({ where: { id: targetListId } });
@@ -373,83 +424,53 @@ export async function importTasks(
 
 // ─── Export ─────────────────────────────────────────
 
+const LEVEL_NAME = ['Task', 'Sub-task', 'Step'];
+
 async function getExportData(listId?: number) {
   const where: Record<string, unknown> = {};
   if (listId) where.listId = listId;
 
   return prisma.task.findMany({
     where,
-    include: {
-      subtasks: { orderBy: { sortOrder: 'asc' } },
-      list: true,
-    },
+    include: { list: true, parent: { select: { ticketKey: true } } },
     orderBy: [{ completed: 'asc' }, { createdAt: 'desc' }],
   });
 }
 
-export async function exportToExcel(listId?: number): Promise<Buffer> {
-  const tasks = await getExportData(listId);
+type ExportItem = Awaited<ReturnType<typeof getExportData>>[number];
 
-  const rows: Record<string, unknown>[] = [];
-  for (const task of tasks) {
-    rows.push({
-      'Title': task.title,
-      'Completed': task.completed ? 'Yes' : 'No',
-      'Important': task.important ? 'Yes' : 'No',
-      'Priority': task.priority,
-      'Due Date': task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : '',
-      'Repeat Unit': task.repeatUnit || '',
-      'Repeat Every': task.repeatUnit ? task.repeatEvery : '',
-      'Repeat Days': task.repeatDays || '',
-      'List': task.list?.name || '',
-      'Note': task.note || '',
-      'Subtasks': task.subtasks.map((s) => `[${s.completed ? 'x' : ' '}] ${s.title}`).join('; '),
-      'Created': dayjs(task.createdAt).format('YYYY-MM-DD HH:mm'),
-    });
+// Children of every item, in sort order
+function childrenOf(items: ExportItem[]) {
+  const map = new Map<number, ExportItem[]>();
+  for (const t of items) {
+    if (t.parentId === null) continue;
+    map.set(t.parentId, [...(map.get(t.parentId) ?? []), t]);
   }
-
-  const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  sheet['!cols'] = [
-    { wch: 50 }, { wch: 10 }, { wch: 10 }, { wch: 8 },
-    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 30 }, { wch: 50 }, { wch: 18 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks');
-
-  return Buffer.from(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+  for (const list of map.values()) list.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  return map;
 }
 
-export async function exportToJson(listId?: number): Promise<string> {
-  const tasks = await getExportData(listId);
-
-  const exportData = tasks.map((task) => ({
-    title: task.title,
-    completed: task.completed,
-    important: task.important,
-    priority: task.priority,
-    dueDate: task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : null,
-    repeatUnit: task.repeatUnit,
-    repeatEvery: task.repeatEvery,
-    repeatDays: task.repeatDays,
-    list: task.list?.name || '',
-    note: task.note,
-    subtasks: task.subtasks.map((s) => ({
-      title: s.title,
-      completed: s.completed,
-    })),
-    createdAt: dayjs(task.createdAt).format('YYYY-MM-DD HH:mm'),
-  }));
-
-  return JSON.stringify({ tasks: exportData }, null, 2);
+// Every item in one flat list, each task followed by its sub-tasks and their steps
+function flatten(items: ExportItem[]): ExportItem[] {
+  const kids = childrenOf(items);
+  const out: ExportItem[] = [];
+  const walk = (t: ExportItem) => {
+    out.push(t);
+    for (const k of kids.get(t.id) ?? []) walk(k);
+  };
+  for (const t of items.filter((i) => i.parentId === null)) walk(t);
+  return out;
 }
 
-export async function exportToCsv(listId?: number): Promise<Buffer> {
-  const tasks = await getExportData(listId);
-
-  const rows = tasks.map((task) => ({
+// One row per task, sub-task and step. Ticket and Parent let an import put the hierarchy back together.
+function toRow(task: ExportItem) {
+  return {
+    'Ticket': task.ticketKey,
+    'Level': LEVEL_NAME[task.level] ?? 'Task',
+    'Parent': task.parent?.ticketKey ?? '',
     'Title': task.title,
-    'Completed': task.completed,
-    'Important': task.important,
+    'Completed': task.completed ? 'Yes' : 'No',
+    'Important': task.important ? 'Yes' : 'No',
     'Priority': task.priority,
     'Due Date': task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : '',
     'Repeat Unit': task.repeatUnit || '',
@@ -457,12 +478,54 @@ export async function exportToCsv(listId?: number): Promise<Buffer> {
     'Repeat Days': task.repeatDays || '',
     'List': task.list?.name || '',
     'Note': task.note || '',
-    'Subtasks': task.subtasks.map((s) => `[${s.completed ? 'x' : ' '}] ${s.title}`).join('; '),
     'Created': dayjs(task.createdAt).format('YYYY-MM-DD HH:mm'),
-  }));
+  };
+}
+
+export async function exportToExcel(listId?: number): Promise<Buffer> {
+  const tasks = flatten(await getExportData(listId));
 
   const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(rows);
+  const sheet = XLSX.utils.json_to_sheet(tasks.map(toRow));
+  sheet['!cols'] = [
+    { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 50 }, { wch: 10 }, { wch: 10 }, { wch: 8 },
+    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 30 }, { wch: 18 },
+  ];
+  XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks');
+
+  return Buffer.from(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+}
+
+export async function exportToJson(listId?: number): Promise<string> {
+  const items = await getExportData(listId);
+  const kids = childrenOf(items);
+
+  // Tasks nest their sub-tasks (`subtasks`), and a sub-task nests its steps (`steps`)
+  const node = (task: ExportItem): Record<string, unknown> => {
+    const below = (kids.get(task.id) ?? []).map(node);
+    return {
+      ticket: task.ticketKey,
+      title: task.title,
+      completed: task.completed,
+      important: task.important,
+      priority: task.priority,
+      dueDate: task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : null,
+      ...(task.level === 0 ? { repeatUnit: task.repeatUnit, repeatEvery: task.repeatEvery, repeatDays: task.repeatDays } : {}),
+      list: task.list?.name || '',
+      note: task.note,
+      ...(task.level === 0 ? { subtasks: below } : task.level === 1 ? { steps: below } : {}),
+      createdAt: dayjs(task.createdAt).format('YYYY-MM-DD HH:mm'),
+    };
+  };
+
+  return JSON.stringify({ tasks: items.filter((t) => t.parentId === null).map(node) }, null, 2);
+}
+
+export async function exportToCsv(listId?: number): Promise<Buffer> {
+  const tasks = flatten(await getExportData(listId));
+
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.json_to_sheet(tasks.map(toRow));
   XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks');
 
   return Buffer.from(XLSX.write(workbook, { type: 'buffer', bookType: 'csv' }));

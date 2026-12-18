@@ -65,20 +65,26 @@ folder and route names, the core model is `Transaction` with a `type` of `EXPENS
 - Most endpoints accept an `accountIds` query param — comma-separated, e.g. `1,2,3`
 
 ### To-Do (`/todos`)
-Microsoft To-Do style: `TaskList → Task → SubTask`, plus smart views (My Day, Important,
+Microsoft To-Do style: `TaskList → Task → Sub-task → Step`, plus smart views (My Day, Important,
 Planned, All) resolved server-side in `task.service.ts`.
 - Backend: `backend/src/modules/todos/` (task.*, taskList.*, todoImportExport.*)
 - Frontend: `frontend/src/modules/todos/` — single page with its own three-pane layout
-- DB models: `TaskList`, `Task`, `SubTask`
+- DB models: `TaskList`, `Task` (self-referencing), `TicketCounter`
 
 **Recurring tasks:** a task can repeat (daily, weekdays, weekly on chosen days, monthly, yearly, every N). Completing a repeating task
 (`updateTask`) creates the **next occurrence as a new `Task`** in the same transaction, so every completion keeps its own id and the
 Worklog guard above still works unchanged. The date rule is pure code in `backend/src/modules/todos/recurrence.ts`: first scheduled
 date after the old due date **and** after today (a late task never comes back overdue or on the day it was finished). The new task
-copies title, note, list, priority, importance and the rule, with subtasks unticked and not in My Day. `Task.spawnedTaskId` stops a
+copies title, note, list, priority, importance and the rule, with its sub-tasks and steps copied unticked (due dates shifted) and not in My Day. `Task.spawnedTaskId` stops a
 second spawn; reopening a completed task deletes the occurrence it spawned if that one is still open. A repeating task must have a due
 date. The response to completing one carries `nextTask`, which the UI uses for the "Next due ..." message with Undo. Excel, CSV and
 JSON export and import carry `Repeat Unit` / `Repeat Every` / `Repeat Days`. Plan: `docs/plans/recurring-tasks.md`.
+
+**Hierarchy:** three levels in one `Task` table (`parentId`, `level` 0/1/2; a sub-task is a task whose parent is a task, a step
+has a sub-task as parent). Each item has a unique `ticketKey` (`PER-12`) from its list's `keyPrefix` (`TSK` for no list); numbers come
+from `TicketCounter`, are never reused, and an item keeps its id when moved. Sub-tasks and steps always live in the parent's list, show
+as their own rows in every view labelled with the parent's path, and open in the side panel with a breadcrumb back up. Repeat is level 0
+only. Deleting cascades. Import/export carry the tree. Plan: `docs/plans/task-hierarchy.md`.
 - This module renders its own sidebar; `AppLayout` hides the global drawer on `/todos`
 - `todoUiSlice` holds the selected view/list/task (the only non-RTK-Query client state)
 
@@ -88,10 +94,10 @@ Editable Excel-like grid with per-row priority and color coding.
 - Frontend: `frontend/src/modules/worklog/`
 - DB model: `WorklogEntry`
 
-**Task → Worklog automation:** completing a task or subtask auto-creates a `WorklogEntry`
-(`task.service.ts`, in `updateTask` and `updateSubTask`). Duplicates are prevented by looking
+**Task → Worklog automation:** completing a task, sub-task or step auto-creates a `WorklogEntry`
+(`task.service.ts`, in `updateTask`; `sourceType` TASK, SUBTASK or STEP, all keyed by the task id). Duplicates are prevented by looking
 up an existing entry with the same `sourceType` + `sourceId` before inserting, so re-completing
-a reopened task does not add a second row. Subtask completions carry the parent task title
+a reopened task does not add a second row. Sub-task and step completions carry the parent task title
 into `projectWork`. If you touch task completion, preserve that guard.
 
 ### Daily Streaks (`/streaks`)
@@ -174,7 +180,7 @@ decoding its glyph markers — `K` = active task, `O` = completed, `þ`/`ÿ` = s
 | `/api/v1/budgets` | Budgets (CRUD) + `/summary` with spent/remaining |
 | `/api/v1/data` | Finance import/export |
 | `/api/v1/lists` | Task lists (CRUD) |
-| `/api/v1/tasks` | Tasks + `/stats` + `/:taskId/subtasks` |
+| `/api/v1/tasks` | Tasks + `/stats` + `/:taskId/subtasks` (legacy wrappers over `parentId`) |
 | `/api/v1/tasks/data` | To-Do import/export (mounted before `/tasks`) |
 | `/api/v1/worklog` | Worklog entries (CRUD) |
 | `/api/v1/worklog/data` | Worklog import/export (mounted before `/worklog`) |

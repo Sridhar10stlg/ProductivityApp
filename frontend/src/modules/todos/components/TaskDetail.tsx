@@ -16,9 +16,12 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import AddIcon from '@mui/icons-material/Add';
 import dayjs from 'dayjs';
-import { useUpdateTaskMutation, useDeleteTaskMutation, useCreateSubTaskMutation, useGetListsQuery } from '../store/todoApi';
-import { SubTaskItem } from './SubTaskItem';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
+import { useUpdateTaskMutation, useDeleteTaskMutation, useCreateTaskMutation, useGetListsQuery } from '../store/todoApi';
+import { ChildItem } from './ChildItem';
 import { RepeatControl } from './RepeatControl';
+import { TaskBreadcrumb } from './TaskBreadcrumb';
+import { LEVEL_NAME } from './TicketTag';
 import type { Task, Priority } from '../types/todo.types';
 
 const PRIORITIES: { value: Priority; label: string; color: string }[] = [
@@ -31,18 +34,30 @@ const PRIORITIES: { value: Priority; label: string; color: string }[] = [
 interface TaskDetailProps {
   task: Task;
   onClose: () => void;
+  // Open another item (a parent in the breadcrumb, or one of this item's sub-tasks or steps) in this panel
+  onNavigate: (id: number | null) => void;
 }
 
-export function TaskDetail({ task, onClose }: TaskDetailProps) {
+// The panel for any level. A task lists its sub-tasks, a sub-task lists its steps, a step lists nothing. Sub-tasks and steps have
+// everything a task has except Repeat, and they follow their parent's list.
+export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
-  const [createSubTask] = useCreateSubTaskMutation();
+  const [createTask] = useCreateTaskMutation();
   const { data: lists = [] } = useGetListsQuery();
 
-  const [newStepTitle, setNewStepTitle] = useState('');
+  const [newChildTitle, setNewChildTitle] = useState('');
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [note, setNote] = useState(task.note || '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const canHaveChildren = task.level < 2;
+  const childWord = task.level === 0 ? 'Sub-tasks' : 'Steps';
+  const childWordOne = task.level === 0 ? 'sub-task' : 'step';
+  const parent = task.ancestors[task.ancestors.length - 1] ?? null;
+  const listName = lists.find((l) => l.id === task.listId)?.name ?? 'None';
+  const underneath = task.children.reduce((n, c) => n + 1 + (c.children?.length ?? 0), 0);
 
   const handleTitleSave = () => {
     const trimmed = title.trim();
@@ -58,16 +73,19 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
     }
   };
 
-  const handleAddStep = () => {
-    const trimmed = newStepTitle.trim();
+  const handleAddChild = () => {
+    const trimmed = newChildTitle.trim();
     if (!trimmed) return;
-    createSubTask({ taskId: task.id, title: trimmed });
-    setNewStepTitle('');
+    createTask({ title: trimmed, parentId: task.id });
+    setNewChildTitle('');
   };
 
   const handleDelete = async () => {
     await deleteTask(task.id);
-    onClose();
+    setConfirmDelete(false);
+    // Deleting a sub-task or step lands you back on its parent; deleting a task closes the panel
+    if (parent) onNavigate(parent.id);
+    else onClose();
   };
 
   return (
@@ -83,14 +101,17 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
         flexDirection: 'column',
       }}
     >
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, pb: 1 }}>
-        <IconButton size="small" onClick={() => updateTask({ id: task.id, data: { important: !task.important } })}>
-          {task.important ? <StarIcon sx={{ color: '#d32f2f' }} /> : <StarBorderIcon />}
-        </IconButton>
-        <IconButton size="small" onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
+      {/* Header: where this item sits, then star and close */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 2, pb: 1 }}>
+        <TaskBreadcrumb task={task} onNavigate={(id) => onNavigate(id)} />
+        <Box sx={{ display: 'flex', flexShrink: 0 }}>
+          <IconButton size="small" aria-label="Important" onClick={() => updateTask({ id: task.id, data: { important: !task.important } })}>
+            {task.important ? <StarIcon sx={{ color: '#d32f2f' }} /> : <StarBorderIcon />}
+          </IconButton>
+          <IconButton size="small" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        </Box>
       </Box>
 
       <Box sx={{ flex: 1, px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -131,27 +152,31 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
           sx={{ alignSelf: 'flex-start' }}
         />
 
-        {/* Steps / Sub-tasks */}
-        <Box>
-          <Typography variant="caption" color="text.secondary" fontWeight={600}>
-            Steps
-          </Typography>
-          {task.subtasks.map((st) => (
-            <SubTaskItem key={st.id} subtask={st} taskId={task.id} />
-          ))}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
-            <AddIcon fontSize="small" color="primary" />
-            <TextField
-              size="small"
-              variant="standard"
-              placeholder="Add a step"
-              value={newStepTitle}
-              onChange={(e) => setNewStepTitle(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleAddStep(); }}
-              sx={{ flex: 1 }}
-            />
+        {/* Sub-tasks (of a task) or steps (of a sub-task): each opens in this panel */}
+        {canHaveChildren && (
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              {childWord}
+              {task.children.length > 0 && ` · ${task.children.filter((c) => c.completed).length}/${task.children.length} done`}
+            </Typography>
+            {task.children.map((c) => (
+              <ChildItem key={c.id} child={c} onOpen={(id) => onNavigate(id)} />
+            ))}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+              <AddIcon fontSize="small" color="primary" />
+              <TextField
+                size="small"
+                variant="standard"
+                placeholder={`Add a ${childWordOne}`}
+                value={newChildTitle}
+                onChange={(e) => setNewChildTitle(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddChild(); }}
+                sx={{ flex: 1 }}
+                inputProps={{ 'aria-label': `Add a ${childWordOne}` }}
+              />
+            </Box>
           </Box>
-        </Box>
+        )}
 
         <Divider />
 
@@ -167,8 +192,8 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
           InputLabelProps={{ shrink: true }}
         />
 
-        {/* Repeat */}
-        <RepeatControl task={task} />
+        {/* Repeat: tasks only */}
+        {task.level === 0 && <RepeatControl task={task} />}
 
         {/* Priority */}
         <TextField
@@ -188,22 +213,27 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
           ))}
         </TextField>
 
-        {/* Move to list */}
-        <TextField
-          select
-          label="List"
-          size="small"
-          value={task.listId ?? ''}
-          onChange={(e) => {
-            const val = e.target.value;
-            updateTask({ id: task.id, data: { listId: val ? parseInt(val, 10) : null } });
-          }}
-        >
-          <MenuItem value="">None</MenuItem>
-          {lists.map((list) => (
-            <MenuItem key={list.id} value={list.id}>{list.name}</MenuItem>
-          ))}
-        </TextField>
+        {/* List: a task can be moved (its sub-tasks and steps go with it); the others follow their parent */}
+        {task.level === 0 ? (
+          <TextField
+            select
+            label="List"
+            size="small"
+            value={task.listId ?? ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              updateTask({ id: task.id, data: { listId: val ? parseInt(val, 10) : null } });
+            }}
+            helperText={underneath > 0 ? 'Its sub-tasks and steps move with it' : undefined}
+          >
+            <MenuItem value="">None</MenuItem>
+            {lists.map((list) => (
+              <MenuItem key={list.id} value={list.id}>{list.name}</MenuItem>
+            ))}
+          </TextField>
+        ) : (
+          <TextField label="List" size="small" value={listName} disabled helperText={`A ${LEVEL_NAME[task.level].toLowerCase()} follows its parent's list`} />
+        )}
 
         {/* Note */}
         <TextField
@@ -224,12 +254,20 @@ export function TaskDetail({ task, onClose }: TaskDetailProps) {
           startIcon={<DeleteIcon />}
           color="error"
           size="small"
-          onClick={handleDelete}
+          onClick={() => (underneath > 0 ? setConfirmDelete(true) : handleDelete())}
           sx={{ alignSelf: 'flex-start' }}
         >
-          Delete Task
+          Delete {LEVEL_NAME[task.level]}
         </Button>
       </Box>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Delete ${LEVEL_NAME[task.level].toLowerCase()}`}
+        message={`Delete "${task.title}" and the ${underneath} ${underneath === 1 ? 'item' : 'items'} under it? This cannot be undone.`}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Box>
   );
 }

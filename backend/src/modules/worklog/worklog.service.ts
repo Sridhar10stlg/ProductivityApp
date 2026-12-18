@@ -62,7 +62,7 @@ export async function deleteWorklog(id: number) {
   return prisma.worklogEntry.delete({ where: { id } });
 }
 
-// Called internally when a task or subtask is completed
+// Called internally when a task, sub-task or step is completed
 export async function createWorklogFromTask(params: {
   taskId: number;
   taskTitle: string;
@@ -95,6 +95,26 @@ export async function createWorklogFromSubTask(params: {
       priority: params.priority,
       sourceType: 'SUBTASK',
       sourceId: params.subTaskId,
+    },
+  });
+}
+
+export async function createWorklogFromStep(params: {
+  stepId: number;
+  stepTitle: string;
+  parentTaskTitle: string;
+  subTaskTitle: string;
+  priority: string;
+  completedAt: Date;
+}) {
+  return prisma.worklogEntry.create({
+    data: {
+      date: params.completedAt,
+      importantTasksFeatures: params.stepTitle,
+      projectWork: `${params.parentTaskTitle} > ${params.subTaskTitle}`,
+      priority: params.priority,
+      sourceType: 'STEP',
+      sourceId: params.stepId,
     },
   });
 }

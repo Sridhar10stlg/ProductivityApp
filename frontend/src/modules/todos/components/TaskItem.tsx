@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { useUpdateTaskMutation } from '../store/todoApi';
 import { setRepeatNotice } from '../store/todoUiSlice';
 import { describeRepeat } from '../utils/repeat';
+import { TicketTag } from './TicketTag';
 import type { Task } from '../types/todo.types';
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -44,8 +45,9 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
   };
 
   const isOverdue = task.dueDate && !task.completed && dayjs(task.dueDate).isBefore(dayjs(), 'day');
-  const subtaskDone = task.subtasks.filter((s) => s.completed).length;
-  const subtaskTotal = task.subtasks.length;
+  const childDone = task.children.filter((c) => c.completed).length;
+  const childTotal = task.children.length;
+  const childWord = task.level === 0 ? 'sub-tasks' : 'steps';
 
   return (
     <Box
@@ -85,9 +87,16 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
             whiteSpace: 'nowrap',
           }}
         >
+          {task.ancestors.length > 0 && (
+            // A sub-task or step is its own row, labelled with where it belongs
+            <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }} title={task.ancestors.map((a) => `${a.ticketKey} ${a.title}`).join(' > ')}>
+              {task.ancestors.map((a) => a.title).join(' › ')} {'› '}
+            </Box>
+          )}
           {task.title}
         </Typography>
-        <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', mt: 0.25 }}>
+        <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', mt: 0.25, flexWrap: 'wrap' }}>
+          <TicketTag ticketKey={task.ticketKey} level={task.level} />
           {task.dueDate && (
             <Typography variant="caption" color={isOverdue ? 'error.main' : 'text.secondary'}>
               {dayjs(task.dueDate).format('MMM D')}
@@ -98,9 +107,9 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
               <RepeatIcon aria-label={describeRepeat(task) ?? 'Repeats'} sx={{ fontSize: 14, color: 'text.secondary' }} />
             </Tooltip>
           )}
-          {subtaskTotal > 0 && (
+          {childTotal > 0 && (
             <Typography variant="caption" color="text.secondary">
-              {subtaskDone}/{subtaskTotal}
+              {childDone}/{childTotal} {childWord}
             </Typography>
           )}
           {task.list && (

@@ -11,6 +11,7 @@ export const createTaskSchema = z.object({
   dueDate: z.string().optional(),
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   listId: z.number().int().positive().optional(),
+  parentId: z.number().int().positive().optional(), // makes it a sub-task (of a task) or a step (of a sub-task)
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
   repeatUnit: repeatUnit.optional(),
@@ -37,6 +38,7 @@ export const taskQuerySchema = z.object({
   view: z.enum(['myday', 'important', 'planned', 'all']).optional(),
   listId: z.string().optional(),
   completed: z.string().optional(),
+  topLevelOnly: z.string().optional(), // "true" = tasks only, no sub-tasks or steps
 });
 
 export const createSubTaskSchema = z.object({
