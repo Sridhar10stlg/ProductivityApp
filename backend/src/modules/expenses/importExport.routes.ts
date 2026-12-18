@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { HttpError } from '../../shared/utils/httpError';
 import { handleImport, handleExport } from './importExport.controller';
 
 const upload = multer({
@@ -13,7 +14,7 @@ const upload = multer({
     if (allowed.includes(file.mimetype) || file.originalname.endsWith('.xlsx') || file.originalname.endsWith('.xls')) {
       cb(null, true);
     } else {
-      cb(new Error('Only Excel files (.xlsx, .xls) are allowed'));
+      cb(HttpError.badRequest('Only Excel files (.xlsx, .xls) are allowed'));
     }
   },
 });

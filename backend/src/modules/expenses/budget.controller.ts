@@ -1,5 +1,20 @@
 import { Request, Response } from 'express';
+import { HttpError } from '../../shared/utils/httpError';
+import { z } from 'zod';
 import * as budgetService from './budget.service';
+
+const budgetSchema = z.object({
+  categoryId: z.number().int().positive(),
+  amount: z.number().positive('Amount must be more than 0'),
+  period: z.enum(['WEEKLY', 'MONTHLY', 'YEARLY']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'startDate must look like 2026-01-31'),
+});
+const budgetUpdateSchema = budgetSchema.partial();
+const idParam = (raw: string) => {
+  const id = parseInt(raw, 10);
+  if (Number.isNaN(id)) throw HttpError.badRequest('Invalid id');
+  return id;
+};
 
 export async function list(_req: Request, res: Response) {
   const budgets = await budgetService.getAllBudgets();
@@ -7,24 +22,20 @@ export async function list(_req: Request, res: Response) {
 }
 
 export async function create(req: Request, res: Response) {
-  const { categoryId, amount, period, startDate } = req.body;
-  if (!categoryId || !amount || !period || !startDate) {
-    res.status(400).json({ success: false, error: 'categoryId, amount, period, and startDate are required' });
-    return;
-  }
-  const budget = await budgetService.createBudget({ categoryId, amount, period, startDate });
+  const data = budgetSchema.parse(req.body);
+  const budget = await budgetService.createBudget(data);
   res.status(201).json({ success: true, data: budget });
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
-  const { categoryId, amount, period, startDate } = req.body;
-  const budget = await budgetService.updateBudget(id, { categoryId, amount, period, startDate });
+  const id = idParam(req.params.id);
+  const data = budgetUpdateSchema.parse(req.body);
+  const budget = await budgetService.updateBudget(id, data);
   res.json({ success: true, data: budget });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = idParam(req.params.id);
   await budgetService.deleteBudget(id);
   res.json({ success: true, data: null });
 }

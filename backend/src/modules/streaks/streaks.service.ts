@@ -29,6 +29,7 @@ import {
   UpdateHabitInput,
   UpdateSettingsInput,
 } from './streaks.types';
+import { HttpError } from '../../shared/utils/httpError';
 
 const CHAIN_LENGTH = 14;
 const MAX_RANGE_DAYS = 400;
@@ -249,9 +250,9 @@ function scoreRange(from: string, to: string, records: Map<string, DayRecord>, c
 // ─── Days ───────────────────────────────────────────────────
 
 export async function getDays(from: string, to: string) {
-  if (toDayNumber(to) < toDayNumber(from)) throw new Error('"to" must not be before "from"');
+  if (toDayNumber(to) < toDayNumber(from)) throw HttpError.badRequest('"to" must not be before "from"');
   if (toDayNumber(to) - toDayNumber(from) + 1 > MAX_RANGE_DAYS) {
-    throw new Error(`Date range is limited to ${MAX_RANGE_DAYS} days`);
+    throw HttpError.badRequest(`Date range is limited to ${MAX_RANGE_DAYS} days`);
   }
   const ctx = await loadContext();
   // Weekly-target habits depend on earlier days of the same week, so load from that week's Monday.
@@ -400,7 +401,7 @@ export async function getPlanYear(days = 365) {
 
 export async function getHabitStats(id: number) {
   const habit = await prisma.habit.findUnique({ where: { id } });
-  if (!habit) throw new Error('Habit not found');
+  if (!habit) throw HttpError.notFound('Habit not found');
 
   const ctx = await loadContext();
   const today = todayString();

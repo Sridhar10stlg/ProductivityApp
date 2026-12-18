@@ -15,10 +15,11 @@ import {
   updateMovementSchema,
   updateTriggerSchema,
 } from './ibs.types';
+import { HttpError } from '../../shared/utils/httpError';
 
 const idOf = (req: Request) => {
   const id = parseInt(req.params.id, 10);
-  if (Number.isNaN(id)) throw new Error('Invalid id');
+  if (Number.isNaN(id)) throw HttpError.badRequest('Invalid id');
   return id;
 };
 
@@ -123,7 +124,7 @@ export async function deleteHabit(req: Request, res: Response) {
 export async function setHabitCheck(req: Request, res: Response) {
   const date = dateParamSchema.parse(req.params.date);
   const habitId = parseInt(req.params.habitId, 10);
-  if (Number.isNaN(habitId)) throw new Error('Invalid id');
+  if (Number.isNaN(habitId)) throw HttpError.badRequest('Invalid id');
   const { done } = habitCheckSchema.parse(req.body);
   res.json({ success: true, data: await service.setHabitCheck(date, habitId, done) });
 }

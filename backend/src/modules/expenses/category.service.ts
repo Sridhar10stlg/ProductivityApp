@@ -1,4 +1,5 @@
 import prisma from '../../shared/db/prisma';
+import { HttpError } from '../../shared/utils/httpError';
 
 export async function getAllCategories(type?: string) {
   return prisma.category.findMany({
@@ -21,7 +22,7 @@ export async function updateCategory(id: number, data: { name?: string; icon?: s
 export async function deleteCategory(id: number) {
   const txCount = await prisma.transaction.count({ where: { categoryId: id } });
   if (txCount > 0) {
-    throw new Error(`Cannot delete category: ${txCount} transactions are using it`);
+    throw HttpError.conflict(`Cannot delete category: ${txCount} transactions are using it`);
   }
   return prisma.category.delete({ where: { id } });
 }

@@ -1,6 +1,7 @@
 import { splitNewAndDuplicate, normText } from '../../shared/utils/dedupe';
 import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
+import { HttpError } from '../../shared/utils/httpError';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PrismaClient } = require('@prisma/client');
@@ -169,7 +170,7 @@ export async function importWorklog(
   }
 
   if (parsed.length === 0) {
-    throw new Error('No valid worklog entries found in the uploaded file');
+    throw HttpError.badRequest('No valid worklog entries found in the uploaded file');
   }
 
   // Skip entries already in the worklog (same date and all text fields), so re-importing is safe.

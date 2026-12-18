@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { HttpError } from '../../shared/utils/httpError';
 
 dayjs.extend(customParseFormat);
 
@@ -112,11 +113,11 @@ function parseExcelRows(buffer: Buffer): ExcelRow[] {
     }
   }
   if (headerIdx < 0) {
-    throw new Error('Could not find a header row with "Date" and "Category" columns');
+    throw HttpError.badRequest('Could not find a header row with "Date" and "Category" columns');
   }
   const hasAmounts = cols.out !== undefined || cols.in !== undefined || cols.amount !== undefined;
   if (!hasAmounts) {
-    throw new Error('No amount column found (expected "Amount In"/"Amount Out" or "Amount")');
+    throw HttpError.badRequest('No amount column found (expected "Amount In"/"Amount Out" or "Amount")');
   }
 
   const cell = (row: unknown[], field: string) => (cols[field] !== undefined ? row[cols[field]] : undefined);
@@ -168,7 +169,7 @@ export async function importFromExcel(buffer: Buffer) {
   const rows = parseExcelRows(buffer);
 
   if (rows.length === 0) {
-    throw new Error('No data rows found in the Excel file');
+    throw HttpError.badRequest('No data rows found in the Excel file');
   }
 
   // Step 1: Collect unique categories and accounts

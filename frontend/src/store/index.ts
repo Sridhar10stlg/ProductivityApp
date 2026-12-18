@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { transactionApi } from '../modules/expenses/store/expenseApi';
 import { todoApi } from '../modules/todos/store/todoApi';
+import { apiErrorReducer } from './apiErrorSlice';
 import { todoUiReducer } from '../modules/todos/store/todoUiSlice';
 import { worklogApi } from '../modules/worklog/store/worklogApi';
 import { streaksApi } from '../modules/streaks/store/streaksApi';
@@ -14,6 +15,7 @@ export const store = configureStore({
     [streaksApi.reducerPath]: streaksApi.reducer,
     [ibsApi.reducerPath]: ibsApi.reducer,
     todoUi: todoUiReducer,
+    apiError: apiErrorReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()

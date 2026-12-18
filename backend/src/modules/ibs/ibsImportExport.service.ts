@@ -3,6 +3,7 @@ import { normText, splitNewAndDuplicate } from '../../shared/utils/dedupe';
 import type { HabitAuto } from './ibs.engine';
 import { ensureDefaults } from './ibs.service';
 import { importFileSchema } from './ibs.types';
+import { HttpError } from '../../shared/utils/httpError';
 
 // JSON backup of the whole IBS log. Importing the same file again adds nothing: movements and meals are
 // matched with the shared count-based duplicate check, and a day that already exists is left as it is.
@@ -74,13 +75,13 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
   try {
     raw = JSON.parse(buffer.toString('utf-8').replace(/^﻿/, ''));
   } catch {
-    throw new Error('This file is not valid JSON');
+    throw HttpError.badRequest('This file is not valid JSON');
   }
   const parsed = importFileSchema.safeParse(raw);
-  if (!parsed.success) throw new Error('Unrecognised format: expected an IBS export with days, movements and meals');
+  if (!parsed.success) throw HttpError.badRequest('Unrecognised format: expected an IBS export with days, movements and meals');
   const file = parsed.data;
   if (!file.days.length && !file.movements.length && !file.meals.length && !file.habitChecks.length) {
-    throw new Error('The file has no days, movements, meals or habit checks to import');
+    throw HttpError.badRequest('The file has no days, movements, meals or habit checks to import');
   }
 
   await ensureDefaults();

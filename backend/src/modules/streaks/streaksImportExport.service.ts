@@ -4,6 +4,7 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import prisma from '../../shared/db/prisma';
 import { toDayNumber, fromDayNumber } from './streaks.engine';
 import { ensureDefaults, getConfig, getPlanYear, getWeekly } from './streaks.service';
+import { HttpError } from '../../shared/utils/httpError';
 
 dayjs.extend(customParseFormat);
 
@@ -260,7 +261,7 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
   const leetCode = leetCodeSheet ? parseLeetCodeSheet(readRows(workbook, leetCodeSheet)) : { entries: [], skipped: 0 };
 
   if (!tracker && !parsedSettings && leetCode.entries.length === 0) {
-    throw new Error('Could not find a Tracker sheet (Date and Plan columns), Settings sheet or LeetCode log in this file');
+    throw HttpError.badRequest('Could not find a Tracker sheet (Date and Plan columns), Settings sheet or LeetCode log in this file');
   }
 
   const result: StreaksImportResult = {

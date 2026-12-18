@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import { startBackups } from './shared/db/backup';
 import { errorHandler } from './shared/middleware/errorHandler';
 import { transactionRoutes } from './modules/expenses/transaction.routes';
 import { categoryRoutes } from './modules/expenses/category.routes';
@@ -19,9 +20,12 @@ import { ibsImportExportRoutes } from './modules/ibs/ibsImportExport.routes';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+// There is no login, so listen on this machine only. Set HOST=0.0.0.0 on purpose if you ever need other devices.
+const HOST = process.env.HOST || '127.0.0.1';
+const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
 
-app.use(cors({ origin: 'http://localhost:5173' }));
-app.use(express.json());
+app.use(cors({ origin: CORS_ORIGIN.split(',') }));
+app.use(express.json({ limit: '2mb' }));
 
 // API Routes — Finance
 app.use('/api/v1/transactions', transactionRoutes);
@@ -56,8 +60,9 @@ app.get('/api/health', (_req, res) => {
 // Global error handler (must be last)
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+app.listen(Number(PORT), HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`);
+  startBackups();
 });
 
 export default app;
