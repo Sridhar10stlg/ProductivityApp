@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   Box,
   Table,
@@ -20,12 +20,17 @@ import {
   CircularProgress,
   Alert,
   Popover,
+  InputAdornment,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import PaletteIcon from '@mui/icons-material/Palette';
+import SearchIcon from '@mui/icons-material/Search';
+import ClearIcon from '@mui/icons-material/Clear';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import dayjs from 'dayjs';
 import {
   useGetWorklogsQuery,
@@ -304,8 +309,49 @@ interface CellEditState {
   field: string;
 }
 
+const NO_ACCOUNT = '(no account)';
+const NO_PROJECT = '(no project)';
+
+// Entries per value of a field, most common first
+function countBy(rows: WorklogEntry[], pick: (r: WorklogEntry) => string) {
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(pick(r), (counts.get(pick(r)) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
 export function WorklogPage() {
-  const { data: entries = [], isLoading, isError } = useGetWorklogsQuery({});
+  // The date range is filtered by the server; text, account and priority are filtered here
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<Priority | ''>('');
+  const [accountFilter, setAccountFilter] = useState('');
+  const [showSummary, setShowSummary] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<WorklogEntry | null>(null);
+
+  const { data: loaded = [], isLoading, isError } = useGetWorklogsQuery({ from: from || undefined, to: to || undefined });
+  const filtersActive = Boolean(from || to || search.trim() || priorityFilter || accountFilter);
+
+  const accounts = useMemo(() => [...new Set(loaded.map((e) => e.account).filter((a): a is string => !!a))].sort(), [loaded]);
+
+  const entries = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return loaded.filter((e) => {
+      if (priorityFilter && e.priority !== priorityFilter) return false;
+      if (accountFilter && (accountFilter === NO_ACCOUNT ? e.account : e.account !== accountFilter)) return false;
+      if (!needle) return true;
+      return [e.natureOfWork, e.account, e.projectWork, e.importantTasksFeatures, e.toolsTechSkills, e.remarks]
+        .some((v) => v && v.toLowerCase().includes(needle));
+    });
+  }, [loaded, search, priorityFilter, accountFilter]);
+
+  const clearFilters = () => {
+    setFrom('');
+    setTo('');
+    setSearch('');
+    setPriorityFilter('');
+    setAccountFilter('');
+  };
   const [createWorklog] = useCreateWorklogMutation();
   const [updateWorklog] = useUpdateWorklogMutation();
   const [deleteWorklog] = useDeleteWorklogMutation();
@@ -325,11 +371,15 @@ export function WorklogPage() {
     [updateWorklog]
   );
 
-  const handleDelete = useCallback(async (id: number) => {
-    await deleteWorklog(id);
-  }, [deleteWorklog]);
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    await deleteWorklog(pendingDelete.id);
+    setPendingDelete(null);
+  };
 
   const handleAddRow = useCallback(async () => {
+    // A new row is for today: clear the filters so it does not vanish from view
+    clearFilters();
     await createWorklog({ date: dayjs().format('YYYY-MM-DD'), sourceType: 'MANUAL' });
   }, [createWorklog]);
 
@@ -363,7 +413,8 @@ export function WorklogPage() {
             Task Worklog
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {entries.length} {entries.length === 1 ? 'entry' : 'entries'} — tasks auto-populate when completed
+            {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+            {filtersActive ? ` shown${loaded.length !== entries.length ? ` (of ${loaded.length} in the date range)` : ''}` : ''} — tasks auto-populate when completed
           </Typography>
         </Box>
         <Stack direction="row" gap={1}>
@@ -387,6 +438,65 @@ export function WorklogPage() {
           </Button>
         </Stack>
       </Stack>
+
+      {/* Filters */}
+      <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="center" sx={{ px: 3, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+        <TextField
+          size="small"
+          placeholder="Search work, account, project, remarks"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          inputProps={{ 'aria-label': 'Search worklog' }}
+          sx={{ minWidth: 280 }}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+        />
+        <TextField size="small" type="date" label="From" value={from} onChange={(e) => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} />
+        <TextField size="small" type="date" label="To" value={to} onChange={(e) => setTo(e.target.value)} InputLabelProps={{ shrink: true }} />
+        <TextField select size="small" label="Account" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} sx={{ minWidth: 150 }}>
+          <MenuItem value="">All accounts</MenuItem>
+          {accounts.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
+          <MenuItem value={NO_ACCOUNT}>{NO_ACCOUNT}</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as Priority | '')} sx={{ minWidth: 130 }}>
+          <MenuItem value="">Any priority</MenuItem>
+          {(['HIGH', 'MEDIUM', 'LOW', 'NONE'] as Priority[]).map((p) => <MenuItem key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</MenuItem>)}
+        </TextField>
+        {filtersActive && (
+          <Button size="small" startIcon={<ClearIcon />} onClick={clearFilters}>Clear filters</Button>
+        )}
+        <Box sx={{ flex: 1 }} />
+        <Button size="small" startIcon={<BarChartIcon />} onClick={() => setShowSummary((v) => !v)} variant={showSummary ? 'contained' : 'outlined'}
+          sx={{ borderColor: '#7b1fa2', color: showSummary ? undefined : '#7b1fa2', bgcolor: showSummary ? '#7b1fa2' : undefined, '&:hover': { bgcolor: showSummary ? '#6a1b9a' : '#f3e5f5' } }}>
+          Summary
+        </Button>
+      </Stack>
+
+      {/* Summary of what is shown: how many entries per account, project and priority */}
+      {showSummary && (
+        <Box sx={{ px: 3, py: 1.5, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#faf5fc' }}>
+          {entries.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">Nothing to summarise.</Typography>
+          ) : (
+            <Stack gap={1}>
+              {[
+                ['By account', countBy(entries, (r) => r.account || NO_ACCOUNT), 8],
+                ['By project', countBy(entries, (r) => r.projectWork || NO_PROJECT), 10],
+                ['By priority', countBy(entries, (r) => r.priority), 4],
+              ].map(([label, rows, max]) => (
+                <Stack key={label as string} direction="row" gap={0.75} flexWrap="wrap" alignItems="center">
+                  <Typography variant="caption" fontWeight={700} sx={{ width: 84, color: '#4a148c' }}>{label as string}</Typography>
+                  {(rows as [string, number][]).slice(0, max as number).map(([name, n]) => (
+                    <Chip key={name} size="small" variant="outlined" label={`${name}: ${n}`} />
+                  ))}
+                  {(rows as [string, number][]).length > (max as number) && (
+                    <Typography variant="caption" color="text.secondary">+{(rows as [string, number][]).length - (max as number)} more</Typography>
+                  )}
+                </Stack>
+              ))}
+            </Stack>
+          )}
+        </Box>
+      )}
 
       {/* Color legend */}
       <Stack
@@ -445,7 +555,7 @@ export function WorklogPage() {
                 <TableCell colSpan={COLUMNS.length} sx={{ textAlign: 'center', py: 6 }}>
                   <CalendarTodayIcon sx={{ fontSize: 40, color: 'text.disabled', mb: 1, display: 'block', mx: 'auto' }} />
                   <Typography color="text.secondary" variant="body2">
-                    No worklog entries yet. Complete a task to auto-populate, or add a row manually.
+                    {filtersActive ? 'No entries match these filters.' : 'No worklog entries yet. Complete a task to auto-populate, or add a row manually.'}
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -482,7 +592,7 @@ export function WorklogPage() {
                           <Tooltip title="Delete row">
                             <IconButton
                               size="small"
-                              onClick={() => handleDelete(row.id)}
+                              onClick={() => setPendingDelete(row)}
                               sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
                             >
                               <DeleteIcon fontSize="small" />
@@ -515,6 +625,17 @@ export function WorklogPage() {
           Click any cell to edit inline · Enter or click away to save · Click the color dot to highlight a row · Tasks auto-create an entry when marked complete
         </Typography>
       </Box>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete worklog entry"
+        message={`Delete the entry for ${pendingDelete ? dayjs(pendingDelete.date).format('D MMM YYYY') : ''}${
+          pendingDelete && (pendingDelete.projectWork || pendingDelete.natureOfWork) ? ` (${pendingDelete.projectWork || pendingDelete.natureOfWork})` : ''
+        }? This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
 
       <WorklogImportExportDialog
         open={importExportOpen}

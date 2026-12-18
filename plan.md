@@ -133,10 +133,10 @@ header); automatic rows from completed tasks, sub-tasks and steps with a duplica
 and export with header aliases and duplicate skipping.
 
 **To build, in order:**
-1. *Find your own entries (S-M):* the page always loads every row. The backend already filters by date; add date range,
+1. **DONE (2026-12-18).** *Find your own entries (S-M):* the page always loads every row. The backend already filters by date; add date range,
    priority, project and text search in the UI.
-2. *Delete confirmation or undo (S):* the trash icon deletes at once.
-3. *Totals and summary (M):* per day, week or month, grouped by project or account.
+2. **DONE.** *Delete confirmation (S):* the trash icon now asks first (no undo).
+3. **PARTLY DONE.** *Totals and summary (M):* a Summary panel counts the shown entries by account, project and priority. Still open: per day, week or month roll-ups (the worklog has no hours or duration field, so these are entry counts).
 4. *Export what you filtered (S).*
 5. *Clean-up (S):* the import file creates its own `PrismaClient` (checked) instead of the shared one; the `STEP` source
    type is missing from the validation and the front-end types; the database default (`TASK`) differs from the service
