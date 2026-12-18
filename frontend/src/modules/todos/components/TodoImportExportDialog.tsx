@@ -71,7 +71,8 @@ export function TodoImportExportDialog({ open, onClose }: Props) {
 
       setResult(
         `Imported ${data.data.tasksImported} tasks and ${data.data.subtasksImported} sub-tasks and steps into "${data.data.listName}"` +
-          (data.data.tasksSkipped > 0 ? `. ${data.data.tasksSkipped} tasks were already in the list and were skipped.` : '')
+          (data.data.tasksSkipped > 0 ? `. ${data.data.tasksSkipped} tasks were already in the list and were skipped.` : '') +
+          (data.data.warnings?.length ? `. Note: ${data.data.warnings.join('; ')}.` : '')
       );
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';

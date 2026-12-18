@@ -1,3 +1,4 @@
+import { HttpError } from '../../shared/utils/httpError';
 import { Request, Response, NextFunction } from 'express';
 import { importTasks, exportToExcel, exportToJson, exportToCsv } from './todoImportExport.service';
 
@@ -23,6 +24,7 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
     }
 
     const listId = req.body.listId ? parseInt(req.body.listId, 10) : undefined;
+    if (listId !== undefined && Number.isNaN(listId)) throw HttpError.badRequest('listId must be a number');
     const listName = req.body.listName || undefined;
 
     const result = await importTasks(req.file.buffer, format, listId, listName);

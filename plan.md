@@ -112,9 +112,11 @@ merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hier
 3. *Planned view and sorting (M), done 2026-12-18:* Planned groups by Overdue / Today / Tomorrow / This week / Later; a sort menu (manual,
    due date, priority, title, newest) is in every view header. Sorting is in the browser, the choice resets when you change view.
 4. *Quick add (S), done 2026-12-18:* the "Add a task" row has a Due date box; in Planned it defaults to today.
-5. *Import fixes (S-M):* a real Excel date cell comes through as a number and fails; an unknown `listId` is not
-   checked; cyclic parent chains and anything deeper than three levels are dropped without a message; duplicate
-   detection by title alone can skip a real task.
+5. *Import fixes (S-M), done 2026-12-18 (PDF importer excluded, see item 10):* Excel date cells, ISO text, day-first text (`20/02/2027`)
+   and `20 Feb 2027` are read; an unreadable date leaves the task without a due date instead of failing the file. An unknown `listId`
+   is a 400. Cyclic or missing Parent rows come in as top-level tasks, and items nested below a step are counted, and all of this
+   comes back as `warnings` shown in the import dialog. Duplicates now mean same title **and** same due day, among top-level tasks only
+   (a monthly "Pay rent" no longer skips). Day-first is assumed for `dd/mm/yyyy`; `mm/dd/yyyy` files will be misread.
 6. *Phone layout (M), done 2026-12-18:* under 900px the sidebar is a slide-in drawer (menu button in the list header, closes when you
    pick something) and the task panel covers the page under the app bar. Checked at 390px and 1500px; other modules not reviewed on phones.
 7. *Parent completion (S):* completing a task with open sub-tasks does nothing about them. Ask, or complete them too.

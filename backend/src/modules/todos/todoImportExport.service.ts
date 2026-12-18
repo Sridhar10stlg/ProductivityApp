@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { HttpError } from '../../shared/utils/httpError';
+import { isRealYmd } from '../../shared/utils/dateText';
 
 dayjs.extend(customParseFormat);
 
@@ -36,13 +37,32 @@ const truthy = (v: unknown) => v === true || ['yes', 'true', '1', 'y'].includes(
 
 // Rows that name a parent (the Parent column holds the parent's Ticket id from the same file) are nested under it; the
 // rest are top-level. Files without Ticket and Parent columns come out exactly as before.
-function nestRows(rows: ParsedTask[]): ParsedTask[] {
+function nestRows(rows: ParsedTask[], issues: ImportIssues): ParsedTask[] {
   const byTicket = new Map(rows.filter((r) => r.ticket).map((r) => [r.ticket as string, r]));
+
+  // Does following the Parent column from this row lead back to it?
+  const inCycle = (row: ParsedTask) => {
+    const seen = new Set<ParsedTask>();
+    let cur: ParsedTask | undefined = row;
+    while (cur?.parentTicket) {
+      cur = byTicket.get(cur.parentTicket);
+      if (!cur) return false;
+      if (cur === row) return true;
+      if (seen.has(cur)) return false;
+      seen.add(cur);
+    }
+    return false;
+  };
+
   const top: ParsedTask[] = [];
   for (const r of rows) {
     const parent = r.parentTicket ? byTicket.get(r.parentTicket) : undefined;
-    if (parent && parent !== r) parent.subtasks.push(r);
-    else top.push(r);
+    if (r.parentTicket && !parent) issues.missingParents++;
+    if (parent && parent !== r && !inCycle(r)) parent.subtasks.push(r);
+    else {
+      if (parent && inCycle(r)) issues.cycles++;
+      top.push(r);
+    }
   }
   return top;
 }
@@ -56,11 +76,48 @@ function readRepeat(unit: unknown, every: unknown, days: unknown, dueDate: strin
   return { repeatUnit: u, repeatEvery: n, repeatDays: u === 'WEEKLY' ? parseRepeatDays(days ? String(days) : null)?.join(',') ?? null : null };
 }
 
+// Things in the file that could not be used as written. They are counted and reported back instead of failing the import.
+interface ImportIssues {
+  badDates: number; // a date that could not be read (the task is imported without a due date)
+  cycles: number; // rows whose Parent chain loops back on itself (imported as top-level)
+  missingParents: number; // rows naming a Parent ticket that is not in the file (imported as top-level)
+  tooDeep: number; // items nested below a step (not imported: nothing nests below a step)
+}
+const newIssues = (): ImportIssues => ({ badDates: 0, cycles: 0, missingParents: 0, tooDeep: 0 });
+
+const DAY_FORMATS = ['DD/MM/YYYY', 'D/M/YYYY', 'DD-MM-YYYY', 'D-M-YYYY', 'YYYY/MM/DD', 'D MMM YYYY', 'D MMMM YYYY', 'MMM D, YYYY', 'MMMM D, YYYY'];
+
+// A due date from any cell: an Excel date (stored as a serial number), a JS Date, "2026-12-18" (with or without a time),
+// "18/12/2026" (day first) or "18 Dec 2026". Returns "YYYY-MM-DD", or null for blank or unreadable (counted in issues).
+function readDay(value: unknown, issues: ImportIssues): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  const fail = () => { issues.badDates++; return null; };
+
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? fail() : dayjs(value).format('YYYY-MM-DD');
+  if (typeof value === 'number') {
+    const d = XLSX.SSF.parse_date_code(value);
+    if (!d || value < 1) return fail();
+    const ymd = `${String(d.y).padStart(4, '0')}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+    return isRealYmd(ymd) ? ymd : fail();
+  }
+  const text = String(value).trim();
+  if (!text) return null;
+  const iso = text.match(/^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/);
+  if (iso) return isRealYmd(iso[1]) ? iso[1] : fail();
+  for (const fmt of DAY_FORMATS) {
+    const parsed = dayjs(text, fmt, true);
+    if (parsed.isValid()) return parsed.format('YYYY-MM-DD');
+  }
+  return fail();
+}
+
 interface ImportResult {
   tasksImported: number;
   tasksSkipped: number;
   subtasksImported: number;
   listName: string;
+  // Plain sentences about anything in the file that was not imported as written
+  warnings: string[];
 }
 
 // ─── PDF Parsing (Microsoft To Do print format) ─────
@@ -233,14 +290,14 @@ function parseDueDateStr(dateStr: string): string | null {
 
 // ─── Excel Parsing ──────────────────────────────────
 
-function parseExcelTasks(buffer: Buffer): ParsedTask[] {
+function parseExcelTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
   return nestRows(rows.map((row) => {
-    const dueDate = row['Due Date'] || row['dueDate'] || row['due_date'] ? String(row['Due Date'] || row['dueDate'] || row['due_date']) : null;
+    const dueDate = readDay(row['Due Date'] || row['dueDate'] || row['due_date'], issues);
     return {
       title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
       completed: truthy(row['Completed'] || row['completed'] || row['Done'] || row['done']),
@@ -253,15 +310,17 @@ function parseExcelTasks(buffer: Buffer): ParsedTask[] {
       parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
     };
-  }).filter((t) => t.title.trim().length > 0));
+  }).filter((t) => t.title.trim().length > 0), issues);
 }
 
 // ─── JSON Parsing ───────────────────────────────────
 
-function parseJsonItem(item: Record<string, unknown>, level: number): ParsedTask {
-  const dueDate = item.dueDate ? String(item.dueDate) : null;
+function parseJsonItem(item: Record<string, unknown>, level: number, issues: ImportIssues): ParsedTask {
+  const dueDate = readDay(item.dueDate, issues);
   // Sub-tasks are `subtasks`; the steps inside a sub-task are `steps` (or `subtasks` again). Nothing nests below a step.
-  const kids = level >= 2 ? [] : Array.isArray(item.subtasks) ? item.subtasks : Array.isArray(item.steps) ? item.steps : [];
+  const rawKids = Array.isArray(item.subtasks) ? item.subtasks : Array.isArray(item.steps) ? item.steps : [];
+  if (level >= 2) issues.tooDeep += countItems(rawKids);
+  const kids = level >= 2 ? [] : rawKids;
   return {
     title: String(item.title || ''),
     completed: Boolean(item.completed),
@@ -269,27 +328,36 @@ function parseJsonItem(item: Record<string, unknown>, level: number): ParsedTask
     dueDate,
     note: item.note ? String(item.note) : null,
     priority: readPriority(item.priority),
-    subtasks: (kids as Record<string, unknown>[]).map((k) => parseJsonItem(k, level + 1)).filter((t) => t.title.trim().length > 0),
+    subtasks: (kids as Record<string, unknown>[]).map((k) => parseJsonItem(k, level + 1, issues)).filter((t) => t.title.trim().length > 0),
     ...(level === 0 ? readRepeat(item.repeatUnit, item.repeatEvery, item.repeatDays, dueDate) : {}),
   };
 }
 
-function parseJsonTasks(buffer: Buffer): ParsedTask[] {
+// How many items a JSON branch holds, itself and everything below
+function countItems(items: unknown[]): number {
+  return items.reduce<number>((n, it) => {
+    const o = it as Record<string, unknown>;
+    const below = Array.isArray(o?.subtasks) ? o.subtasks : Array.isArray(o?.steps) ? o.steps : [];
+    return n + 1 + countItems(below);
+  }, 0);
+}
+
+function parseJsonTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
   const data = JSON.parse(buffer.toString('utf8'));
   const items = Array.isArray(data) ? data : data.tasks || data.items || [];
-  return items.map((item: Record<string, unknown>) => parseJsonItem(item, 0)).filter((t: ParsedTask) => t.title.trim().length > 0);
+  return items.map((item: Record<string, unknown>) => parseJsonItem(item, 0, issues)).filter((t: ParsedTask) => t.title.trim().length > 0);
 }
 
 // ─── CSV Parsing ────────────────────────────────────
 
-function parseCsvTasks(buffer: Buffer): ParsedTask[] {
+function parseCsvTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
   const workbook = XLSX.read(buffer, { type: 'buffer', raw: true });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
   return nestRows(rows.map((row) => {
-    const dueDate = row['Due Date'] || row['dueDate'] ? String(row['Due Date'] || row['dueDate']) : null;
+    const dueDate = readDay(row['Due Date'] || row['dueDate'], issues);
     return {
       title: String(row['Title'] || row['title'] || row['Task'] || row['task'] || ''),
       completed: truthy(row['Completed'] || row['completed'] || row['Done'] || row['done']),
@@ -302,7 +370,7 @@ function parseCsvTasks(buffer: Buffer): ParsedTask[] {
       parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
     };
-  }).filter((t) => t.title.trim().length > 0));
+  }).filter((t) => t.title.trim().length > 0), issues);
 }
 
 // ─── Import ─────────────────────────────────────────
@@ -314,6 +382,7 @@ export async function importTasks(
   listName?: string,
 ): Promise<ImportResult> {
   let parsed: ParsedTask[] = [];
+  const issues = newIssues();
 
   switch (format) {
     case 'pdf': {
@@ -324,13 +393,13 @@ export async function importTasks(
       break;
     }
     case 'xlsx':
-      parsed = parseExcelTasks(buffer);
+      parsed = parseExcelTasks(buffer, issues);
       break;
     case 'json':
-      parsed = parseJsonTasks(buffer);
+      parsed = parseJsonTasks(buffer, issues);
       break;
     case 'csv':
-      parsed = parseCsvTasks(buffer);
+      parsed = parseCsvTasks(buffer, issues);
       break;
   }
 
@@ -343,6 +412,7 @@ export async function importTasks(
   const targetListName = listName || 'Imported Tasks';
 
   if (listId) {
+    if (!(await prisma.taskList.findUnique({ where: { id: listId } }))) throw HttpError.badRequest('That list does not exist');
     targetListId = listId;
   } else {
     // Reuse a list with this name so importing the same file again lands in the same list.
@@ -359,13 +429,15 @@ export async function importTasks(
     }
   }
 
-  // Skip tasks whose title is already in the list. Counted, so two same-titled tasks in the file
-  // are only skipped as often as the list already holds them.
-  const existingTasks = await prisma.task.findMany({ where: { listId: targetListId }, select: { title: true } });
+  // Skip a task that is already in the list: same title and same due day. Counted, so two identical tasks in the file are only
+  // skipped as often as the list already holds them. The same title on a different day is a different task (a monthly "Pay rent").
+  const dayOf = (d: Date | string | null | undefined) => (d ? dayjs(d).format('YYYY-MM-DD') : '');
+  const existingTasks = await prisma.task.findMany({ where: { listId: targetListId, level: 0 }, select: { title: true, dueDate: true } });
+  const keyOf = (title: string, due: Date | string | null | undefined) => `${normText(title)}|${dayOf(due)}`;
   const { fresh: newTasks, duplicates: tasksSkipped } = splitNewAndDuplicate(
     parsed,
-    existingTasks.map((t) => normText(t.title)),
-    (t) => normText(t.title)
+    existingTasks.map((t) => keyOf(t.title, t.dueDate)),
+    (t) => keyOf(t.title, t.dueDate)
   );
 
   let tasksImported = 0;
@@ -394,6 +466,7 @@ export async function importTasks(
         ticketKey: await nextTicketKey(tx, targetListId),
       },
     });
+    if (level >= 2) issues.tooDeep += t.subtasks.length;
     if (level < 2) {
       for (const [i, child] of t.subtasks.entries()) await createTree(tx, child, created.id, level + 1, i);
     }
@@ -420,7 +493,17 @@ export async function importTasks(
     tasksSkipped,
     subtasksImported,
     listName: list?.name || targetListName,
+    warnings: describeIssues(issues),
   };
+}
+
+function describeIssues(i: ImportIssues): string[] {
+  const out: string[] = [];
+  if (i.badDates) out.push(`${i.badDates} due date${i.badDates === 1 ? '' : 's'} could not be read, so those items have no due date`);
+  if (i.cycles) out.push(`${i.cycles} row${i.cycles === 1 ? '' : 's'} had a Parent that loops back on itself and ${i.cycles === 1 ? 'was' : 'were'} imported as top-level tasks`);
+  if (i.missingParents) out.push(`${i.missingParents} row${i.missingParents === 1 ? '' : 's'} named a Parent that is not in the file and ${i.missingParents === 1 ? 'was' : 'were'} imported as top-level tasks`);
+  if (i.tooDeep) out.push(`${i.tooDeep} item${i.tooDeep === 1 ? '' : 's'} nested below a step were not imported (a step cannot have items under it)`);
+  return out;
 }
 
 // ─── Export ─────────────────────────────────────────
