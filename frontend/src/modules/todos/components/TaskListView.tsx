@@ -25,12 +25,15 @@ const VIEW_CONFIG: Record<string, { title: string; icon: React.ReactNode; color:
 
 export function TaskListView() {
   const dispatch = useDispatch();
-  const { selectedView, selectedListId, selectedTaskId, repeatNotice } = useSelector((state: RootState) => state.todoUi);
+  const { selectedView, selectedListId, selectedTaskId, repeatNotice, searchQuery } = useSelector((state: RootState) => state.todoUi);
   const [updateTask] = useUpdateTaskMutation();
   const { data: lists = [] } = useGetListsQuery();
   const [createTask] = useCreateTaskMutation();
 
-  const queryParams = selectedView
+  const searching = searchQuery.length > 0;
+  const queryParams = searching
+    ? { q: searchQuery }
+    : selectedView
     ? { view: selectedView }
     : selectedListId
       ? { listId: selectedListId }
@@ -45,8 +48,8 @@ export function TaskListView() {
   const [updateList, { error: prefixError }] = useUpdateListMutation();
   const [editPrefix, setEditPrefix] = useState<string | null>(null);
 
-  const currentList = selectedListId ? lists.find((l) => l.id === selectedListId) : null;
-  const headerTitle = viewConfig?.title || currentList?.name || 'Tasks';
+  const currentList = !searching && selectedListId ? lists.find((l) => l.id === selectedListId) : null;
+  const headerTitle = searching ? 'Search results' : viewConfig?.title || currentList?.name || 'Tasks';
   const headerColor = viewConfig?.color || currentList?.color || '#388e3c';
 
   // Only assign listId when viewing a specific list
@@ -71,7 +74,7 @@ export function TaskListView() {
       {/* Header */}
       <Box sx={{ px: 3, py: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          {viewConfig && <Box sx={{ color: headerColor }}>{viewConfig.icon}</Box>}
+          {!searching && viewConfig && <Box sx={{ color: headerColor }}>{viewConfig.icon}</Box>}
           <Typography variant="h5" fontWeight={700} color={headerColor} sx={{ flex: 1 }}>
             {headerTitle}
           </Typography>
@@ -88,8 +91,14 @@ export function TaskListView() {
         </Box>
       </Box>
 
+      {searching && (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 3, pb: 1.5 }}>
+          {tasks.length >= 100 ? 'First 100 matches' : `${tasks.length} ${tasks.length === 1 ? 'match' : 'matches'}`} for "{searchQuery}" in ticket ids, titles and notes
+        </Typography>
+      )}
+
       {/* Add task */}
-      <Box sx={{ px: 3, pb: 2 }}>
+      {!searching && <Box sx={{ px: 3, pb: 2 }}>
           <TextField
             fullWidth
             size="small"
@@ -110,14 +119,14 @@ export function TaskListView() {
               },
             }}
           />
-        </Box>
+        </Box>}
 
       {/* Task list */}
       <Box sx={{ flex: 1, overflow: 'auto', px: 2 }}>
         {isLoading ? (
           <LoadingSpinner />
         ) : tasks.length === 0 ? (
-          <EmptyState message="No tasks here yet" />
+          <EmptyState message={searching ? `Nothing matches "${searchQuery}"` : 'No tasks here yet'} />
         ) : (
           <>
             {incompleteTasks.map((task) => (

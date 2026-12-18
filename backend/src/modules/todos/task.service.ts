@@ -55,7 +55,33 @@ export async function nextTicketKey(tx: Tx, listId: number | null) {
 
 // ─── Reading ────────────────────────────────────────
 
+const SEARCH_LIMIT = 100;
+
+// Search: ticket id, title or note, over every level, list and status (completed included). Exact ticket id first, then ids that
+// start with the text, then the rest, open items before completed ones.
+async function searchTasks(q: string) {
+  const text = q.trim();
+  const found = await prisma.task.findMany({
+    where: { OR: [{ ticketKey: { contains: text } }, { title: { contains: text } }, { note: { contains: text } }] },
+    include: taskInclude,
+    orderBy: [{ completed: 'asc' }, { updatedAt: 'desc' }],
+    take: SEARCH_LIMIT,
+  });
+  const needle = text.toLowerCase();
+  const rank = (t: { ticketKey: string }) => {
+    const key = t.ticketKey.toLowerCase();
+    return key === needle ? 0 : key.startsWith(needle) ? 1 : 2;
+  };
+  return found.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }) => present(t));
+}
+
+export async function getTaskByKey(key: string) {
+  const task = await prisma.task.findUnique({ where: { ticketKey: key.trim().toUpperCase() }, include: taskInclude });
+  return task ? present(task) : null;
+}
+
 export async function getTasks(query: TaskQuery) {
+  if (query.q) return searchTasks(query.q);
   const where: Record<string, unknown> = {};
   const { start, end } = todayRange();
 

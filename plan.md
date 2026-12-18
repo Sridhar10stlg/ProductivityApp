@@ -1,0 +1,200 @@
+# ProductivityApp: status and plan
+
+Written 2026-12-18 from a read-through of the whole codebase (one reviewer per module, all code read, nothing run).
+Items marked **(checked)** I confirmed myself in the code afterwards; the rest are from the reviews and should be
+confirmed when the work starts. Sizes: S = under a day, M = a few days, L = a week or more.
+
+Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurring-tasks.md`, `task-hierarchy.md`).
+`CLAUDE.md` describes how the code is laid out; this file is about what is done and what is left.
+
+## 1. Where things stand
+
+| Module | Built | Main gaps | Main risks |
+|---|---|---|---|
+| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances, no search or full list, no category/account screen | Unvalidated budget/account/category input, week view loses days, month-range bug |
+| To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
+| Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
+| Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one), no trend charts | Archived-habit stats, all-N/A loophole, lossy Excel export |
+| IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no doctor report, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
+| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup, no production mode | Server open to the whole network, vulnerable dependencies |
+
+## 2. Cross-cutting work (do first: it touches every module)
+
+1. **Bind the server to `127.0.0.1` (S, checked).** `server.ts` calls `app.listen(PORT)` with no host, so any device on
+   the network can read and change everything, and there is no login. Also move the CORS origin to an env var.
+2. **Real backups (S).** OneDrive sync copies a damaged file as happily as a good one. Add a daily dated copy of
+   `dev.db` made with `VACUUM INTO`, keep the last 14.
+3. **Proper error codes (S).** Only validation errors map to 400. Not-found, duplicates, bad ids and bad JSON all return
+   500. Add one `HttpError` (400/404/409) and map Prisma "not found" and "unique" errors in `errorHandler`. This single
+   fix removes about a dozen separate findings across modules.
+4. **Error states in the UI (S-M).** `isError` is used in only two files (checked). A failed request shows an empty
+   page or a spinner that never stops. Add one shared error component with a retry button and use it everywhere.
+5. **Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
+   which is no longer published to npm. Run `npm audit fix`, then decide whether to replace `xlsx` (for example
+   with `exceljs`).
+6. **Dates (S-M).** Dates are stored as UTC midnight and read back in local time. This is correct in India but would
+   shift by a day west of UTC. Pick one rule (store and compare as `YYYY-MM-DD` day strings, as Streaks and IBS already
+   do) and use it in Finance, To-Do and Worklog.
+7. **A minimum of automated checks (M).** There are no tests. Worth adding: unit tests for the pure functions
+   (`recurrence.ts`, `streaks.engine.ts`, `ibs.engine.ts`, the Finance date ranges), one smoke script that runs the
+   server on a temporary database and walks create, complete, spawn, reopen, import and export, and a GitHub Action
+   that runs both `tsc --noEmit` checks and `npm audit`.
+8. **Run it without dev tools (M).** The root has only `dev`. Add `build` and `start` with Express serving
+   `frontend/dist`, so the app runs from one command.
+9. **Docs (S).** `AGENTS.md` is a copy of `CLAUDE.md` (collapse it to a pointer), `CLAUDE.md` says "four modules"
+   for import/export (there are five) and does not yet mention search or `/tasks/key/:key`, and
+   `docs/claude-architecture-prompt.md` is the original bootstrap prompt, not documentation.
+10. **Later, if wanted:** dark mode and shared colour tokens, self-hosted fonts (Inter loads from Google), Prisma 7 and
+    Express 5 upgrades (L).
+
+## 3. Module by module
+
+### 3.1 Finance Tracker
+
+**Built:** transactions (income and expense) with filters; categories and accounts with delete blocked while in use;
+budgets with spent/remaining for the current week, month or year; daily, monthly, yearly and category summaries
+computed on the server; Dashboard, Calendar, Analytics and Budgets pages; Excel import that tolerates different
+headers and date formats and skips duplicates; Excel export; add/edit dialog with inline new category and account.
+
+**To build, in order:**
+1. *Correctness fixes (S-M).*
+   - `dateUtils.ts` builds months with `dayjs().year(y).month(m)` (checked). On the 29th to 31st this can land in the
+     wrong month. Use `dayjs(new Date(y, m - 1, 1))`.
+   - Week view on the Dashboard filters only the loaded month, so a week that crosses a month end loses days.
+   - "Today's expense" shows 0 when you browse another month.
+   - Budget, account and category endpoints are hand-written with no Zod schema. An invalid budget period is saved
+     and then makes the whole budget summary fail (checked: no period check, and the service throws on it).
+   - A transaction can be given a category of the other type (expense vs income).
+   - Import is not atomic, reports distinct names as "created", and matches category names case-sensitively.
+2. *Transactions page (M):* search by description and amount, date range, category and account filters, paging and
+   bulk delete. The dashboard shows only the last 10 with no "view all".
+3. *Category and account management screen (S-M):* the backend can edit and delete, there is no screen for it.
+4. *Transfers and balances (L, needs a migration):* opening balance per account, a transfer type that is left out of
+   income and expense totals. Until then a transfer between your own accounts counts as both.
+5. *Summaries in the database (S-M):* monthly, yearly and category totals are summed in JavaScript, and budgets run one
+   query per budget. Fine now, worth changing before the data grows.
+6. *Recurring transactions (L):* reuse the To-Do recurrence approach.
+7. *Smaller:* currency setting instead of a hardcoded ₹ and "INR"; use `Budget.startDate` (stored, never read);
+   budget alerts and rollover; export that follows the chosen accounts and dates; a mobile pass on the Dashboard header.
+
+### 3.2 To-Do
+
+**Built:** lists with a ticket prefix; Task > Sub-task > Step in one table with ticket ids that are never reused;
+side panel with breadcrumb; sub-tasks and steps as rows in every view; My Day, Important, Planned, All with counts;
+recurring tasks (daily, weekdays, weekly, monthly, yearly, every N) with Undo; worklog entry on completion for all
+three levels; Excel, CSV, JSON and PDF import, Excel/CSV/JSON export, all carrying the tree and repeat rules.
+
+**On branch `feature/todo-search` (finished and browser-tested, not committed):** search box in the sidebar (ticket id,
+title and note, all levels, completed included, exact ticket id first), Enter on a full ticket id opens it,
+`/todos?task=PER-15` deep link, copy-link button in the panel, `GET /tasks/key/:key`. Still to do for it: commit and
+merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hierarchy.md`.
+
+**To build, in order:**
+1. *Status codes and validation (S):* not-found, "a step cannot have sub-tasks" and repeat-rule errors all return 500
+   today. Covered by cross-cutting item 3.
+2. *Lists (S):* there is no way to rename or delete a list (checked: only the prefix dialog uses the list mutations).
+3. *Planned view and sorting (M):* Planned is ordered by manual order, not due date. Add Overdue / Today / Later
+   groups and a sort menu.
+4. *Quick add (S):* the "Add a task" box cannot set a due date, so a task added in Planned has no date and vanishes
+   from that view.
+5. *Import fixes (S-M):* a real Excel date cell comes through as a number and fails; an unknown `listId` is not
+   checked; cyclic parent chains and anything deeper than three levels are dropped without a message; duplicate
+   detection by title alone can skip a real task.
+6. *Phone layout (M):* fixed 220px sidebar and 350px panel make the page unusable under about 800px. Collapse the
+   sidebar and make the panel full screen.
+7. *Parent completion (S):* completing a task with open sub-tasks does nothing about them. Ask, or complete them too.
+8. *Drag to reorder, keyboard shortcuts, collapsible tree in lists, bulk actions (M).*
+9. *Tests (M):* `recurrence.ts` (month end, leap day, multi-day weekly, a late task) and a complete/spawn/reopen
+   smoke script.
+10. *PDF importer (L):* hand-written line parser tied to one layout, assumes year 2025 for dates without a year, has no
+    preview, and `pdf-parse` is unmaintained. Either harden it with a preview step and a year prompt, or retire it if
+    you no longer import from Microsoft To-Do.
+
+**Known edge cases to decide on:** reopening a task deletes the occurrence it created even if you edited it; deleting a
+list deletes its tasks (worklog rows stay, their source link goes stale); out of scope by earlier decision: repeating
+sub-tasks, board view, converting a task to a sub-task, end dates and "2nd Tuesday" repeats.
+
+### 3.3 Worklog
+
+**Built:** full create/read/update/delete; editable grid (inline edit, date picker, priority, row colour, sticky
+header); automatic rows from completed tasks, sub-tasks and steps with a duplicate guard; Excel, CSV and JSON import
+and export with header aliases and duplicate skipping.
+
+**To build, in order:**
+1. *Find your own entries (S-M):* the page always loads every row. The backend already filters by date; add date range,
+   priority, project and text search in the UI.
+2. *Delete confirmation or undo (S):* the trash icon deletes at once.
+3. *Totals and summary (M):* per day, week or month, grouped by project or account.
+4. *Export what you filtered (S).*
+5. *Clean-up (S):* the import file creates its own `PrismaClient` (checked) instead of the shared one; the `STEP` source
+   type is missing from the validation and the front-end types; the database default (`TASK`) differs from the service
+   default (`MANUAL`); validate dates; run the import in one transaction.
+6. *Show the source task (S):* `sourceType` and `sourceId` are stored but never displayed.
+
+### 3.4 Daily Streaks
+
+**Built:** the scoring engine (productive day, Plan C, well spent, weekday schedules, weekly targets, streaks) as pure
+functions matching `CLAUDE.md`; Today, Tracker, Weekly, LeetCode and Settings pages; per-habit dashboard; LeetCode log
+with stats; Excel import/export; JSON import with a mapping preview.
+
+**To build, in order:**
+1. *Archived-habit stats (S):* an archived habit is excluded from scoring, so its own streak very likely reads 0 while
+   its ticks still show. Confirm, then score archived habits for their own page.
+2. *Phases (S-M):* `CLAUDE.md` says phases are editable in Settings, but there is no phase screen and the save
+   function is never called (checked). Phases do not affect scoring. Either add the editor or remove phases,
+   `Habit.points` and `activeFromPhase` for good (needs a migration), and make the docs match.
+3. *Rule loopholes (S):* a day where every habit is N/A becomes a Productive Day; the weekly-goal streak counts
+   Productive and Well spent but not Plan C ok, while the overall streak counts all three, so the two numbers on the
+   Today page can disagree.
+4. *Lossless backup (M):* the Excel export drops well-spent marks, weekday schedules, weekly targets, start dates,
+   archived habits, Body/Brain minimums, LeetCode gates and the redo flag, and stops at 365 days. Add a full JSON backup
+   or make the Excel export complete.
+5. *Trend charts (M):* productive days over time, a heatmap and a weekly trend. The Weekly page is a table only.
+6. *Speed (M):* every tick refetches summary, weekly and days and rescoring starts from day one. Add optimistic updates
+   and narrow the recompute.
+7. *LeetCode search, filters and pattern/difficulty stats (S-M).*
+8. *Smaller:* error codes for duplicate habit names and bad ids; `saveDay` in one transaction; replace the up/down
+   arrows with drag to reorder.
+
+### 3.5 IBS Tracker
+
+**Built:** all of `docs/plans/ibs-tracker.md` plus the food-habits addendum: Today, Calendar, Trends and Settings pages;
+manual status plus computed gut score; Bristol scale; meals with 21 trigger tags; trigger insights; red-flag
+highlighting; food-habits checklist with automatic rules and by-hand overrides; JSON import/export.
+
+**To build, in order:**
+1. *Error states and retry (S):* a failed request leaves a spinner running forever on all four pages.
+2. *Input checks and status codes (S):* dates are checked by pattern only, so `2026-13-45` is accepted; a missing movement,
+   meal, trigger or habit returns 500; duplicate tag names return 500.
+3. *Small corrections (S):* the habit tick count in the delete dialog includes "unticked override" rows; the schema
+   comment lists 2 of 4 auto rules; the Today page computes "today" once and goes stale after midnight; an invalid
+   custom range silently falls back to today.
+4. *Make the numbers harder to misread (S-M):* "longest gap" counts days you did not log as gaps; "movements per day"
+   divides by any logged day; insights test about 20 tags with no allowance for chance and need only 4 exposure days, and
+   ignore the manual status, fever and vomiting. Add a confidence note and drop unlogged days from the gap stat.
+5. *Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.
+6. *Excel/CSV export, optionally for a date range (M).*
+7. *Medication log with name, dose and time; optionally sleep, stress and water (M).*
+8. *Merge-style import with a preview (M):* today an existing day is skipped whole.
+9. *Reminders (L):* needs a scheduler, which this local-only app does not have. Probably leave out.
+
+## 4. Suggested order
+
+1. **Now:** commit and merge the To-Do search (done and tested).
+2. **Safety pass (about 2 days):** bind to localhost, daily backup, `npm audit fix`, `HttpError` mapping, shared error
+   component. Touches every module and prevents data loss.
+3. **Correctness pass (about 3 days):** Finance date ranges and validation, Streaks archived-habit stats and rule
+   loopholes, IBS input checks, Worklog clean-up.
+4. **Everyday usability:** Worklog filters and totals, Finance transactions page and category/account screen, To-Do
+   Planned grouping, list rename/delete and phone layout.
+5. **Then the bigger features, by what you use most:** Finance transfers and balances, IBS doctor report, Streaks
+   charts and lossless backup, To-Do drag and drop.
+6. **Alongside:** unit tests for the pure engines and the CI check, starting with `recurrence.ts`.
+
+## 5. Questions that change the plan
+
+- **Phases in Streaks:** do you want them back (editor, used in scoring) or removed?
+- **Finance:** do you use transfers between your own accounts? If so, balances and transfers move up.
+- **PDF import:** will you still import from Microsoft To-Do? If not, the brittle importer can go.
+- **Other devices:** is the app only ever used on this machine? If you want to open it from a phone, the localhost
+  binding in item 2.1 needs a different answer (a login or a private tunnel).

@@ -8,6 +8,8 @@ import {
   Divider,
   Chip,
   Button,
+  Tooltip,
+  Snackbar,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -15,6 +17,7 @@ import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import AddIcon from '@mui/icons-material/Add';
+import LinkIcon from '@mui/icons-material/Link';
 import dayjs from 'dayjs';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useUpdateTaskMutation, useDeleteTaskMutation, useCreateTaskMutation, useGetListsQuery } from '../store/todoApi';
@@ -80,6 +83,17 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
     setNewChildTitle('');
   };
 
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
+  const copyLink = async () => {
+    const link = `${window.location.origin}/todos?task=${task.ticketKey}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setLinkMessage(`Link to ${task.ticketKey} copied`);
+    } catch {
+      setLinkMessage(`Could not copy. The link is ${link}`); // clipboard blocked by the browser
+    }
+  };
+
   const handleDelete = async () => {
     await deleteTask(task.id);
     setConfirmDelete(false);
@@ -105,6 +119,9 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 2, pb: 1 }}>
         <TaskBreadcrumb task={task} onNavigate={(id) => onNavigate(id)} />
         <Box sx={{ display: 'flex', flexShrink: 0 }}>
+          <Tooltip title={`Copy link to ${task.ticketKey}`}>
+            <IconButton size="small" aria-label="Copy link" onClick={copyLink}><LinkIcon /></IconButton>
+          </Tooltip>
           <IconButton size="small" aria-label="Important" onClick={() => updateTask({ id: task.id, data: { important: !task.important } })}>
             {task.important ? <StarIcon sx={{ color: '#d32f2f' }} /> : <StarBorderIcon />}
           </IconButton>
@@ -260,6 +277,8 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
           Delete {LEVEL_NAME[task.level]}
         </Button>
       </Box>
+
+      <Snackbar open={linkMessage !== null} autoHideDuration={3000} onClose={() => setLinkMessage(null)} message={linkMessage} />
 
       <ConfirmDialog
         open={confirmDelete}

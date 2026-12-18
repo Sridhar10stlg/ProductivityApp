@@ -144,8 +144,8 @@ and a separate board view.
 ## 9. As built (differences from the plan)
 
 - Prefix counters live in a small `TicketCounter` table keyed by prefix, so two lists that share a prefix still never clash.
-- Not built: the `/todos?task=PER-15` deep link and searching by ticket id (the module has no search yet). Ticket ids are shown on rows
-  and in the panel and breadcrumb.
+- The `/todos?task=PER-15` deep link and search by ticket id were added afterwards (sidebar search box, `GET /tasks?q=`,
+  `GET /tasks/key/:key`, copy-link button in the panel). Ticket ids are shown on rows and in the panel and breadcrumb.
 - The sub-task and step routes (`/tasks/:taskId/subtasks`) remain as thin wrappers over `POST/PUT/DELETE /tasks` with `parentId`.
 - The panel loads the selected item with `GET /tasks/:id` (a sub-task or step is not always a row of the current view), and a delete
   of a sub-task or step returns to its parent.

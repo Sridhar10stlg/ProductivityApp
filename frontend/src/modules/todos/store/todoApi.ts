@@ -36,9 +36,16 @@ export const todoApi = createApi({
     }),
 
     // ─── Tasks ────────────────────────────────────
-    getTasks: builder.query<Task[], { view?: SmartView; listId?: number }>({
+    getTasks: builder.query<Task[], { view?: SmartView; listId?: number; q?: string }>({
       query: (params) => ({ url: '/tasks', params }),
       transformResponse: (response: ApiResponse<Task[]>) => response.data,
+      providesTags: ['Task'],
+    }),
+
+    // Exact ticket id lookup (PER-15), for the deep link and for Enter in the search box
+    getTaskByKey: builder.query<Task, string>({
+      query: (key) => `/tasks/key/${encodeURIComponent(key)}`,
+      transformResponse: (response: ApiResponse<Task>) => response.data,
       providesTags: ['Task'],
     }),
 
@@ -80,6 +87,8 @@ export const {
   useDeleteListMutation,
   useGetTasksQuery,
   useGetTaskQuery,
+  useLazyGetTaskByKeyQuery,
+  useGetTaskByKeyQuery,
   useCreateTaskMutation,
   useUpdateTaskMutation,
   useDeleteTaskMutation,

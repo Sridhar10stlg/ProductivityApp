@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   Box,
@@ -10,6 +10,8 @@ import {
   Divider,
   TextField,
   Typography,
+  InputAdornment,
+  IconButton,
 } from '@mui/material';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import StarIcon from '@mui/icons-material/Star';
@@ -17,8 +19,10 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import FolderIcon from '@mui/icons-material/Folder';
 import AddIcon from '@mui/icons-material/Add';
-import { useGetListsQuery, useGetTaskStatsQuery, useCreateListMutation } from '../store/todoApi';
-import { selectSmartView, selectList } from '../store/todoUiSlice';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
+import { useGetListsQuery, useGetTaskStatsQuery, useCreateListMutation, useLazyGetTaskByKeyQuery } from '../store/todoApi';
+import { selectSmartView, selectList, selectTask, setSearchQuery } from '../store/todoUiSlice';
 import type { RootState } from '../../../store';
 import type { SmartView, TaskStats } from '../types/todo.types';
 
@@ -31,12 +35,29 @@ const smartViews: { key: SmartView; label: string; icon: React.ReactNode; color:
 
 export function TodoSidebar() {
   const dispatch = useDispatch();
-  const { selectedView, selectedListId } = useSelector((state: RootState) => state.todoUi);
+  const { selectedView, selectedListId, searchQuery } = useSelector((state: RootState) => state.todoUi);
   const { data: lists = [] } = useGetListsQuery();
   const { data: stats } = useGetTaskStatsQuery();
   const [createList] = useCreateListMutation();
   const [showNewList, setShowNewList] = useState(false);
   const [newListName, setNewListName] = useState('');
+  const [text, setText] = useState('');
+  const [lookupByKey] = useLazyGetTaskByKeyQuery();
+
+  // Search as you type, after a short pause; picking a view or list clears the store query, so clear the box too
+  useEffect(() => {
+    const t = setTimeout(() => dispatch(setSearchQuery(text.trim())), 250);
+    return () => clearTimeout(t);
+  }, [text, dispatch]);
+  useEffect(() => { if (!searchQuery) setText((cur) => (cur.trim() ? '' : cur)); }, [searchQuery]);
+
+  // Enter on a full ticket id (PER-15) opens that item straight away
+  const handleSearchEnter = async () => {
+    const q = text.trim();
+    if (!/^[A-Za-z]{2,5}-\d+$/.test(q)) return;
+    const r = await lookupByKey(q);
+    if (r.data) dispatch(selectTask(r.data.id));
+  };
 
   const handleCreateList = async () => {
     const name = newListName.trim();
@@ -60,6 +81,25 @@ export function TodoSidebar() {
 
   return (
     <Box sx={{ width: 220, borderRight: '1px solid', borderColor: 'divider', height: '100%', overflow: 'auto' }}>
+      <Box sx={{ p: 1.5, pb: 0 }}>
+        <TextField
+          fullWidth
+          size="small"
+          placeholder="Search or ticket id"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') handleSearchEnter(); if (e.key === 'Escape') setText(''); }}
+          inputProps={{ 'aria-label': 'Search tasks' }}
+          InputProps={{
+            startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
+            endAdornment: text ? (
+              <InputAdornment position="end">
+                <IconButton size="small" aria-label="Clear search" onClick={() => setText('')}><CloseIcon fontSize="small" /></IconButton>
+              </InputAdornment>
+            ) : undefined,
+          }}
+        />
+      </Box>
       <Box sx={{ p: 2, pb: 1 }}>
         <Typography variant="subtitle2" color="text.secondary" fontWeight={600}>
           VIEWS
@@ -69,7 +109,7 @@ export function TodoSidebar() {
         {smartViews.map((sv) => (
           <ListItemButton
             key={sv.key}
-            selected={selectedView === sv.key}
+            selected={!searchQuery && selectedView === sv.key}
             onClick={() => dispatch(selectSmartView(sv.key))}
             sx={{
               '&.Mui-selected': { bgcolor: `${sv.color}10`, borderRight: `3px solid ${sv.color}` },
