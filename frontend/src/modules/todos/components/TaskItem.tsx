@@ -6,6 +6,7 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import dayjs from 'dayjs';
 import { useUpdateTaskMutation } from '../store/todoApi';
 import { setRepeatNotice } from '../store/todoUiSlice';
+import { useCompleteItem } from '../hooks/useCompleteItem';
 import { describeRepeat } from '../utils/repeat';
 import { TicketTag } from './TicketTag';
 import type { Task } from '../types/todo.types';
@@ -26,17 +27,15 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
   const [updateTask] = useUpdateTaskMutation();
   const dispatch = useDispatch();
 
-  const toggleCompleted = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      const result = await updateTask({ id: task.id, data: { completed: !task.completed } }).unwrap();
-      // Completing a repeating task creates the next one: say when it is due, with an Undo
-      if (result.nextTask?.dueDate) {
-        dispatch(setRepeatNotice({ taskId: task.id, title: task.title, nextDue: result.nextTask.dueDate }));
-      }
-    } catch {
-      /* the list refetches on its own; nothing to show */
+  // Completing a repeating task creates the next one: say when it is due, with an Undo
+  const { toggle, dialog } = useCompleteItem((result) => {
+    if (result.nextTask?.dueDate) {
+      dispatch(setRepeatNotice({ taskId: task.id, title: task.title, nextDue: result.nextTask.dueDate }));
     }
+  });
+  const toggleCompleted = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggle(task);
   };
 
   const toggleImportant = (e: React.MouseEvent) => {
@@ -127,6 +126,7 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
           <StarBorderIcon fontSize="small" sx={{ color: 'text.disabled' }} />
         )}
       </IconButton>
+      {dialog}
     </Box>
   );
 }

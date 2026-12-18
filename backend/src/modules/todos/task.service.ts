@@ -260,6 +260,10 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
   const wantsNext = completingNow && !existing.completed && !!rule && !!dueAfter;
   const spawnedStillThere = existing.spawnedTaskId ? !!(await prisma.task.findUnique({ where: { id: existing.spawnedTaskId }, select: { id: true } })) : false;
 
+  // "Complete all": the open sub-tasks and steps under it are completed with it (found after the update, inside the transaction)
+  const closeChildren = completingNow && !existing.completed && data.completeChildren === true;
+  const closedChildIds: number[] = [];
+
   const { nextTaskId } = await prisma.$transaction(async (tx) => {
     if (removeSpawnedId) await tx.task.delete({ where: { id: removeSpawnedId } }); // its sub-tasks and steps go with it
 
@@ -292,6 +296,17 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
     }
 
     await tx.task.update({ where: { id }, data: updateData });
+    if (closeChildren) {
+      let level = [id];
+      while (level.length > 0) {
+        const open = await tx.task.findMany({ where: { parentId: { in: level } }, select: { id: true, completed: true } });
+        closedChildIds.push(...open.filter((k) => !k.completed).map((k) => k.id));
+        level = open.map((k) => k.id);
+      }
+      if (closedChildIds.length > 0) {
+        await tx.task.updateMany({ where: { id: { in: closedChildIds } }, data: { completed: true, completedAt: new Date() } });
+      }
+    }
     if (movesList) {
       // everything under a task follows it into the new list
       await tx.task.updateMany({ where: { parentId: id }, data: { listId: data.listId as number | null } });
@@ -303,6 +318,10 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
   const task = (await getTaskById(id)) as NonNullable<Awaited<ReturnType<typeof getTaskById>>>;
 
   if (completingNow) await logWorklog(task);
+  for (const childId of closedChildIds) {
+    const child = await getTaskById(childId);
+    if (child) await logWorklog(child);
+  }
 
   // The new occurrence rides along so the UI can say when the next one is due
   return nextTaskId ? { ...task, nextTask: await getTaskById(nextTaskId) } : task;

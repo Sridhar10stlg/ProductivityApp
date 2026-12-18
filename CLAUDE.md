@@ -110,7 +110,7 @@ Editable Excel-like grid with per-row priority and color coding.
 (`task.service.ts`, in `updateTask`; `sourceType` TASK, SUBTASK or STEP, all keyed by the task id). Duplicates are prevented by looking
 up an existing entry with the same `sourceType` + `sourceId` before inserting, so re-completing
 a reopened task does not add a second row. Sub-task and step completions carry the parent task title
-into `projectWork`. If you touch task completion, preserve that guard.
+into `projectWork`. If you touch task completion, preserve that guard. `PUT /tasks/:id` with `completed: true, completeChildren: true` also completes every open item under it (each logged once); the UI asks first (`useCompleteItem`).
 
 ### Daily Streaks (`/streaks`)
 Habit tracker driven by the `sridhar_habit_tracker.xlsx` workbook (daily grid, phases, weekly

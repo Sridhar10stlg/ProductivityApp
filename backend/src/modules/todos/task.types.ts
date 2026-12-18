@@ -24,6 +24,7 @@ export const updateTaskSchema = z.object({
   title: z.string().min(1).optional(),
   note: z.string().nullable().optional(),
   completed: z.boolean().optional(),
+  completeChildren: z.boolean().optional(), // with completed: true, also completes every open sub-task and step under it
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
   dueDate: dateStringSchema.nullable().optional(),

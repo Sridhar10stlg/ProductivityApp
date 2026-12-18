@@ -1,7 +1,8 @@
 import { Box, Checkbox, IconButton, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import dayjs from 'dayjs';
-import { useDeleteTaskMutation, useUpdateTaskMutation } from '../store/todoApi';
+import { useDeleteTaskMutation } from '../store/todoApi';
+import { useCompleteItem } from '../hooks/useCompleteItem';
 import { TicketTag } from './TicketTag';
 import type { TaskChild } from '../types/todo.types';
 
@@ -12,7 +13,7 @@ interface ChildItemProps {
 
 // One sub-task (under a task) or step (under a sub-task). Clicking its title opens it in the panel.
 export function ChildItem({ child, onOpen }: ChildItemProps) {
-  const [updateTask] = useUpdateTaskMutation();
+  const { toggle, dialog } = useCompleteItem();
   const [deleteTask] = useDeleteTaskMutation();
   const below = child.children ?? [];
   const belowDone = below.filter((c) => c.completed).length;
@@ -22,7 +23,7 @@ export function ChildItem({ child, onOpen }: ChildItemProps) {
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, py: 0.25, '&:hover .child-delete': { opacity: 1 } }}>
       <Checkbox
         checked={child.completed}
-        onChange={() => updateTask({ id: child.id, data: { completed: !child.completed } })}
+        onChange={() => toggle(child)}
         size="small"
         inputProps={{ 'aria-label': `Mark ${child.title} done` }}
       />
@@ -66,6 +67,7 @@ export function ChildItem({ child, onOpen }: ChildItemProps) {
       >
         <DeleteIcon fontSize="small" sx={{ color: 'text.disabled' }} />
       </IconButton>
+      {dialog}
     </Box>
   );
 }

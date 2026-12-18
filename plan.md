@@ -119,7 +119,9 @@ merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hier
    (a monthly "Pay rent" no longer skips). Day-first is assumed for `dd/mm/yyyy`; `mm/dd/yyyy` files will be misread.
 6. *Phone layout (M), done 2026-12-18:* under 900px the sidebar is a slide-in drawer (menu button in the list header, closes when you
    pick something) and the task panel covers the page under the app bar. Checked at 390px and 1500px; other modules not reviewed on phones.
-7. *Parent completion (S):* completing a task with open sub-tasks does nothing about them. Ask, or complete them too.
+7. *Parent completion (S), done 2026-12-18:* ticking an item that still has open sub-tasks or steps asks "Complete all / Only this one /
+   Cancel" (your choice: ask). `PUT /tasks/:id` takes `completeChildren: true`; each child gets its own Worklog row, never twice.
+   Un-ticking never asks and never touches the children.
 8. *Drag to reorder, keyboard shortcuts, collapsible tree in lists, bulk actions (M).*
 9. *Tests (M):* `recurrence.ts` (month end, leap day, multi-day weekly, a late task) and a complete/spawn/reopen
    smoke script.

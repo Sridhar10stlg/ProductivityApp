@@ -84,6 +84,7 @@ export interface UpdateTaskData {
   title?: string;
   note?: string | null;
   completed?: boolean;
+  completeChildren?: boolean; // with completed: true, also completes everything open under it
   important?: boolean;
   myDay?: boolean;
   dueDate?: string | null;
