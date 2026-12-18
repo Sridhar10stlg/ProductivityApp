@@ -8,17 +8,32 @@ export interface TaskList {
   icon: string | null;
   color: string | null;
   sortOrder: number;
+  keyPrefix: string; // ticket ids in this list look like PER-12
   taskCount: number;
 }
 
-export interface SubTask {
+// Task (level 0) > Sub-task (level 1) > Step (level 2). One shape for all three.
+export interface TaskRef {
+  id: number;
+  title: string;
+  ticketKey: string;
+  level: number;
+}
+
+// An item shown under its parent: a task's sub-tasks, or a sub-task's steps
+export interface TaskChild {
   id: number;
   title: string;
   completed: boolean;
+  important: boolean;
+  priority: Priority;
+  dueDate: string | null;
+  level: number;
+  ticketKey: string;
   sortOrder: number;
-  taskId: number;
+  parentId: number | null;
+  children?: TaskChild[];
 }
-
 export interface Task {
   id: number;
   title: string;
@@ -37,7 +52,11 @@ export interface Task {
   spawnedTaskId: number | null;
   listId: number | null;
   list: TaskList | null;
-  subtasks: SubTask[];
+  parentId: number | null;
+  level: number; // 0 task, 1 sub-task, 2 step
+  ticketKey: string; // e.g. PER-12, assigned once
+  children: TaskChild[];
+  ancestors: TaskRef[]; // the path above it, top-down (empty for a task)
   createdAt: string;
   updatedAt: string;
 }
@@ -56,6 +75,7 @@ export interface CreateTaskData {
   dueDate?: string;
   priority?: Priority;
   listId?: number;
+  parentId?: number; // makes it a sub-task (of a task) or a step (of a sub-task)
   important?: boolean;
   myDay?: boolean;
 }

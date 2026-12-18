@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button } from '@mui/material';
+import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import dayjs from 'dayjs';
 import AddIcon from '@mui/icons-material/Add';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -8,7 +8,7 @@ import StarIcon from '@mui/icons-material/Star';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
-import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation } from '../store/todoApi';
+import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice } from '../store/todoUiSlice';
 import { TaskItem } from './TaskItem';
 import { TodoImportExportDialog } from './TodoImportExportDialog';
@@ -42,6 +42,9 @@ export function TaskListView() {
   const [showImportExport, setShowImportExport] = useState(false);
 
   const viewConfig = selectedView ? VIEW_CONFIG[selectedView] : null;
+  const [updateList, { error: prefixError }] = useUpdateListMutation();
+  const [editPrefix, setEditPrefix] = useState<string | null>(null);
+
   const currentList = selectedListId ? lists.find((l) => l.id === selectedListId) : null;
   const headerTitle = viewConfig?.title || currentList?.name || 'Tasks';
   const headerColor = viewConfig?.color || currentList?.color || '#388e3c';
@@ -72,6 +75,11 @@ export function TaskListView() {
           <Typography variant="h5" fontWeight={700} color={headerColor} sx={{ flex: 1 }}>
             {headerTitle}
           </Typography>
+          {currentList && (
+            <Tooltip title="Ticket prefix: ids in this list look like this. Click to change.">
+              <Chip size="small" variant="outlined" label={`${currentList.keyPrefix}-`} onClick={() => setEditPrefix(currentList.keyPrefix)} />
+            </Tooltip>
+          )}
           <Tooltip title="Import / Export">
             <IconButton size="small" onClick={() => setShowImportExport(true)}>
               <SwapVertIcon />
@@ -139,6 +147,31 @@ export function TaskListView() {
           </>
         )}
       </Box>
+
+      <Dialog open={editPrefix !== null} onClose={() => setEditPrefix(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Ticket prefix</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus fullWidth size="small" margin="dense" label="Prefix (2 to 5 letters)"
+            value={editPrefix ?? ''}
+            onChange={(e) => setEditPrefix(e.target.value.toUpperCase())}
+            error={!!prefixError}
+            helperText="New tasks in this list get ids like PREFIX-12. Existing ids keep their prefix."
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditPrefix(null)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={!currentList || !/^[A-Z]{2,5}$/.test(editPrefix ?? '')}
+            onClick={async () => {
+              if (!currentList || !editPrefix) return;
+              const r = await updateList({ id: currentList.id, data: { keyPrefix: editPrefix } });
+              if (!('error' in r)) setEditPrefix(null);
+            }}
+          >Save</Button>
+        </DialogActions>
+      </Dialog>
 
       <TodoImportExportDialog
         open={showImportExport}

@@ -1,5 +1,5 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { TaskList, Task, UpdatedTask, SubTask, TaskStats, CreateTaskData, UpdateTaskData, SmartView } from '../types/todo.types';
+import type { TaskList, Task, UpdatedTask, TaskStats, CreateTaskData, UpdateTaskData, SmartView } from '../types/todo.types';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -24,7 +24,7 @@ export const todoApi = createApi({
       invalidatesTags: ['TaskList'],
     }),
 
-    updateList: builder.mutation<TaskList, { id: number; data: Partial<{ name: string; icon: string; color: string; sortOrder: number }> }>({
+    updateList: builder.mutation<TaskList, { id: number; data: Partial<{ name: string; icon: string; color: string; sortOrder: number; keyPrefix: string }> }>({
       query: ({ id, data }) => ({ url: `/lists/${id}`, method: 'PUT', body: data }),
       transformResponse: (response: ApiResponse<TaskList>) => response.data,
       invalidatesTags: ['TaskList'],
@@ -70,24 +70,6 @@ export const todoApi = createApi({
       transformResponse: (response: ApiResponse<TaskStats>) => response.data,
       providesTags: ['TaskStats'],
     }),
-
-    // ─── Sub-tasks ────────────────────────────────
-    createSubTask: builder.mutation<SubTask, { taskId: number; title: string }>({
-      query: ({ taskId, title }) => ({ url: `/tasks/${taskId}/subtasks`, method: 'POST', body: { title } }),
-      transformResponse: (response: ApiResponse<SubTask>) => response.data,
-      invalidatesTags: ['Task'],
-    }),
-
-    updateSubTask: builder.mutation<SubTask, { taskId: number; id: number; data: Partial<{ title: string; completed: boolean }> }>({
-      query: ({ taskId, id, data }) => ({ url: `/tasks/${taskId}/subtasks/${id}`, method: 'PUT', body: data }),
-      transformResponse: (response: ApiResponse<SubTask>) => response.data,
-      invalidatesTags: ['Task'],
-    }),
-
-    deleteSubTask: builder.mutation<void, { taskId: number; id: number }>({
-      query: ({ taskId, id }) => ({ url: `/tasks/${taskId}/subtasks/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Task'],
-    }),
   }),
 });
 
@@ -102,7 +84,4 @@ export const {
   useUpdateTaskMutation,
   useDeleteTaskMutation,
   useGetTaskStatsQuery,
-  useCreateSubTaskMutation,
-  useUpdateSubTaskMutation,
-  useDeleteSubTaskMutation,
 } = todoApi;

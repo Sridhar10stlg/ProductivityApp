@@ -71,9 +71,16 @@ model TaskList {
   icon      String?
   color     String?
   sortOrder Int      @default(0)
+  keyPrefix String   @default("TSK") // ticket ids in this list look like PER-12
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   tasks     Task[]
+}
+
+// Next ticket number per prefix. Lists that share a prefix share the counter, so ids never clash or get reused.
+model TicketCounter {
+  prefix String @id
+  next   Int    @default(1)
 }
 
 model Task {
@@ -97,25 +104,18 @@ model Task {
   list        TaskList? @relation(fields: [listId], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  subtasks    SubTask[]
+  // Task > Sub-task > Step: a self-reference. level is 0, 1 or 2; a sub-task or step always lives in its parent's list.
+  parentId    Int?
+  parent      Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Task[]    @relation("TaskTree")
+  level       Int       @default(0)
+  ticketKey   String    @unique // e.g. PER-12, assigned once
 
+  @@index([parentId])
   @@index([listId])
   @@index([completed])
   @@index([dueDate])
   @@index([important])
-}
-
-model SubTask {
-  id        Int      @id @default(autoincrement())
-  title     String
-  completed Boolean  @default(false)
-  sortOrder Int      @default(0)
-  taskId    Int
-  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([taskId])
 }
 
 // ─── Worklog Module ──────────────────────────────────
@@ -132,8 +132,8 @@ model WorklogEntry {
   attachments            String?
   priority               String   @default("NONE") // NONE, LOW, MEDIUM, HIGH
   rowColor               String?  // null | "gold" | "green" | "red"
-  sourceType             String   @default("TASK") // TASK, SUBTASK, or MANUAL
-  sourceId               Int?     // original Task or SubTask id
+  sourceType             String   @default("TASK") // TASK, SUBTASK, STEP or MANUAL
+  sourceId               Int?     // id of the Task (any level: TASK, SUBTASK or STEP)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
