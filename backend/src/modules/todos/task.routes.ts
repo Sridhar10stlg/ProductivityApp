@@ -4,9 +4,10 @@ import { asyncHandler } from '../../shared/middleware/asyncHandler';
 
 const router = Router();
 
-// Stats must come before /:id
+// Stats and key lookup must come before /:id
 router.get('/stats', asyncHandler(controller.stats));
 
+router.get('/key/:key', asyncHandler(controller.getByKey));
 router.get('/', asyncHandler(controller.list));
 router.get('/:id', asyncHandler(controller.getById));
 router.post('/', asyncHandler(controller.create));

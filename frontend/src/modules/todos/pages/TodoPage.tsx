@@ -1,10 +1,12 @@
+import { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { TodoSidebar } from '../components/TodoSidebar';
 import { TaskListView } from '../components/TaskListView';
 import { TaskDetail } from '../components/TaskDetail';
-import { useGetTaskQuery } from '../store/todoApi';
-import { selectTask } from '../store/todoUiSlice';
+import { useGetTaskQuery, useLazyGetTaskByKeyQuery } from '../store/todoApi';
+import { selectTask, selectSmartView, selectList } from '../store/todoUiSlice';
 import type { RootState } from '../../../store';
 
 export function TodoPage() {
@@ -13,6 +15,21 @@ export function TodoPage() {
 
   // The panel loads the selected item itself: a sub-task or step is not always a row of the current view
   const { data: selectedTask } = useGetTaskQuery(selectedTaskId ?? 0, { skip: !selectedTaskId });
+
+  // Deep link: /todos?task=PER-15 opens that item (in its list) and then drops the parameter
+  const [params, setParams] = useSearchParams();
+  const [lookupByKey] = useLazyGetTaskByKeyQuery();
+  const linkedKey = params.get('task');
+  useEffect(() => {
+    if (!linkedKey) return;
+    lookupByKey(linkedKey).then((r) => {
+      if (r.data) {
+        if (r.data.listId) dispatch(selectList(r.data.listId)); else dispatch(selectSmartView('all'));
+        dispatch(selectTask(r.data.id));
+      }
+      setParams({}, { replace: true });
+    });
+  }, [linkedKey, lookupByKey, dispatch, setParams]);
 
   return (
     <Box

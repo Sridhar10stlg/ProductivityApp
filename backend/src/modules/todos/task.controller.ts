@@ -8,6 +8,15 @@ export async function list(req: Request, res: Response) {
   res.json({ success: true, data: tasks });
 }
 
+export async function getByKey(req: Request, res: Response) {
+  const task = await service.getTaskByKey(req.params.key);
+  if (!task) {
+    res.status(404).json({ success: false, error: 'No task with that ticket id' });
+    return;
+  }
+  res.json({ success: true, data: task });
+}
+
 export async function getById(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
   const task = await service.getTaskById(id);

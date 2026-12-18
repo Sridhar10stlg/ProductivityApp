@@ -38,6 +38,7 @@ export const taskQuerySchema = z.object({
   view: z.enum(['myday', 'important', 'planned', 'all']).optional(),
   listId: z.string().optional(),
   completed: z.string().optional(),
+  q: z.string().trim().max(100).optional(), // search text: matches ticket id, title and note across every level, list and status
   topLevelOnly: z.string().optional(), // "true" = tasks only, no sub-tasks or steps
 });
 

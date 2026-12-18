@@ -85,6 +85,9 @@ has a sub-task as parent). Each item has a unique `ticketKey` (`PER-12`) from it
 from `TicketCounter`, are never reused, and an item keeps its id when moved. Sub-tasks and steps always live in the parent's list, show
 as their own rows in every view labelled with the parent's path, and open in the side panel with a breadcrumb back up. Repeat is level 0
 only. Deleting cascades. Import/export carry the tree. Plan: `docs/plans/task-hierarchy.md`.
+**Search:** `GET /tasks?q=` matches ticket id, title and note across all levels, lists and statuses (completed included, max 100, exact
+ticket id first); `GET /tasks/key/:key` looks up one ticket id (mounted before `/:id`). The sidebar search box uses them (`todoUiSlice.searchQuery`),
+Enter on a full id opens it, and `/todos?task=PER-15` is a deep link handled in `TodoPage`. Project status and backlog: `plan.md`.
 - This module renders its own sidebar; `AppLayout` hides the global drawer on `/todos`
 - `todoUiSlice` holds the selected view/list/task (the only non-RTK-Query client state)
 
@@ -165,7 +168,7 @@ Pages: Today, Calendar, Trends, Settings. Plan and decisions: `docs/plans/ibs-tr
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export
-All four modules support import and export via `multer` + `xlsx`. The To-Do importer also
+All five modules support import and export via `multer` + `xlsx`. The To-Do importer also
 parses **PDF exports of Microsoft To-Do's print view** (`todoImportExport.service.ts`) by
 decoding its glyph markers — `K` = active task, `O` = completed, `þ`/`ÿ` = subtasks,
 `Խ` = important. It is tightly coupled to that exact PDF layout and is brittle by nature;
