@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
+import { createAccountSchema, updateAccountSchema } from './account.types';
 import * as accountService from './account.service';
+import { parseId } from '../../shared/utils/params';
 
 export async function list(_req: Request, res: Response) {
   const accounts = await accountService.getAllAccounts();
@@ -7,24 +9,20 @@ export async function list(_req: Request, res: Response) {
 }
 
 export async function create(req: Request, res: Response) {
-  const { name, icon, color } = req.body;
-  if (!name) {
-    res.status(400).json({ success: false, error: 'name is required' });
-    return;
-  }
-  const account = await accountService.createAccount({ name, icon, color });
+  const data = createAccountSchema.parse(req.body);
+  const account = await accountService.createAccount(data);
   res.status(201).json({ success: true, data: account });
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
-  const { name, icon, color } = req.body;
-  const account = await accountService.updateAccount(id, { name, icon, color });
+  const id = parseId(req.params.id);
+  const data = updateAccountSchema.parse(req.body);
+  const account = await accountService.updateAccount(id, data);
   res.json({ success: true, data: account });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await accountService.deleteAccount(id);
   res.json({ success: true, data: null });
 }

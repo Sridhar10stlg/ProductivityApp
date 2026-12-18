@@ -1,35 +1,30 @@
 import { Request, Response } from 'express';
+import { z } from 'zod';
+import { createCategorySchema, updateCategorySchema } from './category.types';
 import * as categoryService from './category.service';
+import { parseId } from '../../shared/utils/params';
 
 export async function list(req: Request, res: Response) {
-  const type = req.query.type as string | undefined;
+  const type = z.enum(['EXPENSE', 'INCOME']).optional().parse(req.query.type);
   const categories = await categoryService.getAllCategories(type);
   res.json({ success: true, data: categories });
 }
 
 export async function create(req: Request, res: Response) {
-  const { name, type, icon, color } = req.body;
-  if (!name || !type) {
-    res.status(400).json({ success: false, error: 'name and type are required' });
-    return;
-  }
-  if (type !== 'EXPENSE' && type !== 'INCOME') {
-    res.status(400).json({ success: false, error: 'type must be EXPENSE or INCOME' });
-    return;
-  }
-  const category = await categoryService.createCategory({ name, type, icon, color });
+  const data = createCategorySchema.parse(req.body);
+  const category = await categoryService.createCategory(data);
   res.status(201).json({ success: true, data: category });
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
-  const { name, icon, color } = req.body;
-  const category = await categoryService.updateCategory(id, { name, icon, color });
+  const id = parseId(req.params.id);
+  const data = updateCategorySchema.parse(req.body);
+  const category = await categoryService.updateCategory(id, data);
   res.json({ success: true, data: category });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await categoryService.deleteCategory(id);
   res.json({ success: true, data: null });
 }

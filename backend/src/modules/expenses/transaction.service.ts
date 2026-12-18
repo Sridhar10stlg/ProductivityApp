@@ -1,6 +1,7 @@
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import { CreateTransactionInput, UpdateTransactionInput, TransactionQuery } from './transaction.types';
+import { HttpError } from '../../shared/utils/httpError';
 import { getMonthRange, getYearRange } from '../../shared/utils/dateUtils';
 
 function parseAccountIds(accountId?: number, accountIds?: string): number[] | undefined {
@@ -55,7 +56,17 @@ export async function getTransactionById(id: number) {
   });
 }
 
+// An expense must use an expense category and income an income category: a mismatch would show up in the wrong totals
+async function assertCategoryMatchesType(categoryId: number, type: string) {
+  const category = await prisma.category.findUnique({ where: { id: categoryId } });
+  if (!category) throw HttpError.badRequest('That category does not exist');
+  if (category.type !== type) {
+    throw HttpError.badRequest(`"${category.name}" is an ${category.type.toLowerCase()} category, so it cannot be used for ${type.toLowerCase()}`);
+  }
+}
+
 export async function createTransaction(data: CreateTransactionInput) {
+  await assertCategoryMatchesType(data.categoryId, data.type);
   return prisma.transaction.create({
     data: {
       type: data.type,
@@ -70,6 +81,11 @@ export async function createTransaction(data: CreateTransactionInput) {
 }
 
 export async function updateTransaction(id: number, data: UpdateTransactionInput) {
+  if (data.type !== undefined || data.categoryId !== undefined) {
+    const existing = await prisma.transaction.findUnique({ where: { id } });
+    if (!existing) throw HttpError.notFound('Transaction not found');
+    await assertCategoryMatchesType(data.categoryId ?? existing.categoryId, data.type ?? existing.type);
+  }
   const updateData: Record<string, unknown> = {};
   if (data.type !== undefined) updateData.type = data.type;
   if (data.amount !== undefined) updateData.amount = data.amount;

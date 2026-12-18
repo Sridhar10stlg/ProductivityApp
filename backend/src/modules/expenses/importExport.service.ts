@@ -165,6 +165,12 @@ function parseDate(dateStr: string): Date {
   return new Date(dateStr);
 }
 
+type ParsedRow = ReturnType<typeof parseExcelRows>[number];
+
+// One rule for the type of a row, used everywhere below: money in means income, anything else is an expense
+const rowType = (row: ParsedRow) => (row.amountIn != null && row.amountIn > 0 ? 'INCOME' : 'EXPENSE');
+const rowAmount = (row: ParsedRow) => (rowType(row) === 'INCOME' ? row.amountIn! : row.amountOut ?? 0);
+
 export async function importFromExcel(buffer: Buffer) {
   const rows = parseExcelRows(buffer);
 
@@ -172,118 +178,91 @@ export async function importFromExcel(buffer: Buffer) {
     throw HttpError.badRequest('No data rows found in the Excel file');
   }
 
-  // Step 1: Collect unique categories and accounts
-  const categoryKeys = new Set<string>();
-  const accountNames = new Set<string>();
-
-  for (const row of rows) {
-    const type = row.amountIn != null ? 'INCOME' : 'EXPENSE';
-    categoryKeys.add(`${row.category.toLowerCase()}::${type}`);
-    accountNames.add(row.wallet);
-  }
-
-  // Step 2: Ensure all accounts exist
-  const accountMap = new Map<string, number>();
-  for (const name of accountNames) {
-    const account = await prisma.account.upsert({
-      where: { name },
-      update: {},
-      create: { name, icon: 'AccountBalance', color: '#607d8b' },
-    });
-    accountMap.set(name, account.id);
-  }
-
-  // Step 3: Ensure all categories exist
-  const categoryMap = new Map<string, number>();
-  for (const key of categoryKeys) {
-    const [nameLower, type] = key.split('::');
-    const displayName = rows.find((r) => r.category.toLowerCase() === nameLower)?.category || nameLower;
-    const icon = CATEGORY_ICON_MAP[nameLower] || 'MoreHoriz';
-    const color = CATEGORY_COLOR_MAP[nameLower] || '#607d8b';
-
-    const category = await prisma.category.upsert({
-      where: { name_type: { name: displayName, type } },
-      update: {},
-      create: { name: displayName, type, icon, color },
-    });
-    categoryMap.set(key, category.id);
-  }
-
-  // Step 4: Create all transactions in a batch
-  let imported = 0;
+  // Rows that can be imported: a positive amount and a readable date. The rest are counted as skipped.
+  const usable: { row: ParsedRow; date: Date }[] = [];
   let skipped = 0;
-
-  // Use batched createMany for performance
-  const transactionsToCreate: Array<{
-    type: string;
-    amount: number;
-    description: string | null;
-    date: Date;
-    categoryId: number;
-    accountId: number;
-  }> = [];
-
   for (const row of rows) {
-    const isIncome = row.amountIn != null && row.amountIn > 0;
-    const type = isIncome ? 'INCOME' : 'EXPENSE';
-    const amount = isIncome ? row.amountIn! : row.amountOut ?? 0;
-
-    if (amount <= 0) {
+    const date = parseDate(row.date);
+    if (rowAmount(row) <= 0 || Number.isNaN(date.getTime())) {
       skipped++;
       continue;
     }
-
-    const categoryKey = `${row.category.toLowerCase()}::${type}`;
-    const categoryId = categoryMap.get(categoryKey);
-    const accountId = accountMap.get(row.wallet);
-
-    if (!categoryId || !accountId) {
-      skipped++;
-      continue;
-    }
-
-    transactionsToCreate.push({
-      type,
-      amount,
-      description: row.remark || null,
-      date: parseDate(row.date),
-      categoryId,
-      accountId,
-    });
+    usable.push({ row, date });
   }
 
-  // Skip rows already in the database (same date, type, amount, account, category and description),
-  // so importing the same file twice does not double every transaction.
-  type NewTransaction = (typeof transactionsToCreate)[number];
-  let duplicates = 0;
-  let toInsert = transactionsToCreate;
-  if (transactionsToCreate.length > 0) {
-    const times = transactionsToCreate.map((t) => t.date.getTime());
-    const existing = await prisma.transaction.findMany({
-      where: { date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) } },
-      select: { type: true, amount: true, description: true, date: true, categoryId: true, accountId: true },
-    });
-    const keyOf = (t: NewTransaction) =>
-      [t.type, t.date.getTime(), t.amount.toFixed(2), t.accountId, t.categoryId, normText(t.description)].join('|');
-    const split = splitNewAndDuplicate(transactionsToCreate, existing.map(keyOf), keyOf);
-    toInsert = split.fresh;
-    duplicates = split.duplicates;
-  }
+  // Everything is written in one transaction, so a failure part-way leaves the database as it was
+  return prisma.$transaction(
+    async (tx) => {
+      // Accounts and categories are matched ignoring case ("Food" and "food" are one category)
+      const accountMap = new Map<string, number>();
+      for (const a of await tx.account.findMany()) accountMap.set(a.name.toLowerCase(), a.id);
+      const categoryMap = new Map<string, number>();
+      for (const c of await tx.category.findMany()) categoryMap.set(`${c.name.toLowerCase()}::${c.type}`, c.id);
 
-  // Batch insert
-  const result = await prisma.transaction.createMany({
-    data: toInsert,
-  });
-  imported = result.count;
+      let accountsCreated = 0;
+      let categoriesCreated = 0;
+      for (const { row } of usable) {
+        if (!accountMap.has(row.wallet.toLowerCase())) {
+          const account = await tx.account.create({ data: { name: row.wallet, icon: 'AccountBalance', color: '#607d8b' } });
+          accountMap.set(row.wallet.toLowerCase(), account.id);
+          accountsCreated++;
+        }
+        const key = `${row.category.toLowerCase()}::${rowType(row)}`;
+        if (!categoryMap.has(key)) {
+          const nameLower = row.category.toLowerCase();
+          const category = await tx.category.create({
+            data: {
+              name: row.category,
+              type: rowType(row),
+              icon: CATEGORY_ICON_MAP[nameLower] || 'MoreHoriz',
+              color: CATEGORY_COLOR_MAP[nameLower] || '#607d8b',
+            },
+          });
+          categoryMap.set(key, category.id);
+          categoriesCreated++;
+        }
+      }
 
-  return {
-    totalRows: rows.length,
-    imported,
-    duplicates,
-    skipped,
-    accountsCreated: accountNames.size,
-    categoriesCreated: categoryKeys.size,
-  };
+      const transactionsToCreate = usable.map(({ row, date }) => ({
+        type: rowType(row),
+        amount: rowAmount(row),
+        description: row.remark || null,
+        date,
+        categoryId: categoryMap.get(`${row.category.toLowerCase()}::${rowType(row)}`)!,
+        accountId: accountMap.get(row.wallet.toLowerCase())!,
+      }));
+
+      // Skip rows already in the database (same date, type, amount, account, category and description),
+      // so importing the same file twice does not double every transaction.
+      type NewTransaction = (typeof transactionsToCreate)[number];
+      let duplicates = 0;
+      let toInsert = transactionsToCreate;
+      if (transactionsToCreate.length > 0) {
+        const times = transactionsToCreate.map((t) => t.date.getTime());
+        const existing = await tx.transaction.findMany({
+          where: { date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) } },
+          select: { type: true, amount: true, description: true, date: true, categoryId: true, accountId: true },
+        });
+        const keyOf = (t: NewTransaction) =>
+          [t.type, t.date.getTime(), t.amount.toFixed(2), t.accountId, t.categoryId, normText(t.description)].join('|');
+        const split = splitNewAndDuplicate(transactionsToCreate, existing.map(keyOf), keyOf);
+        toInsert = split.fresh;
+        duplicates = split.duplicates;
+      }
+
+      const result = await tx.transaction.createMany({ data: toInsert });
+
+      return {
+        totalRows: rows.length,
+        imported: result.count,
+        duplicates,
+        skipped,
+        accountsCreated,
+        categoriesCreated,
+      };
+    },
+    { timeout: 120_000, maxWait: 10_000 }
+  );
 }
 
 export async function exportToExcel(query: { year?: number; month?: number; type?: string; accountId?: number }) {

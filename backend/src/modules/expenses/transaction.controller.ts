@@ -5,6 +5,7 @@ import {
   updateTransactionSchema,
   transactionQuerySchema,
 } from './transaction.types';
+import { parseId } from '../../shared/utils/params';
 
 export async function list(req: Request, res: Response) {
   const query = transactionQuerySchema.parse(req.query);
@@ -13,7 +14,7 @@ export async function list(req: Request, res: Response) {
 }
 
 export async function getById(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const transaction = await transactionService.getTransactionById(id);
   if (!transaction) {
     res.status(404).json({ success: false, error: 'Transaction not found' });
@@ -29,14 +30,14 @@ export async function create(req: Request, res: Response) {
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const data = updateTransactionSchema.parse(req.body);
   const transaction = await transactionService.updateTransaction(id, data);
   res.json({ success: true, data: transaction });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await transactionService.deleteTransaction(id);
   res.json({ success: true, data: null });
 }
@@ -46,8 +47,8 @@ export async function dailyTotals(req: Request, res: Response) {
   const month = parseInt(req.query.month as string, 10);
   const accountId = req.query.accountId ? parseInt(req.query.accountId as string, 10) : undefined;
   const accountIds = req.query.accountIds as string | undefined;
-  if (isNaN(year) || isNaN(month)) {
-    res.status(400).json({ success: false, error: 'year and month are required' });
+  if (isNaN(year) || isNaN(month) || month < 1 || month > 12) {
+    res.status(400).json({ success: false, error: 'year and a month from 1 to 12 are required' });
     return;
   }
   const data = await transactionService.getDailyTotals(year, month, accountId, accountIds);
@@ -59,8 +60,8 @@ export async function monthlySummary(req: Request, res: Response) {
   const month = parseInt(req.query.month as string, 10);
   const accountId = req.query.accountId ? parseInt(req.query.accountId as string, 10) : undefined;
   const accountIds = req.query.accountIds as string | undefined;
-  if (isNaN(year) || isNaN(month)) {
-    res.status(400).json({ success: false, error: 'year and month are required' });
+  if (isNaN(year) || isNaN(month) || month < 1 || month > 12) {
+    res.status(400).json({ success: false, error: 'year and a month from 1 to 12 are required' });
     return;
   }
   const data = await transactionService.getMonthlySummary(year, month, accountId, accountIds);

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as service from './task.service';
 import { createTaskSchema, updateTaskSchema, taskQuerySchema, createSubTaskSchema, updateSubTaskSchema } from './task.types';
+import { parseId } from '../../shared/utils/params';
 
 export async function list(req: Request, res: Response) {
   const query = taskQuerySchema.parse(req.query);
@@ -18,7 +19,7 @@ export async function getByKey(req: Request, res: Response) {
 }
 
 export async function getById(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const task = await service.getTaskById(id);
   if (!task) {
     res.status(404).json({ success: false, error: 'Task not found' });
@@ -34,14 +35,14 @@ export async function create(req: Request, res: Response) {
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const data = updateTaskSchema.parse(req.body);
   const task = await service.updateTask(id, data);
   res.json({ success: true, data: task });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await service.deleteTask(id);
   res.json({ success: true, data: null });
 }
@@ -54,21 +55,21 @@ export async function stats(_req: Request, res: Response) {
 // ─── Sub-tasks ──────────────────────────────────────
 
 export async function createSubTask(req: Request, res: Response) {
-  const taskId = parseInt(req.params.taskId, 10);
+  const taskId = parseId(req.params.taskId);
   const data = createSubTaskSchema.parse(req.body);
   const subtask = await service.createSubTask(taskId, data);
   res.status(201).json({ success: true, data: subtask });
 }
 
 export async function updateSubTask(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const data = updateSubTaskSchema.parse(req.body);
   const subtask = await service.updateSubTask(id, data);
   res.json({ success: true, data: subtask });
 }
 
 export async function deleteSubTask(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await service.deleteSubTask(id);
   res.json({ success: true, data: null });
 }

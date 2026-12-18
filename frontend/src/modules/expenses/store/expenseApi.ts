@@ -25,7 +25,7 @@ export const transactionApi = createApi({
   tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget'],
   endpoints: (builder) => ({
     // Transactions CRUD
-    getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionType; categoryId?: number; accountId?: number; accountIds?: string }>({
+    getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionType; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
       query: (params) => ({ url: '/transactions', params }),
       transformResponse: (response: ApiResponse<Transaction[]>) => response.data,
       providesTags: ['Transaction'],

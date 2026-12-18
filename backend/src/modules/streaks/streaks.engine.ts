@@ -238,7 +238,8 @@ export function scoreDay(
 
   let result: DayResult | null = null;
   if (logged) {
-    if (groups.ANCHOR.done >= anchorNeeded && groups.BODY.done >= bodyNeeded && groups.BRAIN.done >= brainNeeded) {
+    // `done > 0`: a day where every habit is marked not applicable has nothing to be productive about (it can still be marked well spent)
+    if (done > 0 && groups.ANCHOR.done >= anchorNeeded && groups.BODY.done >= bodyNeeded && groups.BRAIN.done >= brainNeeded) {
       result = 'PRODUCTIVE';
     } else if (wellSpent) {
       result = 'WELL_SPENT';

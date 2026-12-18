@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as service from './taskList.service';
 import { createTaskListSchema, updateTaskListSchema } from './taskList.types';
+import { parseId } from '../../shared/utils/params';
 
 export async function list(_req: Request, res: Response) {
   const lists = await service.getAllLists();
@@ -14,14 +15,14 @@ export async function create(req: Request, res: Response) {
 }
 
 export async function update(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   const data = updateTaskListSchema.parse(req.body);
   const taskList = await service.updateList(id, data);
   res.json({ success: true, data: taskList });
 }
 
 export async function remove(req: Request, res: Response) {
-  const id = parseInt(req.params.id, 10);
+  const id = parseId(req.params.id);
   await service.deleteList(id);
   res.json({ success: true, data: null });
 }

@@ -1,5 +1,5 @@
 export type Priority = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
-export type SourceType = 'TASK' | 'SUBTASK' | 'MANUAL';
+export type SourceType = 'TASK' | 'SUBTASK' | 'STEP' | 'MANUAL';
 export type RowColor = 'gold' | 'green' | 'red';
 
 export interface WorklogEntry {

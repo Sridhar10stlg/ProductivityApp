@@ -70,8 +70,8 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
 
 **To build, in order:**
 1. *Correctness fixes (S-M).*
-   - `dateUtils.ts` builds months with `dayjs().year(y).month(m)` (checked). On the 29th to 31st this can land in the
-     wrong month. Use `dayjs(new Date(y, m - 1, 1))`.
+   - `dateUtils.ts` month ranges: the review suspected a wrong month on the 29th to 31st. Tested: dayjs clamps correctly, so this
+     is **not a bug** (nothing changed).
    - Week view on the Dashboard filters only the loaded month, so a week that crosses a month end loses days.
    - "Today's expense" shows 0 when you browse another month.
    - Budget, account and category endpoints are hand-written with no Zod schema. An invalid budget period is saved
@@ -191,6 +191,24 @@ highlighting; food-habits checklist with automatic rules and by-hand overrides; 
 9. *Reminders (L):* needs a scheduler, which this local-only app does not have. Probably leave out.
 
 ## 4. Suggested order
+
+**Correctness pass, done 2026-12-18 (branch `feature/correctness-pass`, 30 API checks on a copy of the real data + browser checks):**
+- *Finance:* week view now fetches the week by its own dates (a week across two months was missing days); "Today's expense" is today's whatever
+  month is shown; year selector reaches older data; a transaction's category must match its type (the real data had no mismatches);
+  account, category and budget input validated with Zod; summaries reject month 13; bad ids give 400. Import is now one transaction, matches
+  categories and accounts ignoring case, treats a row with Amount In = 0 and money out as an expense (it used to be skipped), skips
+  unreadable dates instead of aborting, and reports the real created counts.
+- *Streaks:* an archived habit's own page now keeps its streak (it read 0); a day where every habit is N/A is no longer a Productive Day
+  (none in the real data); saving a day and its ticks is one transaction; dates must be real days (`2026-02-31` is refused).
+- *IBS:* real-date check on every date; the delete-habit tick count ignores "unticked" override rows; schema comment lists all 4 auto rules;
+  "Longest gap" ignores stretches that include a day with no log.
+- *Worklog:* one shared database client; dates validated; `STEP` source type accepted; import in one transaction and compared by
+  calendar day including row colour (it missed duplicates of rows created from tasks).
+- *All modules:* ids in URLs are checked (`parseId`), task due dates validated.
+- *Not changed, needs your decision:* the Streaks weekly-goal streak does not count Plan C days while the overall streak does (which
+  should it be?); phases (restore the editor or remove them); IBS insight statistics and "movements per day" wording; IBS Today page
+  going stale after midnight and the silent fall-back for an invalid custom range.
+
 
 1. **Now:** commit and merge the To-Do search (done and tested).
 2. **Safety pass (about 2 days):** bind to localhost, daily backup, `npm audit fix`, `HttpError` mapping, shared error

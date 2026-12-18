@@ -220,7 +220,8 @@ export interface BristolStats {
 export function bristolStats(
   movements: Pick<MovementFields, 'date' | 'time' | 'bristol'>[],
   loggedDays: number,
-  today: string
+  today: string,
+  loggedDates?: Set<string>
 ): BristolStats {
   const distribution = [0, 0, 0, 0, 0, 0, 0];
   for (const m of movements) if (m.bristol >= 1 && m.bristol <= 7) distribution[m.bristol - 1]++;
@@ -229,6 +230,15 @@ export function bristolStats(
   const sorted = [...movements].sort((a, b) => stamp(a) - stamp(b));
   let longestGap: number | null = null;
   for (let i = 1; i < sorted.length; i++) {
+    // A day with no log at all may just be a day nobody wrote anything down, not a day without a movement. Only count a gap
+    // when every day between the two movements has some log (a movement or a day mark), so a break in logging is not read as constipation.
+    if (loggedDates) {
+      let allLogged = true;
+      for (let d = toDayNumber(sorted[i - 1].date) + 1; d < toDayNumber(sorted[i].date); d++) {
+        if (!loggedDates.has(fromDayNumber(d))) { allLogged = false; break; }
+      }
+      if (!allLogged) continue;
+    }
     const gap = (stamp(sorted[i]) - stamp(sorted[i - 1])) / 60;
     if (longestGap === null || gap > longestGap) longestGap = gap;
   }
