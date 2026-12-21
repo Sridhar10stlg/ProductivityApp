@@ -1,12 +1,18 @@
 import { Request, Response } from 'express';
 import * as service from './task.service';
-import { createTaskSchema, updateTaskSchema, taskQuerySchema, createSubTaskSchema, updateSubTaskSchema } from './task.types';
+import { reorderTasksSchema, createTaskSchema, updateTaskSchema, taskQuerySchema, createSubTaskSchema, updateSubTaskSchema } from './task.types';
 import { parseId } from '../../shared/utils/params';
 
 export async function list(req: Request, res: Response) {
   const query = taskQuerySchema.parse(req.query);
   const tasks = await service.getTasks(query);
   res.json({ success: true, data: tasks });
+}
+
+export async function reorder(req: Request, res: Response) {
+  const { ids } = reorderTasksSchema.parse(req.body);
+  await service.reorderTasks(ids);
+  res.json({ success: true, data: null });
 }
 
 export async function getByKey(req: Request, res: Response) {

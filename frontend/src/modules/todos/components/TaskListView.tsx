@@ -14,7 +14,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CheckIcon from '@mui/icons-material/Check';
 import MenuIcon from '@mui/icons-material/Menu';
-import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation } from '../store/todoApi';
+import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation, useReorderTasksMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
 import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
 import { TaskItem } from './TaskItem';
@@ -91,13 +91,55 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
     setNewDue('');
   };
 
-  const incompleteTasks = sortTasks(tasks.filter((t) => !t.completed), sortKey);
+  const [reorderTasks] = useReorderTasksMutation();
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
+  // Shown straight after a drop, until the server's new order arrives
+  const [pendingOrder, setPendingOrder] = useState<number[] | null>(null);
+  useEffect(() => { setPendingOrder(null); }, [tasks]);
+
+  let incompleteTasks = sortTasks(tasks.filter((t) => !t.completed), sortKey);
+  if (pendingOrder) {
+    const rank = new Map(pendingOrder.map((id, i) => [id, i]));
+    incompleteTasks = [...incompleteTasks].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  }
   const completedTasks = tasks.filter((t) => t.completed);
   const grouped = sortKey === 'DUE' && !searching && selectedView === 'planned';
 
-  const renderTask = (task: (typeof tasks)[number]) => (
-    <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} />
-  );
+  // Drag to reorder works in plain manual order only (not searching, grouped or sorted by a rule)
+  const canReorder = sortKey === 'MANUAL' && !searching && incompleteTasks.length > 1;
+  const dropOn = (targetId: number) => {
+    if (dragId === null || dragId === targetId) return;
+    const all = incompleteTasks.map((t) => t.id);
+    const movingDown = all.indexOf(dragId) < all.indexOf(targetId);
+    const ids = all.filter((id) => id !== dragId);
+    // Dropping on a row lands the task where that row was: before it going up, after it going down
+    ids.splice(ids.indexOf(targetId) + (movingDown ? 1 : 0), 0, dragId);
+    setPendingOrder(ids);
+    reorderTasks(ids);
+  };
+
+  const renderTask = (task: (typeof tasks)[number]) => {
+    const item = <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} />;
+    if (!canReorder) return item;
+    return (
+      <Box
+        key={task.id}
+        draggable
+        onDragStart={(e) => { setDragId(task.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(task.id)); }}
+        onDragOver={(e) => { if (dragId !== null) { e.preventDefault(); setOverId(task.id); } }}
+        onDrop={(e) => { e.preventDefault(); dropOn(task.id); setDragId(null); setOverId(null); }}
+        onDragEnd={() => { setDragId(null); setOverId(null); }}
+        sx={{
+          opacity: dragId === task.id ? 0.4 : 1,
+          borderTop: '2px solid',
+          borderColor: overId === task.id && dragId !== task.id ? 'primary.main' : 'transparent',
+        }}
+      >
+        {item}
+      </Box>
+    );
+  };
 
   const saveRename = async () => {
     const name = (renameValue ?? '').trim();
@@ -214,6 +256,11 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
                   </Box>
                 ))
               : incompleteTasks.map(renderTask)}
+            {canReorder && !selectedTaskId && (
+              <Typography variant="caption" color="text.disabled" sx={{ px: 1.5, pt: 1, display: 'block' }}>
+                Drag a task to change its order
+              </Typography>
+            )}
 
             {completedTasks.length > 0 && (
               <>

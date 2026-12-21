@@ -112,6 +112,14 @@ export async function getTasks(query: TaskQuery) {
   return tasks.map(present);
 }
 
+// Manual order: the task at position i gets sortOrder i. Used by drag and drop in the list.
+export async function reorderTasks(ids: number[]) {
+  if (new Set(ids).size !== ids.length) throw HttpError.badRequest('The same task is listed twice');
+  const found = await prisma.task.count({ where: { id: { in: ids } } });
+  if (found !== ids.length) throw HttpError.notFound('One of the tasks no longer exists');
+  await prisma.$transaction(ids.map((id, i) => prisma.task.update({ where: { id }, data: { sortOrder: i } })));
+}
+
 export async function getTaskById(id: number) {
   const task = await prisma.task.findUnique({ where: { id }, include: taskInclude });
   return task ? present(task) : null;

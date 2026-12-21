@@ -36,6 +36,10 @@ export const updateTaskSchema = z.object({
   repeatDays: repeatDays.nullable().optional(),
 });
 
+export const reorderTasksSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(1000),
+});
+
 export const taskQuerySchema = z.object({
   view: z.enum(['myday', 'important', 'planned', 'all']).optional(),
   listId: z.string().optional(),

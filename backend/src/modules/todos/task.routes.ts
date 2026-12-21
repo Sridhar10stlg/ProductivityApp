@@ -7,6 +7,7 @@ const router = Router();
 // Stats and key lookup must come before /:id
 router.get('/stats', asyncHandler(controller.stats));
 
+router.put('/reorder', asyncHandler(controller.reorder));
 router.get('/key/:key', asyncHandler(controller.getByKey));
 router.get('/', asyncHandler(controller.list));
 router.get('/:id', asyncHandler(controller.getById));

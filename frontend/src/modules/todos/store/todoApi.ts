@@ -42,6 +42,12 @@ export const todoApi = createApi({
       providesTags: ['Task'],
     }),
 
+    // Drag and drop: the ids in their new order
+    reorderTasks: builder.mutation<void, number[]>({
+      query: (ids) => ({ url: '/tasks/reorder', method: 'PUT', body: { ids } }),
+      invalidatesTags: ['Task'],
+    }),
+
     // Exact ticket id lookup (PER-15), for the deep link and for Enter in the search box
     getTaskByKey: builder.query<Task, string>({
       query: (key) => `/tasks/key/${encodeURIComponent(key)}`,
@@ -89,6 +95,7 @@ export const {
   useGetTaskQuery,
   useLazyGetTaskByKeyQuery,
   useGetTaskByKeyQuery,
+  useReorderTasksMutation,
   useCreateTaskMutation,
   useUpdateTaskMutation,
   useDeleteTaskMutation,

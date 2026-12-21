@@ -122,7 +122,7 @@ merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hier
 7. *Parent completion (S), done 2026-12-18:* ticking an item that still has open sub-tasks or steps asks "Complete all / Only this one /
    Cancel" (your choice: ask). `PUT /tasks/:id` takes `completeChildren: true`; each child gets its own Worklog row, never twice.
    Un-ticking never asks and never touches the children.
-8. *Drag to reorder, keyboard shortcuts, collapsible tree in lists, bulk actions (M).*
+8. *Drag to reorder (done 2026-12-21; `PUT /tasks/reorder`, works in Manual order only), still open: keyboard shortcuts, collapsible tree in lists, bulk actions (M).*
 9. *Tests (M):* `recurrence.ts` (month end, leap day, multi-day weekly, a late task) and a complete/spawn/reopen
    smoke script.
 10. *PDF importer (L):* hand-written line parser tied to one layout, assumes year 2025 for dates without a year, has no
