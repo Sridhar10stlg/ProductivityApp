@@ -24,10 +24,38 @@ const HEADERS = [
 
 // ─── Export ──────────────────────────────────────────
 
-async function getExportData() {
-  return db.worklogEntry.findMany({
+export interface ExportFilter {
+  from?: string;
+  to?: string;
+  q?: string;
+  priority?: string;
+  account?: string;
+  noAccount?: boolean;
+}
+
+// Same rules as the grid's filters, so "export what I see" matches the screen
+async function getExportData(f: ExportFilter = {}) {
+  const where: Record<string, unknown> = {};
+  if (f.from || f.to) {
+    where.date = {
+      ...(f.from ? { gte: dayjs(f.from).startOf('day').toDate() } : {}),
+      ...(f.to ? { lte: dayjs(f.to).endOf('day').toDate() } : {}),
+    };
+  }
+  if (f.priority) where.priority = f.priority;
+  if (f.noAccount) where.account = null;
+  else if (f.account) where.account = f.account;
+
+  const entries = await db.worklogEntry.findMany({
+    where,
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
   });
+  const needle = f.q?.trim().toLowerCase();
+  if (!needle) return entries;
+  return entries.filter((e) =>
+    [e.natureOfWork, e.account, e.projectWork, e.importantTasksFeatures, e.toolsTechSkills, e.remarks]
+      .some((v) => v && v.toLowerCase().includes(needle)),
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,8 +74,8 @@ function entriesToRows(entries: any[]) {
   }));
 }
 
-export async function exportToExcel(): Promise<Buffer> {
-  const entries = await getExportData();
+export async function exportToExcel(f?: ExportFilter): Promise<Buffer> {
+  const entries = await getExportData(f);
   const rows = entriesToRows(entries);
 
   const workbook = XLSX.utils.book_new();
@@ -63,14 +91,14 @@ export async function exportToExcel(): Promise<Buffer> {
   return Buffer.from(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }));
 }
 
-export async function exportToJson(): Promise<string> {
-  const entries = await getExportData();
+export async function exportToJson(f?: ExportFilter): Promise<string> {
+  const entries = await getExportData(f);
   const rows = entriesToRows(entries);
   return JSON.stringify({ worklog: rows }, null, 2);
 }
 
-export async function exportToCsv(): Promise<Buffer> {
-  const entries = await getExportData();
+export async function exportToCsv(f?: ExportFilter): Promise<Buffer> {
+  const entries = await getExportData(f);
   const rows = entriesToRows(entries);
 
   const workbook = XLSX.utils.book_new();

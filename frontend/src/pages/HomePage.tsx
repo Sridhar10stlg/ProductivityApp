@@ -41,11 +41,11 @@ const modules = [
   },
   {
     title: 'Task Worklog',
-    description: 'Log time spent on tasks, generate reports, and track your productivity over time.',
+    description: 'A work diary that fills itself when you complete tasks. Search, filter, summarise and export your entries.',
     icon: <TableChartIcon sx={{ fontSize: 48 }} />,
     color: '#7b1fa2',
     path: '/worklog',
-    ready: false,
+    ready: true,
   },
 ];
 

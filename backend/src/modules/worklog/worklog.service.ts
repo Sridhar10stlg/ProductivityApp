@@ -12,10 +12,21 @@ export async function getWorklogs(query: WorklogQuery) {
     };
   }
 
-  return prisma.worklogEntry.findMany({
+  const entries = await prisma.worklogEntry.findMany({
     where,
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
   });
+
+  // Ticket id of the task each automatic row came from (null once that task is deleted)
+  const ids = [...new Set(entries.map((e) => e.sourceId).filter((i): i is number => i !== null))];
+  const tasks = ids.length
+    ? await prisma.task.findMany({ where: { id: { in: ids } }, select: { id: true, ticketKey: true } })
+    : [];
+  const keyById = new Map(tasks.map((t) => [t.id, t.ticketKey]));
+  return entries.map((e) => ({
+    ...e,
+    sourceTicketKey: e.sourceType !== 'MANUAL' && e.sourceId !== null ? keyById.get(e.sourceId) ?? null : null,
+  }));
 }
 
 export async function getWorklogById(id: number) {

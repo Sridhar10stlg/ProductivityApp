@@ -16,6 +16,7 @@ export interface WorklogEntry {
   rowColor: RowColor | null;
   sourceType: SourceType;
   sourceId: number | null;
+  sourceTicketKey?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,4 +48,4 @@ export interface CreateWorklogData {
   sourceId?: number | null;
 }
 
-export type WorklogColumn = keyof Omit<WorklogEntry, 'id' | 'sourceType' | 'sourceId' | 'createdAt' | 'updatedAt'>;
+export type WorklogColumn = keyof Omit<WorklogEntry, 'id' | 'sourceType' | 'sourceId' | 'sourceTicketKey' | 'createdAt' | 'updatedAt'>;

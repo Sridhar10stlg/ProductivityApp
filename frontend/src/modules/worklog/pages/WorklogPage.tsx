@@ -39,6 +39,8 @@ import {
   useDeleteWorklogMutation,
 } from '../store/worklogApi';
 import type { WorklogEntry, Priority, RowColor, UpdateWorklogData } from '../types/worklog.types';
+import { Link as RouterLink } from 'react-router-dom';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { WorklogImportExportDialog } from '../components/WorklogImportExportDialog';
 
 // ─── Constants ───────────────────────────────────────
@@ -80,7 +82,7 @@ const COLUMNS: { key: keyof WorklogEntry | 'rowColor' | 'actions'; label: string
   { key: 'priority', label: 'Priority', width: 120 },
   { key: 'remarks', label: 'Remarks', width: 180 },
   { key: 'attachments', label: 'Attachments', width: 180 },
-  { key: 'actions', label: '', width: 48 },
+  { key: 'actions', label: '', width: 84 },
 ];
 
 // ─── Color Cell ──────────────────────────────────────
@@ -589,6 +591,19 @@ export function WorklogPage() {
                         }}
                       >
                         {col.key === 'actions' ? (
+                          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          {row.sourceTicketKey && (
+                            <Tooltip title={`Open the task ${row.sourceTicketKey} this came from`}>
+                              <IconButton
+                                size="small"
+                                component={RouterLink}
+                                to={`/todos?task=${row.sourceTicketKey}`}
+                                sx={{ color: 'text.disabled', '&:hover': { color: 'primary.main' } }}
+                              >
+                                <OpenInNewIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                           <Tooltip title="Delete row">
                             <IconButton
                               size="small"
@@ -598,6 +613,7 @@ export function WorklogPage() {
                               <DeleteIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
+                          </Box>
                         ) : col.key === 'rowColor' ? (
                           <ColorCell rowId={row.id} current={color} onSave={handleSave} />
                         ) : (
@@ -640,6 +656,11 @@ export function WorklogPage() {
       <WorklogImportExportDialog
         open={importExportOpen}
         onClose={() => setImportExportOpen(false)}
+        filters={{
+          from, to, q: search.trim(), priority: priorityFilter,
+          account: accountFilter && accountFilter !== NO_ACCOUNT ? accountFilter : '',
+          noAccount: accountFilter === NO_ACCOUNT,
+        }}
       />
     </Box>
   );

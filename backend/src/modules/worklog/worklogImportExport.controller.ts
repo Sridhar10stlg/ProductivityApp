@@ -1,27 +1,45 @@
 import { Request, Response, NextFunction } from 'express';
-import { exportToExcel, exportToJson, exportToCsv, importWorklog } from './worklogImportExport.service';
+import { ExportFilter, exportToExcel, exportToJson, exportToCsv, importWorklog } from './worklogImportExport.service';
 
 export async function handleExport(req: Request, res: Response, next: NextFunction) {
   try {
     const format = (req.query.format as string) || 'xlsx';
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    const priority = str(req.query.priority);
+    if (priority && !['NONE', 'LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+      return res.status(400).json({ success: false, error: 'Invalid priority' });
+    }
+    const filter: ExportFilter = {
+      from: str(req.query.from),
+      to: str(req.query.to),
+      q: str(req.query.q),
+      priority,
+      account: str(req.query.account),
+      noAccount: req.query.noAccount === 'true',
+    };
+    for (const d of [filter.from, filter.to]) {
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        return res.status(400).json({ success: false, error: 'Dates must be YYYY-MM-DD' });
+      }
+    }
 
     switch (format) {
       case 'xlsx': {
-        const buffer = await exportToExcel();
+        const buffer = await exportToExcel(filter);
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', 'attachment; filename=worklog-export.xlsx');
         res.send(buffer);
         break;
       }
       case 'json': {
-        const json = await exportToJson();
+        const json = await exportToJson(filter);
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Content-Disposition', 'attachment; filename=worklog-export.json');
         res.send(json);
         break;
       }
       case 'csv': {
-        const csv = await exportToCsv();
+        const csv = await exportToCsv(filter);
         res.setHeader('Content-Type', 'text/csv');
         res.setHeader('Content-Disposition', 'attachment; filename=worklog-export.csv');
         res.send(csv);

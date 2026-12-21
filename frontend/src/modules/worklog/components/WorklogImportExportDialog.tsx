@@ -16,6 +16,8 @@ import {
   Alert,
   CircularProgress,
   Chip,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
@@ -23,15 +25,28 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import { useGetWorklogsQuery } from '../store/worklogApi';
 
+export interface ExportFilters {
+  from?: string;
+  to?: string;
+  q?: string;
+  priority?: string;
+  account?: string;
+  noAccount?: boolean;
+}
+
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Filters currently applied in the grid; the export can be limited to them */
+  filters?: ExportFilters;
 }
 
 type Mode = 'import' | 'export';
 type ExportFormat = 'xlsx' | 'json' | 'csv';
 
-export function WorklogImportExportDialog({ open, onClose }: Props) {
+export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
+  const hasFilters = Boolean(filters && Object.values(filters).some(Boolean));
+  const [onlyFiltered, setOnlyFiltered] = useState(true);
   const [mode, setMode] = useState<Mode>('export');
   const [file, setFile] = useState<File | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('xlsx');
@@ -87,6 +102,9 @@ export function WorklogImportExportDialog({ open, onClose }: Props) {
 
     try {
       const params = new URLSearchParams({ format: exportFormat });
+      if (hasFilters && onlyFiltered && filters) {
+        for (const [k, v] of Object.entries(filters)) if (v) params.set(k, String(v));
+      }
       const res = await fetch(`/api/v1/worklog/data/export?${params}`);
       if (!res.ok) throw new Error('Export failed');
 
@@ -163,8 +181,14 @@ export function WorklogImportExportDialog({ open, onClose }: Props) {
                 <MenuItem value="csv">CSV (.csv)</MenuItem>
               </Select>
             </FormControl>
+            {hasFilters && (
+              <FormControlLabel
+                control={<Checkbox checked={onlyFiltered} onChange={(e) => setOnlyFiltered(e.target.checked)} />}
+                label="Only the entries matching my current filters"
+              />
+            )}
             <Alert severity="info" sx={{ fontSize: '0.8rem' }}>
-              Exports all worklog entries with the same column structure as the grid, including row color values.
+              {hasFilters && onlyFiltered ? 'Exports only the filtered entries' : 'Exports all worklog entries'} with the same column structure as the grid, including row color values.
             </Alert>
           </Box>
         )}

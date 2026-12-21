@@ -144,11 +144,11 @@ and export with header aliases and duplicate skipping.
    priority, project and text search in the UI.
 2. **DONE.** *Delete confirmation (S):* the trash icon now asks first (no undo).
 3. **PARTLY DONE.** *Totals and summary (M):* a Summary panel counts the shown entries by account, project and priority. Still open: per day, week or month roll-ups (the worklog has no hours or duration field, so these are entry counts).
-4. *Export what you filtered (S).*
-5. *Clean-up (S):* the import file creates its own `PrismaClient` (checked) instead of the shared one; the `STEP` source
+4. **DONE (2026-12-18).** *Export what you filtered (S):* the export dialog has a tick box "Only the entries matching my current filters" (shown when a filter is on); `GET /worklog/data/export` takes `from`, `to`, `q`, `priority`, `account`, `noAccount`.
+5. *Clean-up (S), mostly done earlier (shared client, `STEP`, date validation, one transaction); only the DB default (`TASK`) vs service default (`MANUAL`) still differs. Original note: the import file creates its own `PrismaClient` (checked) instead of the shared one; the `STEP` source
    type is missing from the validation and the front-end types; the database default (`TASK`) differs from the service
    default (`MANUAL`); validate dates; run the import in one transaction.
-6. *Show the source task (S):* `sourceType` and `sourceId` are stored but never displayed.
+6. **DONE (2026-12-18).** *Show the source task (S):* rows made from a completed task have an open-link icon to `/todos?task=<ticket id>` (`GET /worklog` adds `sourceTicketKey`, null once the task is deleted).
 
 ### 3.4 Daily Streaks
 
