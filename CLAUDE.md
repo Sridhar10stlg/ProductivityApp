@@ -15,7 +15,7 @@ no authentication.
 - `cd backend && npx tsc --noEmit` — type-check backend
 - `cd frontend && npx tsc --noEmit` — type-check frontend
 
-- `cd backend && npm test` — unit tests (`*.test.ts`, Node's built-in runner); so far only `todos/recurrence.test.ts`
+- `cd backend && npm test` — unit tests (`*.test.ts`, Node's built-in runner); `todos/recurrence.test.ts` and `streaks/streaks.engine.test.ts`
 
 There are no other tests and no ESLint/Prettier config in this project.
 Type-checking both packages plus `npm test` is the automated verification available.
