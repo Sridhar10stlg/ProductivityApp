@@ -1,3 +1,4 @@
+import { useToday } from '../../../shared/hooks/useToday';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -259,19 +260,19 @@ function InsightsTable({ insights }: { insights: Insights }) {
 // ─── Page ───────────────────────────────────────────────────
 
 export function IbsTrendsPage() {
-  const todayStr = dayjs().format(FMT);
+  const todayStr = useToday();
   const [preset, setPreset] = useState<Preset>('30');
-  const [customFrom, setCustomFrom] = useState(dayjs().subtract(29, 'day').format(FMT));
+  const [customFrom, setCustomFrom] = useState(dayjs(todayStr).subtract(29, 'day').format(FMT));
   const [customTo, setCustomTo] = useState(todayStr);
   const [heat, setHeat] = useState<'worst' | 'avg'>('worst');
 
+  const customValid = customFrom !== '' && customTo !== '' && customFrom <= customTo && dayjs(customTo).diff(dayjs(customFrom), 'day') < 399;
   const range = useMemo(() => {
     if (preset === 'custom') {
-      const valid = customFrom <= customTo && dayjs(customTo).diff(dayjs(customFrom), 'day') < 399;
-      return valid ? { from: customFrom, to: customTo } : { from: todayStr, to: todayStr };
+      return customValid ? { from: customFrom, to: customTo } : { from: todayStr, to: todayStr };
     }
-    return { from: dayjs().subtract(Number(preset) - 1, 'day').format(FMT), to: todayStr };
-  }, [preset, customFrom, customTo, todayStr]);
+    return { from: dayjs(todayStr).subtract(Number(preset) - 1, 'day').format(FMT), to: todayStr };
+  }, [preset, customFrom, customTo, customValid, todayStr]);
 
   const { data: reference } = useGetReferenceQuery();
   const { data: report } = useGetBristolQuery({ ...range, heat });
@@ -302,6 +303,11 @@ export function IbsTrendsPage() {
             <TextField type="date" size="small" label="From" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: customTo }} />
             <TextField type="date" size="small" label="To" value={customTo} onChange={(e) => setCustomTo(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ min: customFrom, max: todayStr }} />
           </>
+        )}
+        {preset === 'custom' && !customValid && (
+          <Alert severity="warning" sx={{ py: 0 }}>
+            That range is not valid (From must be on or before To, and at most about 13 months). Showing today only.
+          </Alert>
         )}
         <Typography variant="body2" color="text.secondary">
           {dayjs(range.from).format('D MMM YYYY')} to {dayjs(range.to).format('D MMM YYYY')} · {s.total} movement{s.total === 1 ? '' : 's'}

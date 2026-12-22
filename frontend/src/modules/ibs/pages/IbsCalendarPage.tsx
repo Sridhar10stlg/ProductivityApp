@@ -1,3 +1,4 @@
+import { useToday } from '../../../shared/hooks/useToday';
 import { useState } from 'react';
 import { Box, Button, ButtonBase, Card, CardContent, Chip, IconButton, Tooltip, Typography } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
@@ -19,7 +20,7 @@ export function IbsCalendarPage() {
   const [openDate, setOpenDate] = useState<string | null>(null);
   const from = month.format(FMT);
   const to = month.endOf('month').format(FMT);
-  const todayStr = dayjs().format(FMT);
+  const todayStr = useToday();
 
   const { data: days } = useGetDaysQuery({ from, to });
   const { data: summary } = useGetSummaryQuery({ from, to });

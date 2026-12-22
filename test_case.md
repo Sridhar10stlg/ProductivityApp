@@ -43,3 +43,9 @@ Format: **Steps**, then **Expect**.
 5. Select `bulk-a`, `bulk-b`, **Complete**: both done, two new Worklog rows.
 6. Select `bulk-c`, **Add to My Day**: it shows in My Day.
 7. Select `bulk-c`, **Delete**: dialog says "Delete 1 selected item". Cancel keeps it; confirm removes it.
+
+## F. IBS: Today page rolls over at midnight, invalid custom range warning
+1. Open `/ibs` shortly before midnight and leave it open (or leave the tab open overnight).
+2. Expect: after midnight the header changes to the new day by itself, no refresh. Switching back to a tab that slept through midnight also updates.
+3. `/ibs/trends` > **Custom**: set From later than To (for example From 11 Mar, To 1 Mar).
+4. Expect: a yellow warning "That range is not valid ... Showing today only." and the numbers show today only. Fix the dates and the warning goes.

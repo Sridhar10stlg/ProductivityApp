@@ -1,3 +1,4 @@
+import { useToday } from '../../../shared/hooks/useToday';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, Button, Card, CardContent, IconButton, TextField, Typography } from '@mui/material';
@@ -26,7 +27,7 @@ import {
 import type { Meal, Movement } from '../types/ibs.types';
 
 export function IbsTodayPage() {
-  const todayStr = dayjs().format('YYYY-MM-DD');
+  const todayStr = useToday();
   const [params, setParams] = useSearchParams();
   const date = params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') as string) ? (params.get('date') as string) : todayStr;
   const setDate = (d: string) => (d === todayStr ? setParams({}) : setParams({ date: d }));
