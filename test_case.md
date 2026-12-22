@@ -119,3 +119,12 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 4. Click **14 days** / **90 days**: the report recalculates. Click **Custom**, set From after To: a warning shows and no report is drawn. Set a valid range: it returns.
 5. Click **Print / save as PDF**. In the print preview the sidebar, top bar and the range buttons are gone and only the report sheet remains (choose "Save as PDF" to hand it to a doctor). Cancel the preview.
 6. The report only shows what you logged; the footer line states it is self-tracked information, not a diagnosis. It records medication as yes/no only, and says so.
+
+## P. Streaks: Trends page (heatmap and weekly charts)
+1. Open **Daily Streaks > Trends** (`/streaks/trends`). It opens on **16 weeks**.
+2. Heatmap: one column per week (Monday to Sunday, newest on the right), one square per day. Green = Productive Day, teal = Well spent, blue = Plan C ok, orange = Not yet, empty outline = not logged. Today has a blue outline; days after today are not drawn. Hover a square: a tooltip shows the date and the result.
+3. Compare 3 or 4 squares with the **Tracker** page for the same dates: the result matches.
+4. The text above the heatmap says how many days were logged and what percentage were good days (productive, well spent or Plan C ok).
+5. "Productive days per week": stacked bars (Productive, Plan C ok, Not yet) with a dashed line at your weekly goal. Compare a week's bar with the same week on the **Weekly** page: the numbers match. Weeks you did not log are empty.
+6. "Average completion per week": a line of the Avg column from the Weekly page.
+7. Click **8 weeks** and **26 weeks**: the heatmap and the charts change length. Before you have logged anything in the period, "Nothing logged in this period yet" shows instead.

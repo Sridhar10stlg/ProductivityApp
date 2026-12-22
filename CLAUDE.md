@@ -118,8 +118,8 @@ into `projectWork`. If you touch task completion, preserve that guard. `PUT /tas
 
 ### Daily Streaks (`/streaks`)
 Habit tracker driven by the `sridhar_habit_tracker.xlsx` workbook (daily grid, phases, weekly
-review, LeetCode log). Five pages: Today (check-in + streak chains), Tracker (monthly grid),
-Weekly, LeetCode, Settings.
+review, LeetCode log). Six pages: Today (check-in + streak chains), Tracker (monthly grid),
+Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
 - Backend: `backend/src/modules/streaks/` (streaks.*, leetcode.*, streaksImportExport.*)
 - Frontend: `frontend/src/modules/streaks/`
 - DB models: `HabitSettings` (single row, id 1), `HabitPhase`, `Habit`, `HabitDay`, `HabitEntry`,

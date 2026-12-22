@@ -13,6 +13,7 @@ import { StreaksTodayPage } from './modules/streaks/pages/StreaksTodayPage';
 import { StreaksTrackerPage } from './modules/streaks/pages/StreaksTrackerPage';
 import { StreaksWeeklyPage } from './modules/streaks/pages/StreaksWeeklyPage';
 import { HabitDetailPage } from './modules/streaks/pages/HabitDetailPage';
+import { StreaksTrendsPage } from './modules/streaks/pages/StreaksTrendsPage';
 import { LeetCodePage } from './modules/streaks/pages/LeetCodePage';
 import { StreaksSettingsPage } from './modules/streaks/pages/StreaksSettingsPage';
 import { IbsTodayPage } from './modules/ibs/pages/IbsTodayPage';
@@ -37,6 +38,7 @@ function App() {
         <Route path="/streaks" element={<StreaksTodayPage />} />
         <Route path="/streaks/tracker" element={<StreaksTrackerPage />} />
         <Route path="/streaks/weekly" element={<StreaksWeeklyPage />} />
+        <Route path="/streaks/trends" element={<StreaksTrendsPage />} />
         <Route path="/streaks/habit/:id" element={<HabitDetailPage />} />
         <Route path="/streaks/leetcode" element={<LeetCodePage />} />
         <Route path="/streaks/settings" element={<StreaksSettingsPage />} />

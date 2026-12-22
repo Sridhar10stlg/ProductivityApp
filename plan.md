@@ -14,7 +14,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances (bulk delete and a Dashboard "View all" link added 2026-12-22) | Unvalidated budget/account/category input, week view loses days, month-range bug |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
-| Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one), no trend charts | Archived-habit stats, all-N/A loophole, lossy Excel export |
+| Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one) | Archived-habit stats, all-N/A loophole, lossy Excel export |
 | IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
 | Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup, no production mode | Server open to the whole network, vulnerable dependencies |
 
@@ -167,7 +167,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
 4. **DONE (2026-12-22, `GET /streaks/data/backup`, `POST /streaks/data/restore?confirm=replace`, buttons in Settings).** *Lossless backup (M):* the Excel export drops well-spent marks, weekday schedules, weekly targets, start dates,
    archived habits, Body/Brain minimums, LeetCode gates and the redo flag, and stops at 365 days. Add a full JSON backup
    or make the Excel export complete.
-5. *Trend charts (M):* productive days over time, a heatmap and a weekly trend. The Weekly page is a table only.
+5. ~~*Trend charts (M):* productive days over time, a heatmap and a weekly trend.~~ **Done 2026-12-22:** `/streaks/trends` (day heatmap, productive days per week with the goal line, weekly average completion; 8/16/26 weeks; frontend only).
 6. *Speed (M):* every tick refetches summary, weekly and days and rescoring starts from day one. Add optimistic updates
    and narrow the recompute.
 7. *LeetCode search, filters and pattern/difficulty stats (S-M).*

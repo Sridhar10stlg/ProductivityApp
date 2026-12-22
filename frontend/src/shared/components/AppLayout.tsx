@@ -74,6 +74,7 @@ const modules: ModuleConfig[] = [
       { label: 'Today', icon: <TodayIcon />, path: '/streaks' },
       { label: 'Tracker', icon: <GridViewIcon />, path: '/streaks/tracker' },
       { label: 'Weekly', icon: <ViewWeekIcon />, path: '/streaks/weekly' },
+      { label: 'Trends', icon: <InsightsIcon />, path: '/streaks/trends' },
       { label: 'LeetCode', icon: <CodeIcon />, path: '/streaks/leetcode' },
       { label: 'Settings', icon: <SettingsIcon />, path: '/streaks/settings' },
     ],
