@@ -146,6 +146,7 @@ Weekly, LeetCode, Settings.
   `PLAN_C_OK`, `NOT_YET`. The overall streak ("Productive streak") counts productive days, well spent and Plan C ok.
   The JSON importer can map a file habit (e.g. "Productive Day") to well-spent marks instead of a habit.
 - Archiving a habit (switch off) keeps its history but excludes it from scoring; deleting cascades.
+- **Full backup** (`streaksBackup.service.ts`): `GET /streaks/data/backup` is a lossless JSON of everything Streaks stores (every habit field, days, ticks, notes, well-spent marks, LeetCode); `POST /streaks/data/restore?confirm=replace` replaces all of it in one transaction after saving a `streaks-before-restore-*.json` snapshot in the backups folder. Excel and the other-app JSON are lossy by design.
 - Import reads the workbook by sheet/header names (Settings, Tracker, LeetCode log); export writes
   the same layout. Import with `overwriteSettings` (default true) replaces start date, thresholds,
   phases and habit list from the file.

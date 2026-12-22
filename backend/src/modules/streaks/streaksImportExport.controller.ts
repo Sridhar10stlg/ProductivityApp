@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { exportToExcel, importFromExcel } from './streaksImportExport.service';
+import { createBackup, restoreBackup } from './streaksBackup.service';
+import { HttpError } from '../../shared/utils/httpError';
 import { exportJson, importJson, mappingSchema, previewJson } from './streaksJson.service';
 
 export async function handleExport(_req: Request, res: Response, next: NextFunction) {
@@ -57,6 +59,30 @@ export async function handleJsonExport(_req: Request, res: Response, next: NextF
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', 'attachment; filename=habit-streaks-export.json');
     res.send(JSON.stringify(data));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function handleBackup(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const backup = await createBackup();
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename=streaks-backup-${stamp}.json`);
+    res.send(JSON.stringify(backup, null, 2));
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Replaces every Streaks row with the backup. Needs ?confirm=replace so a stray request can never wipe the data.
+export async function handleRestore(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (req.query.confirm !== 'replace') throw HttpError.badRequest('Restoring replaces all Streaks data: add confirm=replace to go ahead');
+    if (!req.file) throw HttpError.badRequest('No file uploaded');
+    const result = await restoreBackup(req.file.buffer);
+    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }

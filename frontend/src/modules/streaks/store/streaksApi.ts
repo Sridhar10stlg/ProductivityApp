@@ -139,6 +139,17 @@ export const streaksApi = createApi({
       invalidatesTags: ['StreakConfig', 'StreakDay', 'LeetCode'],
     }),
 
+    // Full lossless backup: replaces every Streaks row (the server asks for confirm=replace and saves a snapshot first)
+    restoreStreaksBackup: builder.mutation<{ habits: number; days: number; entries: number; leetcode: number; snapshot: string | null }, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: '/data/restore?confirm=replace', method: 'POST', body };
+      },
+      transformResponse: (response: ApiResponse<{ habits: number; days: number; entries: number; leetcode: number; snapshot: string | null }>) => response.data,
+      invalidatesTags: ['StreakConfig', 'StreakDay', 'LeetCode'],
+    }),
+
     previewJsonImport: builder.mutation<JsonPreviewHabit[], File>({
       query: (file) => {
         const body = new FormData();
@@ -180,5 +191,6 @@ export const {
   useDeleteLeetCodeMutation,
   useImportStreaksMutation,
   usePreviewJsonImportMutation,
+  useRestoreStreaksBackupMutation,
   useImportJsonMutation,
 } = streaksApi;

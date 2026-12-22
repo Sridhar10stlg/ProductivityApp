@@ -164,7 +164,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
 3. *Rule loopholes (S):* a day where every habit is N/A becomes a Productive Day; the weekly-goal streak counts
    Productive and Well spent but not Plan C ok, while the overall streak counts all three, so the two numbers on the
    Today page can disagree.
-4. *Lossless backup (M):* the Excel export drops well-spent marks, weekday schedules, weekly targets, start dates,
+4. **DONE (2026-12-22, `GET /streaks/data/backup`, `POST /streaks/data/restore?confirm=replace`, buttons in Settings).** *Lossless backup (M):* the Excel export drops well-spent marks, weekday schedules, weekly targets, start dates,
    archived habits, Body/Brain minimums, LeetCode gates and the redo flag, and stops at 365 days. Add a full JSON backup
    or make the Excel export complete.
 5. *Trend charts (M):* productive days over time, a heatmap and a weekly trend. The Weekly page is a table only.

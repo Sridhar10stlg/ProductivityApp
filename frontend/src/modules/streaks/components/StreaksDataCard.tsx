@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Checkbox, CircularProgress, FormControlLabel, Typography } from '@mui/material';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
-import { useImportStreaksMutation, usePreviewJsonImportMutation } from '../store/streaksApi';
+import { useImportStreaksMutation, usePreviewJsonImportMutation, useRestoreStreaksBackupMutation } from '../store/streaksApi';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { JsonImportDialog } from './JsonImportDialog';
 import type { JsonImportResult, JsonPreviewHabit, StreaksImportResult } from '../types/streaks.types';
 
@@ -20,6 +21,30 @@ export function StreaksDataCard() {
   const [jsonHabits, setJsonHabits] = useState<JsonPreviewHabit[]>([]);
   const [jsonResult, setJsonResult] = useState<JsonImportResult | null>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
+
+  // Full backup (lossless): download one file, restore replaces everything after a confirmation
+  const [restoreBackup, { isLoading: isRestoring }] = useRestoreStreaksBackupMutation();
+  const [backupFile, setBackupFile] = useState<File | null>(null);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+  const backupRef = useRef<HTMLInputElement>(null);
+  const clearBackupFile = () => {
+    setBackupFile(null);
+    if (backupRef.current) backupRef.current.value = '';
+  };
+  const doRestore = async () => {
+    if (!backupFile) return;
+    setError(null);
+    setRestoreMsg(null);
+    try {
+      const r = await restoreBackup(backupFile).unwrap();
+      setRestoreMsg(`Restored ${r.days} days (${r.entries} habit entries), ${r.habits} habits and ${r.leetcode} LeetCode problems.${r.snapshot ? ' Your previous data was saved first as a file in the backups folder.' : ''}`);
+    } catch (e) {
+      const data = (e as { data?: { error?: string } }).data;
+      setError(data?.error || 'Restore failed');
+    } finally {
+      clearBackupFile();
+    }
+  };
 
   const closeJson = () => {
     setJsonFile(null);
@@ -114,6 +139,31 @@ export function StreaksDataCard() {
             JSON lists each habit with its completed dates, as exported by other habit apps.
           </Typography>
         </Box>
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mt: 1, mb: 1 }}>
+          <input
+            ref={backupRef}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => { setBackupFile(e.target.files?.[0] ?? null); setRestoreMsg(null); setError(null); }}
+          />
+          <Button variant="outlined" color="secondary" startIcon={<FileDownloadIcon />} component="a" href="/api/v1/streaks/data/backup">
+            Download full backup
+          </Button>
+          <Button
+            variant="outlined"
+            color="secondary"
+            startIcon={isRestoring ? <CircularProgress size={16} /> : <FileUploadIcon />}
+            onClick={() => backupRef.current?.click()}
+            disabled={isRestoring}
+          >
+            Restore from backup
+          </Button>
+          <Typography variant="caption" color="text.secondary">
+            The full backup keeps everything (schedules, weekly targets, archived habits, well-spent marks, notes, LeetCode). Excel and the
+            other JSON export drop some of it.
+          </Typography>
+        </Box>
         <FormControlLabel
           control={<Checkbox checked={overwriteSettings} onChange={(e) => setOverwriteSettings(e.target.checked)} />}
           label="Also import the start date, thresholds, phases and habit list from the file (replaces what is set here)"
@@ -138,7 +188,16 @@ export function StreaksDataCard() {
             {jsonResult.warnings.map((w) => ` ${w}.`)}
           </Alert>
         )}
+        {restoreMsg && <Alert severity="success" sx={{ mt: 2 }}>{restoreMsg}</Alert>}
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+        <ConfirmDialog
+          open={backupFile !== null}
+          title="Restore from backup"
+          message={`Replace ALL Streaks data (habits, days, settings, LeetCode) with the contents of "${backupFile?.name ?? ''}"? Anything saved since that backup is lost. A copy of the current data is saved first.`}
+          confirmLabel="Replace everything"
+          onConfirm={doRestore}
+          onCancel={clearBackupFile}
+        />
         <JsonImportDialog
           file={jsonFile}
           habits={jsonHabits}

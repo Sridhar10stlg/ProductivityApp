@@ -16,6 +16,15 @@ function databaseFile(): string | null {
   return path.isAbsolute(file) ? file : path.resolve(__dirname, '../../../prisma', file);
 }
 
+// The folder the dated copies go to (also used for the "before restore" snapshots); null when there is no database file
+export function backupDirectory(): string | null {
+  const dbFile = databaseFile();
+  if (!dbFile || !fs.existsSync(dbFile)) return null;
+  const dir = process.env.BACKUP_DIR || path.join(path.dirname(dbFile), 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 export async function backupDatabase(): Promise<void> {
   try {
     if (process.env.BACKUP_DISABLED === 'true') return;

@@ -239,3 +239,54 @@ test('finance: add transactions, search, bulk delete', async () => {
   assert.equal((await get(`/transactions/${ids[2]}`)).status, 200);
   assert.equal((await get('/transactions/search?q=smoke-')).data.total, 1);
 });
+
+test('streaks: a full backup restores exactly what was saved, and refuses bad or unconfirmed restores', async () => {
+  const cfg = (await get('/streaks/config')).data;
+  const [a, b, c] = cfg.habits as { id: number; name: string }[];
+  assert.ok(a && b && c);
+
+  await put('/streaks/settings', { weeklyGoal: 4, bodyNeeded: 3, planCThreshold: 0.4 });
+  await put(`/streaks/habits/${a.id}`, { weekdays: [1, 2, 3], startDate: '2027-01-02' });
+  await put(`/streaks/habits/${b.id}`, { archived: true });
+  await put('/streaks/days/2027-01-05', { plan: 'C', notes: 'trip', wellSpent: true, entries: { [a.id]: 'DONE', [c.id]: 'NA' } });
+  await put('/streaks/days/2027-01-06', { entries: { [b.id]: 'DONE' } });
+  const lc = await post('/streaks/leetcode', { date: '2027-01-05', problem: 'Two Sum', difficulty: 'EASY', minutes: 12, solvedSolo: false, redoDone: true, notes: 'hash map' });
+  assert.equal(lc.status, 201);
+
+  const fetchBackup = async () => (await (await fetch(`${BASE}/streaks/data/backup`)).json()) as { exportedAt?: string };
+  const saved = await fetchBackup();
+  const { exportedAt: _a, ...savedBody } = saved;
+  assert.equal((saved as { format?: string }).format, 'productivity-streaks-backup');
+
+  // change things afterwards: the restore must undo all of it
+  await put('/streaks/settings', { weeklyGoal: 2, bodyNeeded: 0 });
+  await del(`/streaks/habits/${c.id}`);
+  await put('/streaks/days/2027-01-07', { entries: { [a.id]: 'DONE' } });
+  await put('/streaks/days/2027-01-05', { wellSpent: false, notes: null });
+  await del(`/streaks/leetcode/${lc.data.id}`);
+
+  const upload = (text: string, confirm: boolean) => {
+    const form = new FormData();
+    form.append('file', new Blob([text], { type: 'application/json' }), 'backup.json');
+    return fetch(`${BASE}/streaks/data/restore${confirm ? '?confirm=replace' : ''}`, { method: 'POST', body: form });
+  };
+  const text = JSON.stringify(saved);
+  assert.equal((await upload(text, false)).status, 400, 'no confirm flag, no restore');
+  assert.equal((await upload('not json', true)).status, 400);
+  assert.equal((await upload(JSON.stringify({ format: 'other' }), true)).status, 400);
+  const bad = JSON.parse(text);
+  bad.days[0].entries.push({ habit: 'No such habit', status: 'DONE' });
+  assert.equal((await upload(JSON.stringify(bad), true)).status, 400, 'unknown habit is refused and nothing changes');
+  assert.equal((await get('/streaks/config')).data.settings.weeklyGoal, 2, 'a refused restore changes nothing');
+
+  const res = await upload(text, true);
+  assert.equal(res.status, 200);
+  const result = (await res.json()).data;
+  assert.equal(result.days, 2);
+  assert.equal(result.leetcode, 1);
+  assert.equal(typeof result.snapshot, 'string', 'the previous data was saved first');
+
+  const { exportedAt: _b, ...afterBody } = await fetchBackup();
+  assert.deepEqual(afterBody, savedBody, 'everything is back exactly as it was saved');
+  assert.equal((await get('/streaks/config')).data.settings.weeklyGoal, 4);
+});

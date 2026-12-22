@@ -95,3 +95,12 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 6. Complete `tree-step` (tick it): it stays under `tree-sub1`, struck through (it does not jump to "Completed").
 7. In nested mode, add `tree-sub2` to My Day and open **My Day**: it appears on its own with its path label (its parent is not in that view).
 8. Type in the search box: results are flat (the tree icon is hidden while searching). Dragging to reorder is off in nested mode, and `j`/`k` follow the on-screen order.
+
+## M. Streaks: full backup and restore
+1. `/streaks/settings`, section "Import / Export". Click **Download full backup**: a file `streaks-backup-<date>.json` is saved.
+2. Change something so you can see the restore work: for example set Weekly goal to a different number and save, tick a day on `/streaks`, add a LeetCode problem.
+3. Click **Restore from backup**, choose the file you downloaded. A dialog says "Replace ALL Streaks data ... with the contents of <file>". Click **Cancel**: nothing changes.
+4. Choose the file again, click **Replace everything**. Expect a green message "Restored N days (... habit entries), N habits and N LeetCode problems. Your previous data was saved first ...".
+5. Check: the weekly goal, the day you ticked and the LeetCode problem are back to how they were at the backup. Streak numbers match what you had then.
+6. The "before restore" copy of what you had just before step 4 is in the `backups` folder next to your database (`streaks-before-restore-<time>.json`); it can be restored the same way.
+7. Choose any other JSON file (for example the other-app habits export) and confirm: it is refused with "That is not a Streaks backup file ..." and nothing changes.
