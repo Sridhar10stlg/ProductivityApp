@@ -1,0 +1,45 @@
+# Manual test cases
+
+Short steps to check each feature by hand. Each section matches one commit, newest last.
+Before you start: run `npm run dev` from the repo root (restart it if it was already running), open http://localhost:5173
+and hard-refresh (Ctrl+Shift+R). Use throwaway data. Automated checks: `cd backend && npm test` (all should pass).
+
+Format: **Steps**, then **Expect**.
+
+---
+
+## A. Automated unit tests (backend)
+1. `cd backend` then `npm test`.
+2. Expect: every test passes, `fail 0` (repeat-date rules, Streaks engine, IBS engine).
+
+---
+
+## B. To-Do: ask before completing a parent (commit 2606ab5)
+1. `/todos`: add task `test-parent`, open it, add sub-task `test-sub`, open that, add step `test-step`. Add a second sub-task.
+2. Tick `test-parent` in the list. Expect a dialog "3 items under it ... still open". Click **Cancel**: nothing changes, the panel does not open.
+3. Tick it again, **Only this one**. Expect the parent done, sub-tasks still open. Untick it (no question asked).
+4. Tick it, **Complete all**. Expect everything done. `/worklog` shows one row per item (4).
+5. Tick a sub-task (in the panel) that has an open step. Expect "1 item under it (steps) is still open".
+6. Tick a task with nothing under it. Expect it to complete at once, no dialog.
+
+## C. Worklog: filtered export, source link, home card (commit bf1a903)
+1. `/worklog`, open Import/Export. With no filter on: no tick box.
+2. Close it, type in the search box (or pick a priority/account), open Import/Export again. Expect the tick box "Only the entries matching my current filters".
+3. Export Excel with it ticked: only the shown rows. Untick and export: everything.
+4. A row made by completing a task has an open-link icon. Click it: opens that task in To-Do. Manual rows have no icon.
+5. Home page `/`: the Task Worklog card is in full colour, no "Coming Soon", and opens `/worklog`.
+
+## D. To-Do: drag to reorder (commit 5b12e45)
+1. `/todos` > All Tasks (3+ open tasks). Drag the bottom task onto the top one: blue line, task moves to the top.
+2. Drag the top task onto the last one: it moves to the bottom. Refresh: the order stays.
+3. Sort icon > Title (A-Z): rows cannot be dragged. Back to Manual order: your order returns.
+4. Planned view (grouped by date): not draggable. Search results: not draggable.
+
+## E. To-Do: select several tasks (commit abf8ee8)
+1. `/todos` > All Tasks, add `bulk-a`, `bulk-b`, `bulk-c`.
+2. Click the checklist icon in the header: action bar "0 selected", buttons greyed out.
+3. Click the three rows: "3 selected", the task panel stays closed.
+4. **Star / unstar**: all three starred (see Important), select mode closes.
+5. Select `bulk-a`, `bulk-b`, **Complete**: both done, two new Worklog rows.
+6. Select `bulk-c`, **Add to My Day**: it shows in My Day.
+7. Select `bulk-c`, **Delete**: dialog says "Delete 1 selected item". Cancel keeps it; confirm removes it.
