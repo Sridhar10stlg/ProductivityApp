@@ -222,6 +222,17 @@ test('finance: add transactions, search, bulk delete', async () => {
   assert.equal(found.data.total, 3);
   assert.equal(found.data.totalExpense, 60);
 
+  // % and _ are searched literally, not as wildcards
+  const pct = await post('/transactions', { amount: 7, type: 'EXPENSE', categoryId: cat.data.id, accountId: acc.data.id, date: today(), description: 'sale 50% off' });
+  const und = await post('/transactions', { amount: 8, type: 'EXPENSE', categoryId: cat.data.id, accountId: acc.data.id, date: today(), description: 'snake_case' });
+  assert.equal((await get(`/transactions/search?q=${encodeURIComponent('50%')}`)).data.total, 1);
+  assert.equal((await get(`/transactions/search?q=${encodeURIComponent('%')}`)).data.total, 1);
+  assert.equal((await get(`/transactions/search?q=${encodeURIComponent('_')}`)).data.total, 1);
+  assert.equal((await get(`/transactions/search?q=${encodeURIComponent('SNAKE_')}`)).data.total, 1, 'case-insensitive');
+  assert.equal((await get('/transactions/search?q=smoke-')).data.total, 3, 'ordinary search is unchanged');
+  await del(`/transactions/${pct.data.id}`);
+  await del(`/transactions/${und.data.id}`);
+
   assert.equal((await post('/transactions/bulk-delete', { ids: [] })).status, 400);
   const res = await post('/transactions/bulk-delete', { ids: [ids[0], ids[1], 999999] });
   assert.equal(res.data.deleted, 2);

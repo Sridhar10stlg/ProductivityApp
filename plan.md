@@ -78,10 +78,10 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
      and then makes the whole budget summary fail (checked: no period check, and the service throws on it).
    - A transaction can be given a category of the other type (expense vs income).
    - Import is not atomic, reports distinct names as "created", and matches category names case-sensitively.
-2. *Transactions page (M), done 2026-12-18 except bulk delete:* `/expenses/transactions` with search (description, category, account,
+2. *Transactions page (M), done:* `/expenses/transactions` with search (description, category, account,
    amount), type, category, account, date range and amount range, paging (10-100 a page) and totals for every match.
-   Server side: `GET /transactions/search`. Known quirk: a `%` or `_` in the search box acts as a wildcard (SQLite LIKE).
-   Still open: bulk delete, a "view all" link from the Dashboard.
+   Server side: `GET /transactions/search`. `%` and `_` in the search box are searched literally (fixed 2026-12-22).
+   Bulk delete and the Dashboard "View all" link done 2026-12-22.
 3. *Category and account management screen (S-M), done 2026-12-18:* `/expenses/manage` lists, adds, edits (name, icon,
    colour) and deletes categories and accounts, shows how many transactions use each, and disables delete while one is in use.
    A category with budgets also cannot be deleted (it used to fail with a vague error).

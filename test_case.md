@@ -71,3 +71,8 @@ Format: **Steps**, then **Expect**.
 5. Tick two rows, change a filter (for example click **Expense**): the ticks reset to "0 selected" (a selection belongs to what is on screen). Same when you change page.
 6. Tick two, **Delete selected**, confirm: they are gone, the totals at the top update, and select mode closes. The third remains.
 7. With a search that matches nothing while in select mode, the **Stop selecting** button still works.
+
+## J. Finance search treats % and _ literally
+1. `/expenses/transactions`: add two throwaway transactions with descriptions `sale 50% off` and `snake_case`.
+2. Search `%`: only the `50% off` one (not everything). Search `50%`: the same one. Search `_`: only `snake_case`. Search `SNAKE_` (capitals): finds `snake_case`.
+3. Normal searches (for example a category name or an amount) behave as before.

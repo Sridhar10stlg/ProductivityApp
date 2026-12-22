@@ -70,11 +70,31 @@ export async function searchTransactions(query: TransactionSearchQuery) {
     };
   }
   if (query.q) {
-    const or: Prisma.TransactionWhereInput[] = [
-      { description: { contains: query.q } },
-      { category: { name: { contains: query.q } } },
-      { account: { name: { contains: query.q } } },
-    ];
+    // SQLite's LIKE treats % and _ as wildcards, so a search for "50%" would match everything. For those two characters
+    // the text match is done with instr() instead (a plain, case-insensitive substring test).
+    const literal = /[%_]/.test(query.q);
+    const textMatches: Prisma.TransactionWhereInput[] = literal
+      ? [
+          {
+            id: {
+              in: (
+                await prisma.$queryRaw<{ id: number }[]>`
+                  SELECT t.id FROM "Transaction" t
+                  JOIN "Category" c ON c.id = t.categoryId
+                  JOIN "Account" a ON a.id = t.accountId
+                  WHERE instr(lower(coalesce(t.description, '')), lower(${query.q})) > 0
+                     OR instr(lower(c.name), lower(${query.q})) > 0
+                     OR instr(lower(a.name), lower(${query.q})) > 0`
+              ).map((r) => Number(r.id)),
+            },
+          },
+        ]
+      : [
+          { description: { contains: query.q } },
+          { category: { name: { contains: query.q } } },
+          { account: { name: { contains: query.q } } },
+        ];
+    const or: Prisma.TransactionWhereInput[] = [...textMatches];
     const asNumber = Number(query.q.replace(/^₹/, '').replace(/,/g, ''));
     if (query.q !== '' && Number.isFinite(asNumber)) or.push({ amount: asNumber });
     where.OR = or;
