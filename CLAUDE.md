@@ -15,8 +15,10 @@ no authentication.
 - `cd backend && npx tsc --noEmit` — type-check backend
 - `cd frontend && npx tsc --noEmit` — type-check frontend
 
-There are no tests and no ESLint/Prettier config in this project.
-Type-checking both packages is the only automated verification available.
+- `cd backend && npm test` — unit tests (`*.test.ts`, Node's built-in runner); so far only `todos/recurrence.test.ts`
+
+There are no other tests and no ESLint/Prettier config in this project.
+Type-checking both packages plus `npm test` is the automated verification available.
 
 ## Database location
 `DATABASE_URL` in `backend/.env` points at a OneDrive-synced path
