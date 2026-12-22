@@ -167,3 +167,10 @@ This one is covered by `cd backend && npm run smoke` (test "ibs: bad dates, unkn
 2. Open the Dashboard (`/expenses`). Above the period filter there is a red bar "Over budget this period: <category> (130%)" with a **Budgets** button, and an orange bar "Close to the limit: <category> (85%)". Budgets under 80% are not listed.
 3. Pick an account in the account filter: the percentages follow that account (the same as on the Budgets page).
 4. When no budget is at 80% or more, no bar is shown at all. The alerts always describe the current period, whatever month the dashboard is browsing.
+
+## W. Automatic checks (no manual steps)
+Run these any time; they need no browser:
+1. `cd backend && npm test` should end with `pass 96`, `fail 0` (recurrence rules, Streaks scoring, IBS scoring, LeetCode pattern stats, month and year ranges).
+2. `cd backend && npm run smoke` should end with `pass 17`, `fail 0` (starts the server on a throw-away database and walks To-Do, Worklog, Finance, Streaks, IBS and production-mode serving).
+3. `cd backend && npx tsc --noEmit` and `cd frontend && npx tsc --noEmit` print nothing.
+4. The same four run on GitHub for every push (Actions tab, workflow "CI").

@@ -17,7 +17,7 @@ no authentication.
 - `cd frontend && npx tsc --noEmit` — type-check frontend
 
 - `cd backend && npm run smoke` — starts the server on a temporary database and walks the main To-Do/Worklog flows (never touches the real DB)
-- `cd backend && npm test` — unit tests (`*.test.ts`, Node's built-in runner); `todos/recurrence.test.ts`, `streaks/streaks.engine.test.ts` and `ibs/ibs.engine.test.ts`
+- `cd backend && npm test` — unit tests (`*.test.ts`, Node's built-in runner); `todos/recurrence.test.ts`, `streaks/streaks.engine.test.ts`, `streaks/leetcode.stats.test.ts`, `ibs/ibs.engine.test.ts` and `shared/utils/dateUtils.test.ts`
 
 There are no other tests and no ESLint/Prettier config in this project.
 Type-checking both packages plus `npm test` is the automated verification available.

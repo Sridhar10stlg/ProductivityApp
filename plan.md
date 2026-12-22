@@ -11,17 +11,18 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances (bulk delete and a Dashboard "View all" link added 2026-12-22) | Unvalidated budget/account/category input, week view loses days, month-range bug |
-| To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
-| Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
-| Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one) | Archived-habit stats, all-N/A loophole, lossy Excel export |
-| IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
-| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup | Server open to the whole network, vulnerable dependencies |
+| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No transfers or balances, no recurring transactions, currency is fixed to INR | Summaries are summed in JavaScript (fine for now); dates are `DateTime`, not day strings |
+| To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
+| Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
+| Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | All-N/A day counts as productive, weekly-goal streak ignores Plan C days (both waiting for a decision) |
+| IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Medication is yes/no, import skips an existing day whole | Insights test many tags with little data (wording to decide) |
+| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | Dependency upgrades (`xlsx`, `zod`, `react-router`) | Server is local-only by design (no login) |
+
+*(Table refreshed 2026-12-22. Item-level detail below is the source of truth.)*
 
 ## 2. Cross-cutting work (do first: it touches every module)
 
-**Progress (2026-12-18, branch `feature/safety-pass`):** items 1, 2, 3, 4, 5 and 9 are done; 6 (dates), 7 (tests) and 8 (run without
-dev tools) are still open. Details of what was done are under each item.
+**Progress (updated 2026-12-22):** items 1 to 5, 7 (tests), 8 (run without dev tools) and 9 are done; 6 (dates as day strings) is still open. Details of what was done are under each item.
 
 1. **DONE. Bind the server to `127.0.0.1` (S, checked).** `server.ts` calls `app.listen(PORT)` with no host, so any device on
    the network can read and change everything, and there is no login. Now `HOST` defaults to `127.0.0.1`, CORS origin comes from
@@ -122,7 +123,7 @@ merge, then update `CLAUDE.md` and the "Not built" note in `docs/plans/task-hier
    Cancel" (your choice: ask). `PUT /tasks/:id` takes `completeChildren: true`; each child gets its own Worklog row, never twice.
    Un-ticking never asks and never touches the children.
 8. *Drag to reorder (done 2026-12-21; `PUT /tasks/reorder`, works in Manual order only), bulk actions done 2026-12-21 (Select mode: complete, star, add to My Day, delete; complete does not close open sub-tasks). Keyboard shortcuts done 2026-12-22 (`n`, `/`, `j`, `k`, `Esc`, `?`). Collapsible tree done 2026-12-22 (tree icon in the list header, remembered, off by default). Item 8 is complete.*
-9. *Tests (M):* **`recurrence.ts` done 2026-12-22** (18 tests: month end, leap day, multi-day weekly, a late task; `cd backend && npm test`, Node's built-in runner). **`streaks.engine.ts` done 2026-12-22** (30 tests: the three checks of a productive day, rounding, N/A, well spent, Plan C, schedules, weekly targets, streaks, chains, weekly review). **`ibs.engine.ts` done 2026-12-22** (28 tests: gut score and bands, red flags, streak, Bristol stats, trend note, trigger insights, automatic food habits). **Smoke script done 2026-12-22** (`cd backend && npm run smoke`, temporary database, 10 checks). **GitHub check done** (`.github/workflows/ci.yml`: both type-checks, unit tests, smoke test, audit report). Still open: Finance date-range tests.
+9. *Tests (M):* **`recurrence.ts` done 2026-12-22** (18 tests: month end, leap day, multi-day weekly, a late task; `cd backend && npm test`, Node's built-in runner). **`streaks.engine.ts` done 2026-12-22** (30 tests: the three checks of a productive day, rounding, N/A, well spent, Plan C, schedules, weekly targets, streaks, chains, weekly review). **`ibs.engine.ts` done 2026-12-22** (28 tests: gut score and bands, red flags, streak, Bristol stats, trend note, trigger insights, automatic food habits). **Smoke script done 2026-12-22** (`cd backend && npm run smoke`, temporary database, 10 checks). **GitHub check done** (`.github/workflows/ci.yml`: both type-checks, unit tests, smoke test, audit report). **Finance date ranges done 2026-12-22** (`dateUtils.test.ts`, 14 tests with a mocked clock on the 29th to 31st, leap years). All of item 9 is done.
 10. *PDF importer (L):* hand-written line parser tied to one layout, assumes year 2025 for dates without a year, has no
     preview, and `pdf-parse` is unmaintained. Either harden it with a preview step and a year prompt, or retire it if
     you no longer import from Microsoft To-Do.
