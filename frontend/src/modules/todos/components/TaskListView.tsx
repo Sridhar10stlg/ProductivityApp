@@ -18,6 +18,8 @@ import ChecklistIcon from '@mui/icons-material/Checklist';
 import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation, useReorderTasksMutation, useDeleteTaskMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
 import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
+import { useTodoShortcuts, SHORTCUTS } from '../hooks/useTodoShortcuts';
+import KeyboardIcon from '@mui/icons-material/Keyboard';
 import { TaskItem } from './TaskItem';
 import { TodoImportExportDialog } from './TodoImportExportDialog';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
@@ -135,6 +137,17 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   const completedTasks = tasks.filter((t) => t.completed);
   const grouped = sortKey === 'DUE' && !searching && selectedView === 'planned';
 
+  // Keyboard shortcuts (n, /, j, k, Esc, ?)
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const orderedIds = [...(grouped ? groupByDue(incompleteTasks).flatMap((g) => g.tasks) : incompleteTasks), ...completedTasks].map((t) => t.id);
+  useTodoShortcuts({
+    orderedIds,
+    selectedId: selectedTaskId,
+    onSelect: (id) => dispatch(selectTask(id)),
+    onHelp: () => setShowShortcuts(true),
+    disabled: selectMode,
+  });
+
   // Drag to reorder works in plain manual order only (not searching, grouped or sorted by a rule)
   const canReorder = sortKey === 'MANUAL' && !searching && !selectMode && incompleteTasks.length > 1;
   const dropOn = (targetId: number) => {
@@ -235,6 +248,11 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
               </IconButton>
             </Tooltip>
           )}
+          <Tooltip title="Keyboard shortcuts (?)">
+            <IconButton size="small" aria-label="Keyboard shortcuts" onClick={() => setShowShortcuts(true)}>
+              <KeyboardIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Import / Export">
             <IconButton size="small" onClick={() => setShowImportExport(true)}>
               <SwapVertIcon />
@@ -254,6 +272,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
           <TextField
             size="small"
             placeholder="Add a task"
+            inputProps={{ 'aria-label': 'Add a task' }}
             value={newTaskTitle}
             onChange={(e) => setNewTaskTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleAddTask(); }}
@@ -365,6 +384,22 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
           <ListItemText>Delete list</ListItemText>
         </MenuItem>
       </Menu>
+
+      <Dialog open={showShortcuts} onClose={() => setShowShortcuts(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Keyboard shortcuts</DialogTitle>
+        <DialogContent>
+          {SHORTCUTS.map((sc) => (
+            <Box key={sc.keys} sx={{ display: 'flex', gap: 2, py: 0.5, alignItems: 'baseline' }}>
+              <Chip size="small" label={sc.keys} sx={{ minWidth: 44, fontFamily: 'monospace' }} />
+              <Typography variant="body2">{sc.does}</Typography>
+            </Box>
+          ))}
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+            Shortcuts do nothing while you are typing in a box or while a dialog is open.
+          </Typography>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setShowShortcuts(false)}>Close</Button></DialogActions>
+      </Dialog>
 
       <Dialog open={renameValue !== null} onClose={() => setRenameValue(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Rename list</DialogTitle>

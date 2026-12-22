@@ -76,3 +76,12 @@ Format: **Steps**, then **Expect**.
 1. `/expenses/transactions`: add two throwaway transactions with descriptions `sale 50% off` and `snake_case`.
 2. Search `%`: only the `50% off` one (not everything). Search `50%`: the same one. Search `_`: only `snake_case`. Search `SNAKE_` (capitals): finds `snake_case`.
 3. Normal searches (for example a category name or an amount) behave as before.
+
+## K. To-Do keyboard shortcuts
+Click an empty part of the page first so no text box has focus. A **keyboard icon** in the list header (or the `?` key) lists them.
+1. `j`: opens the first task in the list (the panel appears). `j` again: the next task. `k`: back up.
+2. `Esc`: closes the task panel.
+3. `n`: the cursor jumps into the "Add a task" box. Type letters such as `jjk`: they are just typed, nothing else happens.
+4. Click away, press `/`: the cursor jumps into the search box.
+5. `?`: a "Keyboard shortcuts" dialog opens. While it is open, `n`, `j`, `k` do nothing. `Esc` closes it.
+6. Turn on select mode (checklist icon): `j`/`k` do nothing there. Shortcuts also never fire with Ctrl/Alt held, or while the Rename/Delete dialogs are open.
