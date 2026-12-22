@@ -191,7 +191,7 @@ highlighting; food-habits checklist with automatic rules and by-hand overrides; 
    divides by any logged day; insights test about 20 tags with no allowance for chance and need only 4 exposure days, and
    ignore the manual status, fever and vomiting. Add a confidence note and drop unlogged days from the gap stat.
 5. *Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.
-6. *Excel/CSV export, optionally for a date range (M).*
+6. **DONE (2026-12-22, `GET /ibs/data/export-sheet`, Settings page).** *Excel/CSV export, optionally for a date range (M):* Excel has Days (with the computed gut score), Movements and Meals sheets; CSV is the Days table.
 7. *Medication log with name, dose and time; optionally sleep, stress and water (M).*
 8. *Merge-style import with a preview (M):* today an existing day is skipped whole.
 9. *Reminders (L):* needs a scheduler, which this local-only app does not have. Probably leave out.

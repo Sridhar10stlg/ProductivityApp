@@ -104,3 +104,10 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 5. Check: the weekly goal, the day you ticked and the LeetCode problem are back to how they were at the backup. Streak numbers match what you had then.
 6. The "before restore" copy of what you had just before step 4 is in the `backups` folder next to your database (`streaks-before-restore-<time>.json`); it can be restored the same way.
 7. Choose any other JSON file (for example the other-app habits export) and confirm: it is refused with "That is not a Streaks backup file ..." and nothing changes.
+
+## N. IBS: Excel / CSV export for a date range
+1. `/ibs/settings`, section "Import / Export", row **Spreadsheet export**. Leave From and To empty and click **Excel**: a file `ibs-log.xlsx` downloads.
+2. Open it. Expect three sheets: **Days** (one row per day that has anything logged, with Status, Fever, Vomiting, Medication, Bloating, Peak pain, number of Movements and Meals, the computed **Gut score** and **Gut band**, Notes), **Movements** (Date, Time, Bristol type and name, Urgency, Pain, Blood, Mucus, Notes) and **Meals** (Date, Time, Meal, Description, Tags).
+3. Set From and To to a short range (for example one week) and click **Excel** again: only rows inside the range. Click **CSV (days)**: a single table with the Days columns for that range.
+4. Set From later than To: a warning "From must be on or before To" shows and both buttons are disabled.
+5. The existing **Export to JSON** button still gives the complete backup (it ignores the dates).

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { HttpError } from '../../shared/utils/httpError';
-import { handleExport, handleImport } from './ibsImportExport.controller';
+import { handleExport, handleImport, handleSheetExport } from './ibsImportExport.controller';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -15,6 +15,7 @@ const upload = multer({
 const router = Router();
 
 router.get('/export', handleExport);
+router.get('/export-sheet', handleSheetExport);
 router.post('/import', upload.single('file'), handleImport);
 
 export { router as ibsImportExportRoutes };

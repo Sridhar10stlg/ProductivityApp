@@ -53,6 +53,16 @@ export function IbsSettingsPage() {
   const [createHabit] = useCreateHabitMutation();
   const [updateHabit] = useUpdateHabitMutation();
   const [deleteHabit] = useDeleteHabitMutation();
+  // Spreadsheet export (optional date range)
+  const [sheetFrom, setSheetFrom] = useState('');
+  const [sheetTo, setSheetTo] = useState('');
+  const sheetBad = !!sheetFrom && !!sheetTo && sheetFrom > sheetTo;
+  const sheetHref = (format: 'xlsx' | 'csv') => {
+    const q = new URLSearchParams({ format });
+    if (sheetFrom) q.set('from', sheetFrom);
+    if (sheetTo) q.set('to', sheetTo);
+    return `/api/v1/ibs/data/export-sheet?${q.toString()}`;
+  };
   const [newHabit, setNewHabit] = useState('');
   const [newHabitAuto, setNewHabitAuto] = useState<HabitAuto | ''>('');
   const [editingHabit, setEditingHabit] = useState<{ id: number; name: string } | null>(null);
@@ -342,6 +352,21 @@ export function IbsSettingsPage() {
                   Export to JSON
                 </Button>
               </Box>
+              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mt: 2 }}>
+                <Typography variant="body2" fontWeight={600}>Spreadsheet export</Typography>
+                <TextField type="date" size="small" label="From" InputLabelProps={{ shrink: true }} value={sheetFrom} onChange={(e) => setSheetFrom(e.target.value)} />
+                <TextField type="date" size="small" label="To" InputLabelProps={{ shrink: true }} value={sheetTo} onChange={(e) => setSheetTo(e.target.value)} />
+                <Button variant="outlined" startIcon={<FileDownloadIcon />} component="a" href={sheetHref('xlsx')} disabled={sheetBad}>
+                  Excel
+                </Button>
+                <Button variant="outlined" startIcon={<FileDownloadIcon />} component="a" href={sheetHref('csv')} disabled={sheetBad}>
+                  CSV (days)
+                </Button>
+                <Typography variant="caption" color="text.secondary" sx={{ flexBasis: '100%' }}>
+                  Excel has three sheets (Days with the computed gut score, Movements, Meals with their tags). Leave the dates empty for everything. JSON above is the complete backup.
+                </Typography>
+              </Box>
+              {sheetBad && <Alert severity="warning" sx={{ mt: 1 }}>From must be on or before To.</Alert>}
               {result && (
                 <Alert severity="success" sx={{ mt: 2 }}>
                   Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.daysAdded} days and {result.habitChecksAdded} habit ticks

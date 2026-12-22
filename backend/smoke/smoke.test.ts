@@ -290,3 +290,49 @@ test('streaks: a full backup restores exactly what was saved, and refuses bad or
   assert.deepEqual(afterBody, savedBody, 'everything is back exactly as it was saved');
   assert.equal((await get('/streaks/config')).data.settings.weeklyGoal, 4);
 });
+
+test('ibs: spreadsheet export for a date range (Excel with 3 sheets, CSV days), with computed gut score', async () => {
+  const XLSX = await import('xlsx');
+  const triggers = (await get('/ibs/triggers')).data as { id: number; name: string }[];
+  assert.ok(triggers.length > 0);
+  await put('/ibs/days/2027-03-01', { status: 'OKAY', bloating: 4, notes: 'first day' });
+  await post('/ibs/movements', { date: '2027-03-01', time: '08:15', bristol: 4 });
+  await post('/ibs/movements', { date: '2027-03-01', time: '19:40', bristol: 6, urgency: 2, blood: true });
+  await post('/ibs/movements', { date: '2027-03-09', time: '09:00', bristol: 3 });
+  await post('/ibs/meals', { date: '2027-03-01', time: '13:00', kind: 'LUNCH', description: 'rice and curry', triggerIds: [triggers[0].id] });
+
+  const sheets = async (qs: string) => {
+    const res = await fetch(`${BASE}/ibs/data/export-sheet?${qs}`);
+    assert.equal(res.status, 200);
+    return XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' });
+  };
+
+  const all = await sheets('format=xlsx');
+  assert.deepEqual(all.SheetNames, ['Days', 'Movements', 'Meals']);
+  const days = XLSX.utils.sheet_to_json<Record<string, unknown>>(all.Sheets.Days);
+  assert.equal(days.length, 2);
+  const first = days.find((d) => d.Date === '2027-03-01') as Record<string, unknown>;
+  assert.equal(first.Status, 'OKAY');
+  assert.equal(first.Movements, 2);
+  assert.equal(first.Meals, 1);
+  assert.equal(typeof first['Gut score'], 'number', 'the computed gut score is included');
+  assert.ok(first['Gut band']);
+  const moves = XLSX.utils.sheet_to_json<Record<string, unknown>>(all.Sheets.Movements);
+  assert.equal(moves.length, 3);
+  assert.equal(moves[1]['Bristol name'] !== '', true);
+  assert.equal(moves[1].Blood, 'Yes');
+  const meals = XLSX.utils.sheet_to_json<Record<string, unknown>>(all.Sheets.Meals);
+  assert.equal(meals[0].Tags, triggers[0].name);
+
+  const ranged = await sheets('format=xlsx&from=2027-03-05&to=2027-03-31');
+  assert.equal(XLSX.utils.sheet_to_json(ranged.Sheets.Days).length, 1, 'only the day inside the range');
+  assert.equal(XLSX.utils.sheet_to_json(ranged.Sheets.Meals).length, 0);
+
+  const csv = await (await fetch(`${BASE}/ibs/data/export-sheet?format=csv&from=2027-03-01&to=2027-03-01`)).text();
+  assert.ok(csv.includes('Gut score') && csv.includes('2027-03-01') && !csv.includes('2027-03-09'));
+
+  assert.equal((await fetch(`${BASE}/ibs/data/export-sheet?format=pdf`)).status, 400);
+  assert.equal((await fetch(`${BASE}/ibs/data/export-sheet?from=2027-02-31`)).status, 400);
+  assert.equal((await fetch(`${BASE}/ibs/data/export-sheet?from=2027-04-01&to=2027-03-01`)).status, 400);
+  assert.equal((await fetch(`${BASE}/ibs/data/export`)).status, 200, 'the JSON backup export still works');
+});
