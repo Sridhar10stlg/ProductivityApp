@@ -20,13 +20,15 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
+import ChecklistIcon from '@mui/icons-material/Checklist';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { EmptyState } from '../../../shared/components/EmptyState';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { ExpenseList } from '../components/ExpenseList';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { AccountFilter } from '../components/AccountFilter';
-import { useGetCategoriesQuery, useSearchTransactionsQuery } from '../store/expenseApi';
+import { useGetCategoriesQuery, useSearchTransactionsQuery, useDeleteTransactionsMutation } from '../store/expenseApi';
 import type { Transaction, TransactionType } from '../types/expense.types';
 
 type TypeFilter = 'ALL' | TransactionType;
@@ -58,6 +60,14 @@ export function TransactionsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
 
+  // Select mode: tick several rows, then delete them together
+  const [selectMode, setSelectMode] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [deleteMany] = useDeleteTransactionsMutation();
+  const togglePick = (id: number) => setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const leaveSelect = () => { setSelectMode(false); setPicked(new Set()); };
+
   const debouncedSearch = useDebounced(search.trim());
   const debouncedMin = useDebounced(minAmount);
   const debouncedMax = useDebounced(maxAmount);
@@ -66,6 +76,11 @@ export function TransactionsPage() {
   useEffect(() => {
     setPage(0);
   }, [debouncedSearch, type, categoryId, selectedAccounts, startDate, endDate, debouncedMin, debouncedMax, pageSize]);
+
+  // A selection belongs to what is on screen: changing the page or any filter drops it
+  useEffect(() => {
+    setPicked(new Set());
+  }, [page, debouncedSearch, type, categoryId, selectedAccounts, startDate, endDate, debouncedMin, debouncedMax, pageSize]);
 
   const { data: categories = [] } = useGetCategoriesQuery();
   const { data, isLoading, isFetching } = useSearchTransactionsQuery({
@@ -204,6 +219,15 @@ export function TransactionsPage() {
             Clear filters
           </Button>
         )}
+        <Button
+          size="small"
+          variant={selectMode ? 'contained' : 'outlined'}
+          startIcon={<ChecklistIcon />}
+          onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}
+          disabled={!selectMode && (!data || data.total === 0)}
+        >
+          {selectMode ? 'Stop selecting' : 'Select'}
+        </Button>
       </Box>
 
       {data && (
@@ -243,7 +267,17 @@ export function TransactionsPage() {
         )
       ) : (
         <Card>
+          {selectMode && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
+              <Typography variant="body2" fontWeight={600}>{picked.size} selected</Typography>
+              <Button size="small" onClick={() => setPicked(new Set((data?.items ?? []).map((t) => t.id)))}>Select this page</Button>
+              <Box sx={{ flex: 1 }} />
+              <Button size="small" color="error" disabled={picked.size === 0} onClick={() => setConfirmBulk(true)}>Delete selected</Button>
+              <Button size="small" onClick={leaveSelect}>Cancel</Button>
+            </Box>
+          )}
           <ExpenseList
+            selection={selectMode ? { selected: picked, onToggle: togglePick } : undefined}
             transactions={data?.items ?? []}
             onEdit={(tx) => {
               setEditing(tx);
@@ -272,6 +306,18 @@ export function TransactionsPage() {
       >
         <AddIcon />
       </Fab>
+
+      <ConfirmDialog
+        open={confirmBulk}
+        title="Delete selected transactions"
+        message={`Delete ${picked.size} transaction${picked.size === 1 ? '' : 's'} (${money((data?.items ?? []).filter((t) => picked.has(t.id)).reduce((sum, t) => sum + t.amount, 0))} in total)? This cannot be undone.`}
+        onConfirm={async () => {
+          await deleteMany(Array.from(picked));
+          setConfirmBulk(false);
+          leaveSelect();
+        }}
+        onCancel={() => setConfirmBulk(false)}
+      />
 
       <ExpenseFormDialog
         open={formOpen}

@@ -11,6 +11,7 @@ router.get('/summary/yearly', asyncHandler(controller.yearlySummary));
 router.get('/summary/category', asyncHandler(controller.categorySummary));
 
 router.get('/search', asyncHandler(controller.search));
+router.post('/bulk-delete', asyncHandler(controller.bulkRemove));
 
 // CRUD routes
 router.get('/',asyncHandler(controller.list));

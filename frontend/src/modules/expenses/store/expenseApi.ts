@@ -56,6 +56,13 @@ export const transactionApi = createApi({
       invalidatesTags: ['Transaction', 'Summary'],
     }),
 
+    // Several at once (Transactions page, select mode)
+    deleteTransactions: builder.mutation<{ deleted: number }, number[]>({
+      query: (ids) => ({ url: '/transactions/bulk-delete', method: 'POST', body: { ids } }),
+      transformResponse: (response: ApiResponse<{ deleted: number }>) => response.data,
+      invalidatesTags: ['Transaction', 'Summary'],
+    }),
+
     // Summaries
     getDailyTotals: builder.query<DailyTotal[], { year: number; month: number; accountId?: number; accountIds?: string }>({
       query: (params) => ({ url: '/transactions/summary/daily', params }),
@@ -180,6 +187,7 @@ export const {
   useCreateTransactionMutation,
   useUpdateTransactionMutation,
   useDeleteTransactionMutation,
+  useDeleteTransactionsMutation,
   useGetDailyTotalsQuery,
   useGetMonthlySummaryQuery,
   useGetYearlySummaryQuery,

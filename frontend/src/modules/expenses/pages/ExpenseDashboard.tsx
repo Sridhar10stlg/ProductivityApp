@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
-import { Box, Grid, Fab, ToggleButtonGroup, ToggleButton, MenuItem, TextField } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Grid, Fab, ToggleButtonGroup, ToggleButton, MenuItem, TextField } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import TodayIcon from '@mui/icons-material/Today';
@@ -247,6 +248,7 @@ export function ExpenseDashboard() {
           <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, p: 2 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
               <Box component="h3" sx={{ m: 0, fontWeight: 600 }}>Recent Transactions</Box>
+              <Button size="small" component={RouterLink} to="/expenses/transactions">View all</Button>
             </Box>
             {recentTransactions.length === 0 ? (
               <EmptyState

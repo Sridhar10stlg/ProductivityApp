@@ -155,6 +155,12 @@ export async function updateTransaction(id: number, data: UpdateTransactionInput
   });
 }
 
+// Deletes several transactions in one step; ids that no longer exist are ignored. Returns how many were removed.
+export async function deleteTransactions(ids: number[]) {
+  const result = await prisma.transaction.deleteMany({ where: { id: { in: ids } } });
+  return result.count;
+}
+
 export async function deleteTransaction(id: number) {
   return prisma.transaction.delete({ where: { id } });
 }

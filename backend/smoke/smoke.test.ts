@@ -206,3 +206,25 @@ test('deleting a list deletes its tasks', async () => {
   assert.equal((await del(`/lists/${list.data.id}`)).status, 200);
   assert.equal((await get(`/tasks/${t.data.id}`)).status, 404);
 });
+
+test('finance: add transactions, search, bulk delete', async () => {
+  const cat = await post('/categories', { name: 'Smoke cat', type: 'EXPENSE' });
+  const acc = await post('/accounts', { name: 'Smoke account' });
+  assert.equal(cat.status, 201);
+  assert.equal(acc.status, 201);
+  const ids: number[] = [];
+  for (const [i, d] of ['smoke-a', 'smoke-b', 'smoke-c'].entries()) {
+    const t = await post('/transactions', { amount: 10 * (i + 1), type: 'EXPENSE', categoryId: cat.data.id, accountId: acc.data.id, date: today(), description: d });
+    assert.equal(t.status, 201);
+    ids.push(t.data.id);
+  }
+  const found = await get('/transactions/search?q=smoke-');
+  assert.equal(found.data.total, 3);
+  assert.equal(found.data.totalExpense, 60);
+
+  assert.equal((await post('/transactions/bulk-delete', { ids: [] })).status, 400);
+  const res = await post('/transactions/bulk-delete', { ids: [ids[0], ids[1], 999999] });
+  assert.equal(res.data.deleted, 2);
+  assert.equal((await get(`/transactions/${ids[2]}`)).status, 200);
+  assert.equal((await get('/transactions/search?q=smoke-')).data.total, 1);
+});

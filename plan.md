@@ -11,7 +11,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances, no bulk delete on the new Transactions page | Unvalidated budget/account/category input, week view loses days, month-range bug |
+| Finance Tracker (`/expenses`) | Transactions, categories, accounts, budgets, 4 pages, Excel import/export | No transfers or balances (bulk delete and a Dashboard "View all" link added 2026-12-22) | Unvalidated budget/account/category input, week view loses days, month-range bug |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
 | Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one), no trend charts | Archived-habit stats, all-N/A loophole, lossy Excel export |

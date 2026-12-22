@@ -7,6 +7,7 @@ import {
   Chip,
   Typography,
   Box,
+  Checkbox,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -21,9 +22,11 @@ interface TransactionListProps {
   transactions: Transaction[];
   onEdit: (transaction: Transaction) => void;
   showDate?: boolean;
+  /** Select mode: a tick box on every row. The page owns the selection. */
+  selection?: { selected: Set<number>; onToggle: (id: number) => void };
 }
 
-export function ExpenseList({ transactions, onEdit, showDate = true }: TransactionListProps) {
+export function ExpenseList({ transactions, onEdit, showDate = true, selection }: TransactionListProps) {
   const [deleteTransaction] = useDeleteTransactionMutation();
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
 
@@ -58,6 +61,15 @@ export function ExpenseList({ transactions, onEdit, showDate = true }: Transacti
                 </Box>
               }
             >
+              {selection && (
+                <Checkbox
+                  size="small"
+                  checked={selection.selected.has(tx.id)}
+                  onChange={() => selection.onToggle(tx.id)}
+                  inputProps={{ 'aria-label': `Select ${tx.description || 'transaction'} ${tx.amount}` }}
+                  sx={{ mr: 1, ml: -1 }}
+                />
+              )}
               <ListItemText
                 primary={
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

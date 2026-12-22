@@ -7,6 +7,9 @@ import {
   transactionSearchSchema,
 } from './transaction.types';
 import { parseId } from '../../shared/utils/params';
+import { z } from 'zod';
+
+const bulkDeleteSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(500) });
 
 export async function list(req: Request, res: Response) {
   const query = transactionQuerySchema.parse(req.query);
@@ -47,6 +50,12 @@ export async function remove(req: Request, res: Response) {
   const id = parseId(req.params.id);
   await transactionService.deleteTransaction(id);
   res.json({ success: true, data: null });
+}
+
+export async function bulkRemove(req: Request, res: Response) {
+  const { ids } = bulkDeleteSchema.parse(req.body);
+  const deleted = await transactionService.deleteTransactions(Array.from(new Set(ids)));
+  res.json({ success: true, data: { deleted } });
 }
 
 export async function dailyTotals(req: Request, res: Response) {

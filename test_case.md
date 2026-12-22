@@ -62,3 +62,12 @@ Format: **Steps**, then **Expect**.
 3. Week: "Week of 4 Jan: 3" (Sunday 10 Jan belongs to the week that starts Monday 4 Jan), "Week of 11 Jan: 1", "Week of 1 Feb: 1".
 4. Month: "Jan <year>: 4", "Feb <year>: 1". Day: "Mon 4 Jan: 2", "Sun 10 Jan: 1".
 5. Change the search or a filter: the numbers follow what is shown. (Counts of entries, not hours: the worklog has no time field.)
+
+## I. Finance: select and delete several transactions, "View all" link
+1. `/expenses` (Dashboard): the "Recent Transactions" box has a **View all** button. Click it: opens `/expenses/transactions`.
+2. Add three throwaway transactions with descriptions `bulk-one`, `bulk-two`, `bulk-three`. Search `bulk-` on the Transactions page.
+3. Click **Select**: a tick box appears on every row and a bar shows "0 selected" with **Select this page**, **Delete selected**, **Cancel**.
+4. Tick two rows: "2 selected". Click **Delete selected**: the dialog says "Delete 2 transactions (₹... in total)". **Cancel** keeps everything.
+5. Tick two rows, change a filter (for example click **Expense**): the ticks reset to "0 selected" (a selection belongs to what is on screen). Same when you change page.
+6. Tick two, **Delete selected**, confirm: they are gone, the totals at the top update, and select mode closes. The third remains.
+7. With a search that matches nothing while in select mode, the **Stop selecting** button still works.
