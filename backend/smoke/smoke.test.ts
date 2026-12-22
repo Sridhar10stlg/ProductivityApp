@@ -1,0 +1,208 @@
+// End-to-end smoke test: starts the real server on a brand-new temporary database and walks the main flows over HTTP.
+// Run with `npm run smoke` (backend folder). It never touches the real database: DATABASE_URL is set to a temp file,
+// and dotenv does not override variables that are already set.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execSync, spawn, ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PORT = 4199;
+const BASE = `http://127.0.0.1:${PORT}/api/v1`;
+const backendDir = path.resolve(__dirname, '..');
+
+let server: ChildProcess;
+let tmpDir: string;
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function api(method: string, url: string, body?: unknown): Promise<{ status: number; data: any }> {
+  const res = await fetch(BASE + url, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  return { status: res.status, data: json?.data };
+}
+const get = (u: string) => api('GET', u);
+const post = (u: string, b: unknown) => api('POST', u, b);
+const put = (u: string, b: unknown) => api('PUT', u, b);
+const del = (u: string) => api('DELETE', u);
+
+before(async () => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'productivity-smoke-'));
+  const dbFile = path.join(tmpDir, 'smoke.db').replace(/\\/g, '/');
+  const env = { ...process.env, DATABASE_URL: `file:${dbFile}`, PORT: String(PORT), BACKUP_DISABLED: 'true' };
+
+  execSync('npx prisma migrate deploy', { cwd: backendDir, env, stdio: 'pipe' });
+
+  server = spawn(process.execPath, ['--require', 'ts-node/register/transpile-only', 'src/server.ts'], { cwd: backendDir, env, stdio: 'pipe' });
+  let log = '';
+  server.stdout?.on('data', (d) => (log += d));
+  server.stderr?.on('data', (d) => (log += d));
+
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(`http://127.0.0.1:${PORT}/api/health`)).ok) return;
+    } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('Server did not start:\n' + log);
+});
+
+after(() => {
+  if (server?.pid) {
+    if (process.platform === 'win32') {
+      try { execSync(`taskkill /PID ${server.pid} /T /F`, { stdio: 'ignore' }); } catch { /* already gone */ }
+    } else {
+      server.kill();
+    }
+  }
+  if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('health and an empty database', async () => {
+  assert.equal((await get('/tasks?view=all')).data.length, 0);
+});
+
+test('lists: create, trim, reject a blank name, rename', async () => {
+  const bad = await post('/lists', { name: '   ' });
+  assert.equal(bad.status, 400);
+  const made = await post('/lists', { name: '  Smoke list  ' });
+  assert.equal(made.status, 201);
+  assert.equal(made.data.name, 'Smoke list');
+  const renamed = await put(`/lists/${made.data.id}`, { name: 'Smoke renamed' });
+  assert.equal(renamed.data.name, 'Smoke renamed');
+});
+
+test('repeating task: complete spawns the next one, reopen removes it, the worklog is written once', async () => {
+  const t = await post('/tasks', { title: 'Weekly smoke', dueDate: '2027-01-04', repeatUnit: 'WEEKLY', repeatEvery: 1 });
+  assert.equal(t.status, 201);
+
+  const done = await put(`/tasks/${t.data.id}`, { completed: true });
+  assert.equal(done.status, 200);
+  const next = done.data.nextTask;
+  assert.ok(next, 'a next occurrence is created');
+  assert.equal(next.title, 'Weekly smoke');
+  assert.equal(next.completed, false);
+  assert.ok(String(next.dueDate).slice(0, 10) > today(), 'next due date is after today');
+  assert.equal(new Date(next.dueDate).getUTCDay(), 1, 'still a Monday');
+
+  let wl = (await get('/worklog')).data.filter((e: { sourceId: number }) => e.sourceId === t.data.id);
+  assert.equal(wl.length, 1);
+  assert.equal(wl[0].sourceType, 'TASK');
+  assert.equal(wl[0].sourceTicketKey, t.data.ticketKey);
+
+  const reopened = await put(`/tasks/${t.data.id}`, { completed: false });
+  assert.equal(reopened.status, 200);
+  assert.equal((await get(`/tasks/${next.id}`)).status, 404, 'the spawned occurrence is removed on reopen');
+
+  await put(`/tasks/${t.data.id}`, { completed: true });
+  wl = (await get('/worklog')).data.filter((e: { sourceId: number }) => e.sourceId === t.data.id);
+  assert.equal(wl.length, 1, 'completing again does not add a second worklog row');
+});
+
+test('hierarchy: ticket ids, depth limit, complete all logs every item once', async () => {
+  const parent = await post('/tasks', { title: 'Smoke parent' });
+  const sub = await post('/tasks', { title: 'Smoke sub', parentId: parent.data.id });
+  const step = await post('/tasks', { title: 'Smoke step', parentId: sub.data.id });
+  assert.deepEqual([parent.data.level, sub.data.level, step.data.level], [0, 1, 2]);
+  assert.equal(new Set([parent.data.ticketKey, sub.data.ticketKey, step.data.ticketKey]).size, 3);
+
+  const tooDeep = await post('/tasks', { title: 'Nope', parentId: step.data.id });
+  assert.equal(tooDeep.status, 400);
+
+  await put(`/tasks/${parent.data.id}`, { completed: true });
+  assert.equal((await get(`/tasks/${sub.data.id}`)).data.completed, false, 'default leaves children open');
+  await put(`/tasks/${parent.data.id}`, { completed: false });
+
+  await put(`/tasks/${parent.data.id}`, { completed: true, completeChildren: true });
+  assert.equal((await get(`/tasks/${sub.data.id}`)).data.completed, true);
+  assert.equal((await get(`/tasks/${step.data.id}`)).data.completed, true);
+  const ids = new Set([parent.data.id, sub.data.id, step.data.id]);
+  const rows = (await get('/worklog')).data.filter((e: { sourceId: number }) => ids.has(e.sourceId));
+  assert.equal(rows.length, 3);
+
+  // deleting the parent removes everything under it
+  assert.equal((await del(`/tasks/${parent.data.id}`)).status, 200);
+  assert.equal((await get(`/tasks/${step.data.id}`)).status, 404);
+});
+
+test('error codes: unknown id is 404, a bad id is 400', async () => {
+  assert.equal((await get('/tasks/999999')).status, 404);
+  assert.equal((await get('/tasks/abc')).status, 400);
+  assert.equal((await put('/tasks/999999', { title: 'x' })).status, 404);
+});
+
+test('search by ticket id and by text, and lookup by key', async () => {
+  const t = await post('/tasks', { title: 'Findable zebra task', note: 'striped' });
+  const byKey = await get(`/tasks/key/${t.data.ticketKey}`);
+  assert.equal(byKey.data.id, t.data.id);
+  const q1 = await get(`/tasks?q=${encodeURIComponent(t.data.ticketKey)}`);
+  assert.equal(q1.data[0].id, t.data.id);
+  const q2 = await get('/tasks?q=zebra');
+  assert.ok(q2.data.some((x: { id: number }) => x.id === t.data.id));
+  assert.equal((await get('/tasks/key/NOPE-1')).status, 404);
+});
+
+test('reorder saves a manual order and rejects bad input', async () => {
+  const a = (await post('/tasks', { title: 'Order A' })).data.id;
+  const b = (await post('/tasks', { title: 'Order B' })).data.id;
+  const c = (await post('/tasks', { title: 'Order C' })).data.id;
+  assert.equal((await put('/tasks/reorder', { ids: [c, a, b] })).status, 200);
+  const list = (await get('/tasks?view=all')).data.filter((t: { id: number }) => [a, b, c].includes(t.id)).map((t: { id: number }) => t.id);
+  assert.deepEqual(list, [c, a, b]);
+  assert.equal((await put('/tasks/reorder', { ids: [] })).status, 400);
+  assert.equal((await put('/tasks/reorder', { ids: [a, a] })).status, 400);
+  assert.equal((await put('/tasks/reorder', { ids: [999999] })).status, 404);
+});
+
+test('export then import: first into "Imported Tasks", a second import of the same file adds nothing', async () => {
+  const exported = await fetch(`${BASE}/tasks/data/export?format=json`);
+  assert.equal(exported.status, 200);
+  const text = await exported.text();
+  assert.ok(text.includes('Findable zebra task'));
+
+  const importOnce = async () => {
+    const form = new FormData();
+    form.append('file', new Blob([text], { type: 'application/json' }), 'tasks.json');
+    const res = await fetch(`${BASE}/tasks/data/import`, { method: 'POST', body: form });
+    assert.equal(res.status, 200);
+    return (await res.json()).data as { tasksImported: number; tasksSkipped: number; listName: string; warnings: string[] };
+  };
+
+  // Tasks with no list land in a new "Imported Tasks" list; duplicates are looked for inside the target list
+  const first = await importOnce();
+  assert.equal(first.listName, 'Imported Tasks');
+  assert.ok(first.tasksImported > 0);
+  const total = (await get('/tasks?view=all')).data.length;
+
+  const second = await importOnce();
+  assert.equal(second.tasksImported, 0, 'the same file imported again creates nothing');
+  assert.equal(second.tasksSkipped, first.tasksImported);
+  assert.equal((await get('/tasks?view=all')).data.length, total);
+});
+
+test('worklog: manual entry, filtered export, delete', async () => {
+  const e = await post('/worklog', { date: '2027-02-01', account: 'SmokeCo', projectWork: 'Smoke project', priority: 'HIGH' });
+  assert.equal(e.status, 201);
+  const filtered = await (await fetch(`${BASE}/worklog/data/export?format=json&account=SmokeCo&priority=HIGH`)).json();
+  assert.equal(filtered.worklog.length, 1);
+  const none = await (await fetch(`${BASE}/worklog/data/export?format=json&account=Nobody`)).json();
+  assert.equal(none.worklog.length, 0);
+  assert.equal((await fetch(`${BASE}/worklog/data/export?priority=BOGUS`)).status, 400);
+  assert.equal((await del(`/worklog/${e.data.id}`)).status, 200);
+});
+
+test('deleting a list deletes its tasks', async () => {
+  const list = await post('/lists', { name: 'Doomed' });
+  const t = await post('/tasks', { title: 'In doomed list', listId: list.data.id });
+  assert.equal((await del(`/lists/${list.data.id}`)).status, 200);
+  assert.equal((await get(`/tasks/${t.data.id}`)).status, 404);
+});

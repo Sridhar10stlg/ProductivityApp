@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend
+        run: npm ci
+        working-directory: backend
+      - name: Prisma client
+        run: npx prisma generate
+        working-directory: backend
+      - name: Type-check backend
+        run: npx tsc --noEmit
+        working-directory: backend
+      - name: Unit tests
+        run: npm test
+        working-directory: backend
+      - name: Smoke test (temporary database)
+        run: npm run smoke
+        working-directory: backend
+
+      - name: Install frontend
+        run: npm ci
+        working-directory: frontend
+      - name: Type-check frontend
+        run: npx tsc --noEmit
+        working-directory: frontend
+
+      # Known open advisories (xlsx, zod, react-router) are listed in plan.md, so this reports without failing the build
+      - name: Audit backend
+        run: npm audit --audit-level=high
+        working-directory: backend
+        continue-on-error: true
+      - name: Audit frontend
+        run: npm audit --audit-level=high
+        working-directory: frontend
+        continue-on-error: true

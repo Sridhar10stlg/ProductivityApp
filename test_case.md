@@ -49,3 +49,9 @@ Format: **Steps**, then **Expect**.
 2. Expect: after midnight the header changes to the new day by itself, no refresh. Switching back to a tab that slept through midnight also updates.
 3. `/ibs/trends` > **Custom**: set From later than To (for example From 11 Mar, To 1 Mar).
 4. Expect: a yellow warning "That range is not valid ... Showing today only." and the numbers show today only. Fix the dates and the warning goes.
+
+## G. Smoke test and CI check (commit follows ed1bc26)
+1. `cd backend` then `npm run smoke`.
+2. Expect: it starts a server on a temporary database, 10 checks pass (lists, repeating task spawn/reopen, parent + children, error codes, search, reorder, import/export, worklog export, list delete), then cleans up. Your real database is not touched.
+3. Push to GitHub, open the repo's **Actions** tab. Expect a "CI" run with green steps for type-check, unit tests and smoke test. The two "Audit" steps may show warnings (known, listed in plan.md); they do not fail the run.
+4. Note: re-importing a file whose tasks have no list goes into a list called "Imported Tasks" (created on first import); importing the same file again skips every task. This is the existing behaviour, now covered by the smoke test.
