@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material';
+import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Menu, MenuItem, ListItemIcon, ListItemText, Divider, Checkbox, Paper } from '@mui/material';
 import dayjs from 'dayjs';
 import AddIcon from '@mui/icons-material/Add';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -14,7 +14,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CheckIcon from '@mui/icons-material/Check';
 import MenuIcon from '@mui/icons-material/Menu';
-import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation, useReorderTasksMutation } from '../store/todoApi';
+import ChecklistIcon from '@mui/icons-material/Checklist';
+import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation, useReorderTasksMutation, useDeleteTaskMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
 import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
 import { TaskItem } from './TaskItem';
@@ -91,6 +92,34 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
     setNewDue('');
   };
 
+  // Select mode: pick several rows, then act on all of them
+  const [deleteTask] = useDeleteTaskMutation();
+  const [selectMode, setSelectMode] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  useEffect(() => { setSelectMode(false); setPicked(new Set()); }, [selectedView, selectedListId, searchQuery]);
+  const leaveSelect = () => { setSelectMode(false); setPicked(new Set()); };
+  const togglePick = (id: number) => setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const pickedTasks = tasks.filter((t) => picked.has(t.id));
+
+  const runBulk = async (action: (t: (typeof tasks)[number]) => Promise<unknown>, rows = pickedTasks) => {
+    setBulkBusy(true);
+    try { for (const t of rows) await action(t); } finally { setBulkBusy(false); }
+    leaveSelect();
+  };
+  const bulkComplete = () => runBulk((t) => updateTask({ id: t.id, data: { completed: true } }), pickedTasks.filter((t) => !t.completed));
+  const bulkImportant = () => {
+    const make = pickedTasks.some((t) => !t.important); // all starred already? then unstar them
+    return runBulk((t) => updateTask({ id: t.id, data: { important: make } }));
+  };
+  const bulkMyDay = () => runBulk((t) => updateTask({ id: t.id, data: { myDay: true } }), pickedTasks.filter((t) => !t.completed));
+  const bulkDelete = async () => {
+    setConfirmBulkDelete(false);
+    // Deleting a task deletes what is under it, so skip rows whose parent is also being deleted
+    await runBulk((t) => deleteTask(t.id), pickedTasks.filter((t) => !t.ancestors.some((a) => picked.has(a.id))));
+  };
+
   const [reorderTasks] = useReorderTasksMutation();
   const [dragId, setDragId] = useState<number | null>(null);
   const [overId, setOverId] = useState<number | null>(null);
@@ -107,7 +136,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   const grouped = sortKey === 'DUE' && !searching && selectedView === 'planned';
 
   // Drag to reorder works in plain manual order only (not searching, grouped or sorted by a rule)
-  const canReorder = sortKey === 'MANUAL' && !searching && incompleteTasks.length > 1;
+  const canReorder = sortKey === 'MANUAL' && !searching && !selectMode && incompleteTasks.length > 1;
   const dropOn = (targetId: number) => {
     if (dragId === null || dragId === targetId) return;
     const all = incompleteTasks.map((t) => t.id);
@@ -120,6 +149,20 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   };
 
   const renderTask = (task: (typeof tasks)[number]) => {
+    if (selectMode) {
+      return (
+        <Box
+          key={task.id}
+          onClickCapture={(e) => { e.stopPropagation(); e.preventDefault(); togglePick(task.id); }}
+          sx={{ display: 'flex', alignItems: 'center', cursor: 'pointer', bgcolor: picked.has(task.id) ? 'action.selected' : 'transparent', borderRadius: 1 }}
+        >
+          <Checkbox size="small" checked={picked.has(task.id)} inputProps={{ 'aria-label': `Select ${task.title}` }} sx={{ ml: 0.5 }} />
+          <Box sx={{ flex: 1, minWidth: 0, pointerEvents: 'none' }}>
+            <TaskItem task={task} selected={false} onClick={() => undefined} />
+          </Box>
+        </Box>
+      );
+    }
     const item = <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} />;
     if (!canReorder) return item;
     return (
@@ -169,6 +212,13 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
           {currentList && (
             <Tooltip title="Ticket prefix: ids in this list look like this. Click to change.">
               <Chip size="small" variant="outlined" label={`${currentList.keyPrefix}-`} onClick={() => setEditPrefix(currentList.keyPrefix)} />
+            </Tooltip>
+          )}
+          {tasks.length > 0 && (
+            <Tooltip title={selectMode ? 'Stop selecting' : 'Select several tasks'}>
+              <IconButton size="small" aria-label="Select tasks" color={selectMode ? 'primary' : 'default'} onClick={() => (selectMode ? leaveSelect() : setSelectMode(true))}>
+                <ChecklistIcon />
+              </IconButton>
             </Tooltip>
           )}
           {!searching && tasks.length > 1 && (
@@ -267,19 +317,33 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
                 <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pt: 2, display: 'block' }}>
                   Completed ({completedTasks.length})
                 </Typography>
-                {completedTasks.map((task) => (
-                  <TaskItem
-                    key={task.id}
-                    task={task}
-                    selected={selectedTaskId === task.id}
-                    onClick={() => dispatch(selectTask(task.id))}
-                  />
-                ))}
+                {completedTasks.map(renderTask)}
               </>
             )}
           </>
         )}
       </Box>
+
+      {selectMode && (
+        <Paper elevation={3} sx={{ mx: 2, mb: 1, px: 1.5, py: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+          <Typography variant="body2" fontWeight={600} sx={{ mr: 1 }}>{picked.size} selected</Typography>
+          <Button size="small" onClick={() => setPicked(new Set(tasks.map((t) => t.id)))}>Select all</Button>
+          <Box sx={{ flex: 1 }} />
+          <Button size="small" disabled={bulkBusy || picked.size === 0} onClick={bulkComplete}>Complete</Button>
+          <Button size="small" disabled={bulkBusy || picked.size === 0} onClick={bulkImportant}>Star / unstar</Button>
+          <Button size="small" disabled={bulkBusy || picked.size === 0} onClick={bulkMyDay}>Add to My Day</Button>
+          <Button size="small" color="error" disabled={bulkBusy || picked.size === 0} onClick={() => setConfirmBulkDelete(true)}>Delete</Button>
+          <Button size="small" onClick={leaveSelect}>Cancel</Button>
+        </Paper>
+      )}
+
+      <ConfirmDialog
+        open={confirmBulkDelete}
+        title="Delete selected"
+        message={`Delete ${picked.size} selected item${picked.size === 1 ? '' : 's'}, with everything under them? This cannot be undone.`}
+        onConfirm={bulkDelete}
+        onCancel={() => setConfirmBulkDelete(false)}
+      />
 
       <Menu anchorEl={sortAnchor} open={!!sortAnchor} onClose={() => setSortAnchor(null)}>
         {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
