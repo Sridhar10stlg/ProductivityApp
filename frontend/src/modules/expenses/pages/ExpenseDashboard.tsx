@@ -16,6 +16,7 @@ import { CategoryPieChart } from '../components/CategoryPieChart';
 import { ExpenseList } from '../components/ExpenseList';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ImportExportPanel } from '../components/ImportExportPanel';
+import { BudgetAlerts } from '../components/BudgetAlerts';
 import { AccountFilter } from '../components/AccountFilter';
 import {
   useGetTransactionsQuery,
@@ -136,6 +137,8 @@ export function ExpenseDashboard() {
           <AccountFilter value={selectedAccounts} onChange={setSelectedAccounts} />
         </Box>
       </Box>
+
+      <BudgetAlerts accountIds={accountIds} />
 
       {/* Period filter */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>

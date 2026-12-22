@@ -161,3 +161,9 @@ This one is covered by `cd backend && npm run smoke` (test "ibs: bad dates, unkn
 3. Pick two accounts in the account filter and a date range, export: only those accounts and dates.
 4. Dashboard (`/expenses`): pick one account in the account filter, then **Export**: the file for the shown month has only that account's rows (before, the account filter was ignored).
 5. The file layout is unchanged (Date, Category, Remark, Amount out, CCY, Amount in, CCY, Wallet) and it can still be imported back.
+
+## V. Finance: budget alerts on the Dashboard
+1. Have at least one budget (`/expenses/budgets`). Make one go over its limit (spend more than its amount in the current week, month or year) and another reach 80% to 99%.
+2. Open the Dashboard (`/expenses`). Above the period filter there is a red bar "Over budget this period: <category> (130%)" with a **Budgets** button, and an orange bar "Close to the limit: <category> (85%)". Budgets under 80% are not listed.
+3. Pick an account in the account filter: the percentages follow that account (the same as on the Budgets page).
+4. When no budget is at 80% or more, no bar is shown at all. The alerts always describe the current period, whatever month the dashboard is browsing.

@@ -90,7 +90,7 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
    query per budget. Fine now, worth changing before the data grows.
 6. *Recurring transactions (L):* reuse the To-Do recurrence approach.
 7. *Smaller:* currency setting instead of a hardcoded ₹ and "INR"; use `Budget.startDate` (stored, never read);
-   budget alerts and rollover; ~~export that follows the chosen accounts and dates~~ (done 2026-12-22: the export takes the Transactions page filters, and the Dashboard export honours the account filter); a mobile pass on the Dashboard header.
+   budget alerts (done 2026-12-22: Dashboard bars for budgets at 80%+ and over; rollover not built); ~~export that follows the chosen accounts and dates~~ (done 2026-12-22: the export takes the Transactions page filters, and the Dashboard export honours the account filter); a mobile pass on the Dashboard header.
 
 ### 3.2 To-Do
 
