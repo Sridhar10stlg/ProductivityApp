@@ -411,3 +411,47 @@ test('streaks: habit and day errors are clear 4xx answers, never 500s', async ()
   assert.equal((await rawCall('DELETE', `/streaks/habits/${id}`)).status, 200);
   await rawCall('DELETE', `/streaks/habits/${other.json.data.id}`);
 });
+
+test('ibs: bad dates, unknown ids and duplicate names are clear 4xx answers, never 500s', async () => {
+  const raw = async (method: string, url: string, body?: unknown) => {
+    const res = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const d = today();
+
+  // dates: wrong shape and impossible calendar dates
+  for (const bad of ['2026-13-45', '2026-02-30', 'tomorrow', '2026-1-5']) {
+    assert.equal((await raw('GET', `/ibs/days/${bad}`)).status, 400, `GET day ${bad}`);
+    assert.equal((await raw('PUT', `/ibs/days/${bad}`, { status: 'GOOD' })).status, 400, `PUT day ${bad}`);
+  }
+  assert.equal((await raw('GET', '/ibs/days?from=2026-13-45&to=2026-12-01')).status, 400);
+  assert.equal((await raw('GET', '/ibs/days?from=2026-12-05&to=2026-12-01')).status, 400, 'to before from');
+  assert.equal((await raw('POST', '/ibs/movements', { date: '2026-02-30', bristol: 4 })).status, 400);
+  assert.equal((await raw('POST', '/ibs/movements', { date: d, bristol: 9 })).status, 400, 'Bristol type out of range');
+  assert.equal((await raw('POST', '/ibs/movements', { date: d, time: '25:61', bristol: 4 })).status, 400, 'impossible time');
+
+  // unknown ids
+  assert.equal((await raw('PUT', '/ibs/movements/999999', { bristol: 4 })).status, 404);
+  assert.equal((await raw('DELETE', '/ibs/movements/999999')).status, 404);
+  assert.equal((await raw('PUT', '/ibs/meals/999999', { description: 'x' })).status, 404);
+  assert.equal((await raw('DELETE', '/ibs/meals/999999')).status, 404);
+  assert.equal((await raw('PUT', '/ibs/triggers/999999', { name: 'x' })).status, 404);
+  assert.equal((await raw('DELETE', '/ibs/triggers/999999')).status, 404);
+  assert.equal((await raw('PUT', '/ibs/habits/999999', { name: 'x' })).status, 404);
+  assert.equal((await raw('DELETE', '/ibs/habits/999999')).status, 404);
+  assert.equal((await raw('PUT', `/ibs/days/${d}/habits/999999`, { done: true })).status, 404, 'tick for an unknown habit');
+  assert.equal((await raw('PUT', '/ibs/movements/abc', { bristol: 4 })).status, 400, 'non-numeric id');
+
+  // duplicates
+  const triggers = (await raw('GET', '/ibs/triggers')).json.data;
+  const existing = triggers[0].name;
+  const dup = await raw('POST', '/ibs/triggers', { name: existing, category: 'FOOD' });
+  assert.equal(dup.status, 409, 'duplicate tag name');
+  const made = await raw('POST', '/ibs/triggers', { name: 'Smoke tag', category: 'FOOD' });
+  assert.equal(made.status, 201);
+  assert.equal((await raw('PUT', `/ibs/triggers/${made.json.data.id}`, { name: existing })).status, 409, 'rename onto an existing tag');
+  assert.equal((await raw('DELETE', `/ibs/triggers/${made.json.data.id}`)).status, 200);
+
+  const habits = (await raw('GET', '/ibs/habits')).json.data;
+  assert.equal((await raw('POST', '/ibs/habits', { name: habits[0].name })).status, 409, 'duplicate habit name');
+});

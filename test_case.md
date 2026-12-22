@@ -151,3 +151,6 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 3. Reload the page, then open **Today** and **Tracker**: the new order is kept everywhere.
 4. Drop a habit on itself or outside the list: nothing changes. Archived (switched off) habits can be moved too.
 5. Add a habit with the name of an existing one (**Add habit**): it is refused with `A habit named "<name>" already exists`. Edit a habit and rename it to another habit's name: the same message.
+
+## T. IBS: errors are clear (automatic check)
+This one is covered by `cd backend && npm run smoke` (test "ibs: bad dates, unknown ids and duplicate names ..."): impossible dates such as `2026-13-45` and `2026-02-30` are refused (400), unknown movement/meal/tag/habit ids give 404, and a duplicate tag or habit name gives 409. By hand: in IBS Settings add a trigger tag whose name already exists; a message says so and nothing is duplicated.

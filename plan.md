@@ -179,9 +179,8 @@ manual status plus computed gut score; Bristol scale; meals with 21 trigger tags
 highlighting; food-habits checklist with automatic rules and by-hand overrides; JSON import/export.
 
 **To build, in order:**
-1. *Error states and retry (S):* a failed request leaves a spinner running forever on all four pages.
-2. *Input checks and status codes (S):* dates are checked by pattern only, so `2026-13-45` is accepted; a missing movement,
-   meal, trigger or habit returns 500; duplicate tag names return 500.
+1. **DONE (safety pass; the shared `LoadingSpinner` shows the error with a retry).** *Error states and retry (S).*
+2. **DONE (safety pass; now pinned by a smoke test, 2026-12-22).** *Input checks and status codes (S):* impossible dates are 400, a missing movement, meal, tag or habit is 404, duplicate names are 409.
 3. *Small corrections (S):* the habit tick count in the delete dialog includes "unticked override" rows; the schema
    comment lists 2 of 4 auto rules; ~~the Today page computes "today" once and goes stale after midnight; an invalid
    custom range silently falls back to today~~ (both done 2026-12-22: `useToday` hook, warning on a bad range).
