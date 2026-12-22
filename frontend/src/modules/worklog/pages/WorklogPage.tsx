@@ -14,6 +14,8 @@ import {
   Typography,
   Paper,
   Chip,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Button,
   Stack,
@@ -321,6 +323,23 @@ function countBy(rows: WorklogEntry[], pick: (r: WorklogEntry) => string) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+type Period = 'day' | 'week' | 'month';
+
+// Entries per day, week (Monday start) or month, newest first. There is no hours field, so these are counts of entries.
+export function rollUp(rows: WorklogEntry[], period: Period): { key: string; label: string; count: number }[] {
+  const keyOf = (d: string) => {
+    const day = dayjs(d);
+    if (period === 'month') return day.startOf('month').format('YYYY-MM-DD');
+    if (period === 'week') return day.subtract((day.day() + 6) % 7, 'day').format('YYYY-MM-DD'); // back to Monday
+    return day.format('YYYY-MM-DD');
+  };
+  const labelOf = (key: string) =>
+    period === 'month' ? dayjs(key).format('MMM YYYY') : period === 'week' ? `Week of ${dayjs(key).format('D MMM')}` : dayjs(key).format('ddd D MMM');
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(keyOf(r.date), (counts.get(keyOf(r.date)) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([key, count]) => ({ key, label: labelOf(key), count }));
+}
+
 export function WorklogPage() {
   // The date range is filtered by the server; text, account and priority are filtered here
   const [from, setFrom] = useState('');
@@ -329,6 +348,7 @@ export function WorklogPage() {
   const [priorityFilter, setPriorityFilter] = useState<Priority | ''>('');
   const [accountFilter, setAccountFilter] = useState('');
   const [showSummary, setShowSummary] = useState(false);
+  const [period, setPeriod] = useState<Period>('week');
   const [pendingDelete, setPendingDelete] = useState<WorklogEntry | null>(null);
 
   const { data: loaded = [], isLoading, isError } = useGetWorklogsQuery({ from: from || undefined, to: to || undefined });
@@ -495,6 +515,20 @@ export function WorklogPage() {
                   )}
                 </Stack>
               ))}
+              <Stack direction="row" gap={0.75} flexWrap="wrap" alignItems="center">
+                <Typography variant="caption" fontWeight={700} sx={{ width: 84, color: '#4a148c' }}>Over time</Typography>
+                <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v: Period | null) => v && setPeriod(v)} aria-label="Group entries by">
+                  <ToggleButton value="day" sx={{ py: 0, px: 1, fontSize: '0.7rem' }}>Day</ToggleButton>
+                  <ToggleButton value="week" sx={{ py: 0, px: 1, fontSize: '0.7rem' }}>Week</ToggleButton>
+                  <ToggleButton value="month" sx={{ py: 0, px: 1, fontSize: '0.7rem' }}>Month</ToggleButton>
+                </ToggleButtonGroup>
+                {rollUp(entries, period).slice(0, 12).map((r) => (
+                  <Chip key={r.key} size="small" variant="outlined" label={`${r.label}: ${r.count}`} />
+                ))}
+                {rollUp(entries, period).length > 12 && (
+                  <Typography variant="caption" color="text.secondary">+{rollUp(entries, period).length - 12} more</Typography>
+                )}
+              </Stack>
             </Stack>
           )}
         </Box>

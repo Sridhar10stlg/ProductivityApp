@@ -55,3 +55,10 @@ Format: **Steps**, then **Expect**.
 2. Expect: it starts a server on a temporary database, 10 checks pass (lists, repeating task spawn/reopen, parent + children, error codes, search, reorder, import/export, worklog export, list delete), then cleans up. Your real database is not touched.
 3. Push to GitHub, open the repo's **Actions** tab. Expect a "CI" run with green steps for type-check, unit tests and smoke test. The two "Audit" steps may show warnings (known, listed in plan.md); they do not fail the run.
 4. Note: re-importing a file whose tasks have no list goes into a list called "Imported Tasks" (created on first import); importing the same file again skips every task. This is the existing behaviour, now covered by the smoke test.
+
+## H. Worklog: entries per day, week and month
+1. `/worklog`: add rows dated Mon 4 Jan, Mon 4 Jan, Sun 10 Jan, Mon 11 Jan and 3 Feb of any year (use the date cell), each with project `ROLL-x`.
+2. Type `ROLL-` in the search box and open **Summary**. A new row "Over time" shows Day / Week / Month buttons (Week is selected).
+3. Week: "Week of 4 Jan: 3" (Sunday 10 Jan belongs to the week that starts Monday 4 Jan), "Week of 11 Jan: 1", "Week of 1 Feb: 1".
+4. Month: "Jan <year>: 4", "Feb <year>: 1". Day: "Mon 4 Jan: 2", "Sun 10 Jan: 1".
+5. Change the search or a filter: the numbers follow what is shown. (Counts of entries, not hours: the worklog has no time field.)

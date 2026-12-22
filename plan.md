@@ -142,7 +142,7 @@ and export with header aliases and duplicate skipping.
 1. **DONE (2026-12-18).** *Find your own entries (S-M):* the page always loads every row. The backend already filters by date; add date range,
    priority, project and text search in the UI.
 2. **DONE.** *Delete confirmation (S):* the trash icon now asks first (no undo).
-3. **PARTLY DONE.** *Totals and summary (M):* a Summary panel counts the shown entries by account, project and priority. Still open: per day, week or month roll-ups (the worklog has no hours or duration field, so these are entry counts).
+3. **DONE (2026-12-22).** *Totals and summary (M):* a Summary panel counts the shown entries by account, project and priority, and per day, week (Monday start) or month (the worklog has no hours or duration field, so these are entry counts).
 4. **DONE (2026-12-18).** *Export what you filtered (S):* the export dialog has a tick box "Only the entries matching my current filters" (shown when a filter is on); `GET /worklog/data/export` takes `from`, `to`, `q`, `priority`, `account`, `noAccount`.
 5. *Clean-up (S), mostly done earlier (shared client, `STEP`, date validation, one transaction); only the DB default (`TASK`) vs service default (`MANUAL`) still differs. Original note: the import file creates its own `PrismaClient` (checked) instead of the shared one; the `STEP` source
    type is missing from the validation and the front-end types; the database default (`TASK`) differs from the service
