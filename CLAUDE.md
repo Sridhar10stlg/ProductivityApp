@@ -100,6 +100,7 @@ only. Deleting cascades. Import/export carry the tree. Plan: `docs/plans/task-hi
 **Search:** `GET /tasks?q=` matches ticket id, title and note across all levels, lists and statuses (completed included, max 100, exact
 ticket id first); `GET /tasks/key/:key` looks up one ticket id (mounted before `/:id`). The sidebar search box uses them (`todoUiSlice.searchQuery`),
 Enter on a full id opens it, and `/todos?task=PER-15` is a deep link handled in `TodoPage`. Project status and backlog: `plan.md`.
+- List extras: drag to reorder (`PUT /tasks/reorder`, manual order only), select mode with bulk complete/star/My Day/delete, keyboard shortcuts (`hooks/useTodoShortcuts.ts`), and an optional nested view (tree icon; `localStorage` key `todo.nested`) that draws sub-tasks and steps under their task when it is in the same list
 - This module renders its own sidebar; `AppLayout` hides the global drawer on `/todos`
 - `todoUiSlice` holds the selected view/list/task (the only non-RTK-Query client state)
 

@@ -85,3 +85,13 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 4. Click away, press `/`: the cursor jumps into the search box.
 5. `?`: a "Keyboard shortcuts" dialog opens. While it is open, `n`, `j`, `k` do nothing. `Esc` closes it.
 6. Turn on select mode (checklist icon): `j`/`k` do nothing there. Shortcuts also never fire with Ctrl/Alt held, or while the Rename/Delete dialogs are open.
+
+## L. To-Do: show sub-tasks under their task (collapsible tree)
+1. `/todos` > All Tasks. Add a task `tree-parent`, open it, add sub-tasks `tree-sub1` and `tree-sub2`; open `tree-sub1`, add a step `tree-step`. Add another plain task `tree-other`.
+2. Default (flat list): every item is its own row, sub-tasks show a path like `tree-parent › tree-sub1`. No chevrons.
+3. Click the **tree icon** (Nest sub-tasks) in the list header. Expect: `tree-sub1` and `tree-sub2` are indented under `tree-parent`, `tree-step` further under `tree-sub1`, the path labels are gone, and `tree-parent` and `tree-sub1` have a chevron.
+4. Click the chevron on `tree-parent`: its sub-tasks and step disappear (the others stay). Click again: they return. Collapsing `tree-sub1` hides only `tree-step`.
+5. Refresh the page: nested mode is remembered. Click the tree icon again: back to the flat list.
+6. Complete `tree-step` (tick it): it stays under `tree-sub1`, struck through (it does not jump to "Completed").
+7. In nested mode, add `tree-sub2` to My Day and open **My Day**: it appears on its own with its path label (its parent is not in that view).
+8. Type in the search box: results are flat (the tree icon is hidden while searching). Dragging to reorder is off in nested mode, and `j`/`k` follow the on-screen order.

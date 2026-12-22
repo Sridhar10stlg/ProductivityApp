@@ -3,6 +3,8 @@ import { Box, Checkbox, Typography, IconButton, Tooltip } from '@mui/material';
 import RepeatIcon from '@mui/icons-material/Repeat';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import dayjs from 'dayjs';
 import { useUpdateTaskMutation } from '../store/todoApi';
 import { setRepeatNotice } from '../store/todoUiSlice';
@@ -21,9 +23,11 @@ interface TaskItemProps {
   task: Task;
   selected: boolean;
   onClick: () => void;
+  /** Nested list mode: how deep the row is, and a chevron to fold what is under it */
+  tree?: { depth: number; toggle?: { open: boolean; count: number; onToggle: () => void } };
 }
 
-export function TaskItem({ task, selected, onClick }: TaskItemProps) {
+export function TaskItem({ task, selected, onClick, tree }: TaskItemProps) {
   const [updateTask] = useUpdateTaskMutation();
   const dispatch = useDispatch();
 
@@ -55,7 +59,8 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
         display: 'flex',
         alignItems: 'center',
         gap: 1,
-        px: 1.5,
+        pl: 1.5 + (tree ? tree.depth * 3.5 : 0),
+        pr: 1.5,
         py: 1,
         cursor: 'pointer',
         bgcolor: selected ? 'action.selected' : 'transparent',
@@ -64,6 +69,23 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
         transition: 'background 0.15s',
       }}
     >
+      {tree && (
+        // Always take the chevron's width in nested mode, so rows line up whether or not they have anything under them
+        <Box sx={{ width: 28, flexShrink: 0, ml: -0.5 }}>
+          {tree.toggle && (
+            <Tooltip title={tree.toggle.open ? `Hide ${tree.toggle.count} under it` : `Show ${tree.toggle.count} under it`}>
+              <IconButton
+                size="small"
+                aria-label={tree.toggle.open ? 'Collapse' : 'Expand'}
+                aria-expanded={tree.toggle.open}
+                onClick={(e) => { e.stopPropagation(); tree.toggle?.onToggle(); }}
+              >
+                {tree.toggle.open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
+      )}
       <Checkbox
         checked={task.completed}
         onClick={toggleCompleted}
@@ -86,7 +108,7 @@ export function TaskItem({ task, selected, onClick }: TaskItemProps) {
             whiteSpace: 'nowrap',
           }}
         >
-          {task.ancestors.length > 0 && (
+          {task.ancestors.length > 0 && !tree?.depth && (
             // A sub-task or step is its own row, labelled with where it belongs
             <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }} title={task.ancestors.map((a) => `${a.ticketKey} ${a.title}`).join(' > ')}>
               {task.ancestors.map((a) => a.title).join(' › ')} {'› '}

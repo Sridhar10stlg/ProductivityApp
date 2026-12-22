@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Box, TextField, Typography, InputAdornment, IconButton, Tooltip, Snackbar, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Menu, MenuItem, ListItemIcon, ListItemText, Divider, Checkbox, Paper } from '@mui/material';
 import dayjs from 'dayjs';
@@ -15,6 +15,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import CheckIcon from '@mui/icons-material/Check';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChecklistIcon from '@mui/icons-material/Checklist';
+import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { useGetTasksQuery, useGetListsQuery, useCreateTaskMutation, useUpdateTaskMutation, useUpdateListMutation, useDeleteListMutation, useReorderTasksMutation, useDeleteTaskMutation } from '../store/todoApi';
 import { selectTask, setRepeatNotice, selectSmartView } from '../store/todoUiSlice';
 import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskOrder';
@@ -137,9 +138,30 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   const completedTasks = tasks.filter((t) => t.completed);
   const grouped = sortKey === 'DUE' && !searching && selectedView === 'planned';
 
+  // Nested mode: sub-tasks and steps sit under their task (when the task is in the same list) and can be folded.
+  // Off by default, so every view keeps showing them as rows of their own, labelled with their path.
+  const [nested, setNested] = useState(() => localStorage.getItem('todo.nested') === '1');
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  const toggleNested = () => setNested((v) => { localStorage.setItem('todo.nested', v ? '0' : '1'); return !v; });
+  const toggleCollapsed = (id: number) => setCollapsed((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const nestedActive = nested && !searching && !selectMode;
+  const allRows = [...incompleteTasks, ...completedTasks];
+  const presentIds = new Set(allRows.map((t) => t.id));
+  const childrenOf = new Map<number, typeof tasks>();
+  if (nestedActive) {
+    for (const t of allRows) {
+      if (t.parentId !== null && presentIds.has(t.parentId)) childrenOf.set(t.parentId, [...(childrenOf.get(t.parentId) ?? []), t]);
+    }
+  }
+  const isRoot = (t: (typeof tasks)[number]) => !nestedActive || t.parentId === null || !presentIds.has(t.parentId);
+  const openRoots = incompleteTasks.filter(isRoot);
+  const doneRoots = completedTasks.filter(isRoot);
+  // The rows in the order they are drawn (folded rows left out), for the j / k shortcuts
+  const flatten = (t: (typeof tasks)[number]): number[] => [t.id, ...(collapsed.has(t.id) ? [] : (childrenOf.get(t.id) ?? []).flatMap(flatten))];
+
   // Keyboard shortcuts (n, /, j, k, Esc, ?)
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const orderedIds = [...(grouped ? groupByDue(incompleteTasks).flatMap((g) => g.tasks) : incompleteTasks), ...completedTasks].map((t) => t.id);
+  const orderedIds = [...(grouped ? groupByDue(openRoots).flatMap((g) => g.tasks) : openRoots), ...doneRoots].flatMap(flatten);
   useTodoShortcuts({
     orderedIds,
     selectedId: selectedTaskId,
@@ -149,7 +171,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   });
 
   // Drag to reorder works in plain manual order only (not searching, grouped or sorted by a rule)
-  const canReorder = sortKey === 'MANUAL' && !searching && !selectMode && incompleteTasks.length > 1;
+  const canReorder = sortKey === 'MANUAL' && !searching && !selectMode && !nestedActive && incompleteTasks.length > 1;
   const dropOn = (targetId: number) => {
     if (dragId === null || dragId === targetId) return;
     const all = incompleteTasks.map((t) => t.id);
@@ -161,7 +183,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
     reorderTasks(ids);
   };
 
-  const renderTask = (task: (typeof tasks)[number]) => {
+  const renderTask = (task: (typeof tasks)[number], tree?: React.ComponentProps<typeof TaskItem>['tree']) => {
     if (selectMode) {
       return (
         <Box
@@ -176,7 +198,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
         </Box>
       );
     }
-    const item = <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} />;
+    const item = <TaskItem key={task.id} task={task} selected={selectedTaskId === task.id} onClick={() => dispatch(selectTask(task.id))} tree={tree} />;
     if (!canReorder) return item;
     return (
       <Box
@@ -194,6 +216,19 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
       >
         {item}
       </Box>
+    );
+  };
+
+  // One row, then (unless folded) what is under it
+  const renderNode = (task: (typeof tasks)[number], depth: number): React.ReactNode => {
+    if (!nestedActive) return renderTask(task);
+    const kids = childrenOf.get(task.id) ?? [];
+    const open = !collapsed.has(task.id);
+    return (
+      <Fragment key={task.id}>
+        {renderTask(task, { depth, toggle: kids.length ? { open, count: kids.length, onToggle: () => toggleCollapsed(task.id) } : undefined })}
+        {open && kids.map((k) => renderNode(k, depth + 1))}
+      </Fragment>
     );
   };
 
@@ -245,6 +280,13 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
             <Tooltip title="Rename or delete this list">
               <IconButton size="small" aria-label="List options" onClick={(e) => setListMenuAnchor(e.currentTarget)}>
                 <MoreVertIcon />
+              </IconButton>
+            </Tooltip>
+          )}
+          {!searching && tasks.length > 0 && (
+            <Tooltip title={nested ? 'Showing sub-tasks under their task. Click for a flat list.' : 'Show sub-tasks and steps under their task'}>
+              <IconButton size="small" aria-label="Nest sub-tasks" aria-pressed={nested} color={nested ? 'primary' : 'default'} onClick={toggleNested}>
+                <AccountTreeIcon />
               </IconButton>
             </Tooltip>
           )}
@@ -311,7 +353,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
         ) : (
           <>
             {grouped
-              ? groupByDue(incompleteTasks).map(({ group, tasks: rows }) => (
+              ? groupByDue(openRoots).map(({ group, tasks: rows }) => (
                   <Box key={group}>
                     <Typography
                       variant="caption"
@@ -321,10 +363,10 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
                     >
                       {group} ({rows.length})
                     </Typography>
-                    {rows.map(renderTask)}
+                    {rows.map((t) => renderNode(t, 0))}
                   </Box>
                 ))
-              : incompleteTasks.map(renderTask)}
+              : openRoots.map((t) => renderNode(t, 0))}
             {canReorder && !selectedTaskId && (
               <Typography variant="caption" color="text.disabled" sx={{ px: 1.5, pt: 1, display: 'block' }}>
                 Drag a task to change its order
@@ -336,7 +378,7 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
                 <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pt: 2, display: 'block' }}>
                   Completed ({completedTasks.length})
                 </Typography>
-                {completedTasks.map(renderTask)}
+                {doneRoots.map((t) => renderNode(t, 0))}
               </>
             )}
           </>
