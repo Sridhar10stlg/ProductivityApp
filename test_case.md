@@ -111,3 +111,11 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 3. Set From and To to a short range (for example one week) and click **Excel** again: only rows inside the range. Click **CSV (days)**: a single table with the Days columns for that range.
 4. Set From later than To: a warning "From must be on or before To" shows and both buttons are disabled.
 5. The existing **Export to JSON** button still gives the complete backup (it ignores the dates).
+
+## O. IBS: Doctor visit report (printable)
+1. Open the IBS sidebar: there is a new entry **Doctor report** (`/ibs/report`). Have a few days logged in the last 30 days, ideally one with blood or pain 7+/10, one with fever and one with medication ticked.
+2. The page opens on **30 days**. Expect an "IBS summary" sheet with the date range, then Overview (days with a log, movements, % in the healthy range, average Bristol type, longest gap, average gut score, how the days were marked), a Bristol type table, Warning signs, Medication/fever/vomiting, Hardest days, Possible food or drink links (only if any), and a Day by day table.
+3. Warning signs lists each flagged day with what it was (for example "Blood, Severe pain (blood, pain 8/10)") and that day's note. Medication/fever/vomiting list the dates. Compare a few numbers with the Calendar and Trends pages: they match.
+4. Click **14 days** / **90 days**: the report recalculates. Click **Custom**, set From after To: a warning shows and no report is drawn. Set a valid range: it returns.
+5. Click **Print / save as PDF**. In the print preview the sidebar, top bar and the range buttons are gone and only the report sheet remains (choose "Save as PDF" to hand it to a doctor). Cancel the preview.
+6. The report only shows what you logged; the footer line states it is self-tracked information, not a diagnosis. It records medication as yes/no only, and says so.

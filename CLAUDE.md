@@ -157,7 +157,7 @@ Weekly, LeetCode, Settings.
 
 ### IBS Tracker (`/ibs`)
 Gut-health log: daily status, bowel movements (Bristol scale), meals with trigger tags, and views over time.
-Pages: Today, Calendar, Trends, Settings. Plan and decisions: `docs/plans/ibs-tracker.md`.
+Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary of a range built in the browser from the existing endpoints), Settings. Plan and decisions: `docs/plans/ibs-tracker.md`.
 - Backend: `backend/src/modules/ibs/` (ibs.*, ibsImportExport.*, `ibs.bristol.ts`, `ibs.engine.ts`)
 - Frontend: `frontend/src/modules/ibs/`
 - DB models: `IbsDay` (manual status/reason/flags, bloating, peak pain), `IbsMovement`, `IbsMeal`, `IbsTrigger`,

@@ -89,6 +89,7 @@ const modules: ModuleConfig[] = [
       { label: 'Today', icon: <TodayIcon />, path: '/ibs' },
       { label: 'Calendar', icon: <CalendarMonthIcon />, path: '/ibs/calendar' },
       { label: 'Trends', icon: <InsightsIcon />, path: '/ibs/trends' },
+      { label: 'Doctor report', icon: <ListAltIcon />, path: '/ibs/report' },
       { label: 'Settings', icon: <SettingsIcon />, path: '/ibs/settings' },
     ],
   },

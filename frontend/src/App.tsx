@@ -19,6 +19,7 @@ import { IbsTodayPage } from './modules/ibs/pages/IbsTodayPage';
 import { IbsCalendarPage } from './modules/ibs/pages/IbsCalendarPage';
 import { IbsTrendsPage } from './modules/ibs/pages/IbsTrendsPage';
 import { IbsSettingsPage } from './modules/ibs/pages/IbsSettingsPage';
+import { IbsReportPage } from './modules/ibs/pages/IbsReportPage';
 
 function App() {
   return (
@@ -42,6 +43,7 @@ function App() {
         <Route path="/ibs" element={<IbsTodayPage />} />
         <Route path="/ibs/calendar" element={<IbsCalendarPage />} />
         <Route path="/ibs/trends" element={<IbsTrendsPage />} />
+        <Route path="/ibs/report" element={<IbsReportPage />} />
         <Route path="/ibs/settings" element={<IbsSettingsPage />} />
       </Routes>
     </AppLayout>

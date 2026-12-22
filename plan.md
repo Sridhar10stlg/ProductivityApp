@@ -15,7 +15,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, import/export, search + deep link (on branch, see 3) | No sorting/overdue grouping, no drag-drop, no list rename/delete, not usable on a phone | Wrong status codes, timezone, Excel import dates, brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
 | Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one), no trend charts | Archived-habit stats, all-N/A loophole, lossy Excel export |
-| IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no doctor report, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
+| IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
 | Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup, no production mode | Server open to the whole network, vulnerable dependencies |
 
 ## 2. Cross-cutting work (do first: it touches every module)
@@ -190,7 +190,7 @@ highlighting; food-habits checklist with automatic rules and by-hand overrides; 
 4. *Make the numbers harder to misread (S-M):* "longest gap" counts days you did not log as gaps; "movements per day"
    divides by any logged day; insights test about 20 tags with no allowance for chance and need only 4 exposure days, and
    ignore the manual status, fever and vomiting. Add a confidence note and drop unlogged days from the gap stat.
-5. *Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.
+5. ~~*Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.~~ **Done:** `/ibs/report` (frontend only, composed from the existing days/bristol/summary/insights endpoints; print styles hide the app chrome). Medication stays yes/no.
 6. **DONE (2026-12-22, `GET /ibs/data/export-sheet`, Settings page).** *Excel/CSV export, optionally for a date range (M):* Excel has Days (with the computed gut score), Movements and Meals sheets; CSV is the Days table.
 7. *Medication log with name, dose and time; optionally sleep, stress and water (M).*
 8. *Merge-style import with a preview (M):* today an existing day is skipped whole.
