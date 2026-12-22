@@ -131,6 +131,7 @@ Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
 - Dates are `"YYYY-MM-DD"` strings, not `DateTime`, so a habit day never shifts with timezones.
 - An entry row means `DONE` or `NA` (not applicable); no row means missed. A day with no entries is
   "not logged" (no result); a past day that is not logged breaks streaks, today never does.
+- LeetCode page: `GET /streaks/leetcode` also returns `patterns` (per-pattern counts, solo rate, average minutes; `leetcode.stats.ts`, pure and unit tested); search and filters run in the browser over the full list.
 - Settings (start date, thresholds, weekly goal, LeetCode gates), phases and habits are all editable
   in the Settings page. Defaults (the workbook's phases and 19 habits) are created lazily by
   `ensureDefaults()` on first use, not by `prisma db seed`.

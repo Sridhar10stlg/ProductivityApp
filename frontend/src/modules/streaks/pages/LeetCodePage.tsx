@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box,
   Card,
@@ -7,21 +7,27 @@ import {
   Chip,
   Grid,
   IconButton,
+  FormControlLabel,
+  InputAdornment,
   LinearProgress,
   Link,
+  MenuItem,
   Paper,
+  Switch,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import SearchIcon from '@mui/icons-material/Search';
 import dayjs from 'dayjs';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
@@ -37,6 +43,8 @@ const DIFFICULTY_COLORS: Record<Difficulty, 'success' | 'warning' | 'error'> = {
   HARD: 'error',
 };
 
+const NO_PATTERN = '__none__';
+
 const GATE_LABELS = {
   easy: 'Phase 1 gate: easy problems',
   total: 'Phase 2 gate: total problems',
@@ -51,11 +59,34 @@ export function LeetCodePage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LeetCodeEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LeetCodeEntry | null>(null);
+  const [search, setSearch] = useState('');
+  const [difficulty, setDifficulty] = useState<'' | Difficulty>('');
+  const [pattern, setPattern] = useState(''); // '' = all, NO_PATTERN = problems logged without one, otherwise the pattern name
+  const [redoOnly, setRedoOnly] = useState(false);
+
+  const todayStr = dayjs().format('YYYY-MM-DD');
+  const allEntries = data?.entries;
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (allEntries ?? []).filter((e) => {
+      if (difficulty && e.difficulty !== difficulty) return false;
+      if (pattern === NO_PATTERN ? !!e.pattern?.trim() : pattern && (e.pattern?.trim().toLowerCase() ?? '') !== pattern.toLowerCase()) return false;
+      if (redoOnly && !(e.redoBy && !e.redoDone)) return false;
+      if (q && !`${e.problem} ${e.pattern ?? ''} ${e.notes ?? ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allEntries, search, difficulty, pattern, redoOnly]);
 
   if (isLoading || !data) return <LoadingSpinner />;
 
-  const { entries, stats } = data;
-  const todayStr = dayjs().format('YYYY-MM-DD');
+  const { entries, stats, patterns } = data;
+  const filtering = search.trim() !== '' || difficulty !== '' || pattern !== '' || redoOnly;
+  const clearFilters = () => {
+    setSearch('');
+    setDifficulty('');
+    setPattern('');
+    setRedoOnly(false);
+  };
 
   const openForm = (entry: LeetCodeEntry | null) => {
     setEditing(entry);
@@ -122,8 +153,95 @@ export function LeetCodePage() {
         </CardContent>
       </Card>
 
+      {patterns.length > 0 && (
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="subtitle1" fontWeight={700}>By pattern</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Click a pattern to filter the log below. A low solo rate or a long average time is where to practise next.
+            </Typography>
+            <TableContainer>
+              <Table size="small" data-testid="pattern-table">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Pattern</TableCell>
+                    <TableCell align="right">Problems</TableCell>
+                    <TableCell align="right">Easy</TableCell>
+                    <TableCell align="right">Medium</TableCell>
+                    <TableCell align="right">Hard</TableCell>
+                    <TableCell align="right">Solo</TableCell>
+                    <TableCell align="right">Avg min</TableCell>
+                    <TableCell align="right">Last</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {patterns.map((p) => {
+                    const key = p.pattern ?? NO_PATTERN;
+                    return (
+                      <TableRow
+                        key={key}
+                        hover
+                        selected={pattern.toLowerCase() === key.toLowerCase()}
+                        onClick={() => setPattern(pattern.toLowerCase() === key.toLowerCase() ? '' : key)}
+                        sx={{ cursor: 'pointer' }}
+                      >
+                        <TableCell sx={{ fontWeight: 600 }}>{p.pattern ?? <em>No pattern</em>}</TableCell>
+                        <TableCell align="right">{p.total}</TableCell>
+                        <TableCell align="right">{p.easy}</TableCell>
+                        <TableCell align="right">{p.medium}</TableCell>
+                        <TableCell align="right">{p.hard}</TableCell>
+                        <TableCell align="right" sx={{ color: p.total >= 3 && p.soloRate < 0.5 ? 'error.main' : undefined, fontWeight: p.total >= 3 && p.soloRate < 0.5 ? 700 : 400 }}>
+                          {Math.round(p.soloRate * 100)}%
+                        </TableCell>
+                        <TableCell align="right">{p.avgMinutes ?? ''}</TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{dayjs(p.lastDate).format('D MMM YY')}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {entries.length > 0 && (
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
+          <TextField
+            size="small"
+            placeholder="Search problem, pattern or notes"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ minWidth: 260 }}
+            inputProps={{ 'aria-label': 'Search problems' }}
+            InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+          />
+          <TextField select size="small" label="Difficulty" value={difficulty} onChange={(e) => setDifficulty(e.target.value as '' | Difficulty)} sx={{ minWidth: 130 }}>
+            <MenuItem value="">All</MenuItem>
+            <MenuItem value="EASY">Easy</MenuItem>
+            <MenuItem value="MEDIUM">Medium</MenuItem>
+            <MenuItem value="HARD">Hard</MenuItem>
+          </TextField>
+          <TextField select size="small" label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value)} sx={{ minWidth: 170 }}>
+            <MenuItem value="">All</MenuItem>
+            {patterns.map((p) => (
+              <MenuItem key={p.pattern ?? NO_PATTERN} value={p.pattern ?? NO_PATTERN}>{p.pattern ?? 'No pattern'} ({p.total})</MenuItem>
+            ))}
+          </TextField>
+          <FormControlLabel control={<Switch size="small" checked={redoOnly} onChange={(e) => setRedoOnly(e.target.checked)} />} label="Redo pending" />
+          {filtering && (
+            <>
+              <Typography variant="body2" color="text.secondary" data-testid="filter-count">{shown.length} of {entries.length} shown</Typography>
+              <Link component="button" variant="body2" onClick={clearFilters}>Clear filters</Link>
+            </>
+          )}
+        </Box>
+      )}
+
       {entries.length === 0 ? (
         <EmptyState message="No problems logged yet" actionLabel="Log your first problem" onAction={() => openForm(null)} />
+      ) : shown.length === 0 ? (
+        <EmptyState message="No problems match these filters" actionLabel="Clear filters" onAction={clearFilters} />
       ) : (
         <TableContainer component={Paper}>
           <Table size="small">
@@ -141,7 +259,7 @@ export function LeetCodePage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {entries.map((e) => {
+              {shown.map((e) => {
                 const redoOverdue = e.redoBy && !e.redoDone && e.redoBy <= todayStr;
                 return (
                   <TableRow key={e.id} hover>

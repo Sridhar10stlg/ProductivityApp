@@ -1,5 +1,6 @@
 import prisma from '../../shared/db/prisma';
 import { addDays } from './streaks.engine';
+import { patternStats } from './leetcode.stats';
 import { ensureDefaults, todayString } from './streaks.service';
 import { CreateLeetCodeInput, UpdateLeetCodeInput } from './streaks.types';
 
@@ -24,6 +25,7 @@ export async function getLeetCode() {
 
   return {
     entries: rows,
+    patterns: patternStats(rows),
     stats: {
       total: rows.length,
       easy,

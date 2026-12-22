@@ -152,8 +152,21 @@ export interface LeetCodeEntry {
   redoBy: string | null;
 }
 
+export interface PatternRow {
+  pattern: string | null;
+  total: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  solo: number;
+  soloRate: number;
+  avgMinutes: number | null;
+  lastDate: string;
+}
+
 export interface LeetCodeData {
   entries: LeetCodeEntry[];
+  patterns: PatternRow[];
   stats: {
     total: number;
     easy: number;

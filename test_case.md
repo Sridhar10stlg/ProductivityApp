@@ -136,3 +136,11 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 4. Go to **To-Do**, then press the browser's reload: the page reloads normally (it does not show "Cannot GET /todos"). Do the same on `/ibs/report` and `/streaks/trends`.
 5. `http://localhost:4000/api/health` shows `{"status":"ok"}`; `http://localhost:4000/api/v1/nope` shows an error and not the app.
 6. Stop it with Ctrl+C. `npm run dev` still works as before (port 5173).
+
+## R. Streaks: LeetCode search, filters and pattern stats
+1. Open **Daily Streaks > LeetCode**. Log (or have) a few problems with different patterns, difficulties and notes. Spell one pattern two ways (for example `Hash map` and `hash map`).
+2. Under the phase gates there is a **By pattern** table: per pattern the problem count, Easy/Medium/Hard counts, solo rate, average minutes and last date. Most practised first, "No pattern" last. The two spellings are one row. A pattern with 3+ problems and under 50% solo shows its solo rate in red.
+3. Above the log: a search box (matches problem, pattern and notes), a Difficulty filter, a Pattern filter, a "Redo pending" switch. Try each: the log shows only matching rows and a line "N of M shown" appears with a **Clear filters** link.
+4. Click a row in the By pattern table: the log filters to that pattern (row highlighted). Click it again: the filter clears.
+5. "Redo pending" shows only problems not solved solo whose redo is not ticked. Tick a redo box: it drops out of that view.
+6. Filters that match nothing show "No problems match these filters" with a Clear filters button. The totals cards and gates at the top do not change with filters.

@@ -169,7 +169,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
 5. ~~*Trend charts (M):* productive days over time, a heatmap and a weekly trend.~~ **Done 2026-12-22:** `/streaks/trends` (day heatmap, productive days per week with the goal line, weekly average completion; 8/16/26 weeks; frontend only).
 6. *Speed (M):* every tick refetches summary, weekly and days and rescoring starts from day one. Add optimistic updates
    and narrow the recompute.
-7. *LeetCode search, filters and pattern/difficulty stats (S-M).*
+7. **DONE (2026-12-22).** *LeetCode search, filters and pattern/difficulty stats (S-M):* By-pattern table (`leetcode.stats.ts`, 6 unit tests; names merged ignoring case and spaces), search, difficulty, pattern and redo-pending filters.
 8. *Smaller:* error codes for duplicate habit names and bad ids; `saveDay` in one transaction; replace the up/down
    arrows with drag to reorder.
 
