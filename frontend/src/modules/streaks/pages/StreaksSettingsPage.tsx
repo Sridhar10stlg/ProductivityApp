@@ -18,8 +18,7 @@ import {
   alpha,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -67,6 +66,8 @@ export function StreaksSettingsPage() {
   const [habitDialogOpen, setHabitDialogOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Habit | null>(null);
+  const [dragHabitId, setDragHabitId] = useState<number | null>(null);
+  const [overHabitId, setOverHabitId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!config) return;
@@ -110,11 +111,15 @@ export function StreaksSettingsPage() {
     }
   };
 
-  const moveHabit = (index: number, delta: number) => {
+  // Drag a habit onto another one to move it there (down: it lands after that habit, up: before it)
+  const dropHabit = (targetId: number) => {
     const ids = config.habits.map((h) => h.id);
-    const target = index + delta;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
+    const from = ids.indexOf(dragHabitId ?? -1);
+    const to = ids.indexOf(targetId);
+    setDragHabitId(null);
+    setOverHabitId(null);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
     reorderHabits(ids);
   };
 
@@ -209,11 +214,23 @@ export function StreaksSettingsPage() {
                 Switch a habit off to stop it counting without losing its history. Deleting removes its history too.
               </Typography>
               <List dense>
-                {config.habits.map((h, i) => (
+                {config.habits.map((h) => (
                   <ListItem
                     key={h.id}
                     divider
-                    sx={{ opacity: h.archived ? 0.55 : 1, bgcolor: h.archived ? alpha('#000', 0.03) : undefined }}
+                    draggable
+                    data-habit-id={h.id}
+                    onDragStart={(e) => { setDragHabitId(h.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(h.id)); }}
+                    onDragOver={(e) => { if (dragHabitId !== null) { e.preventDefault(); setOverHabitId(h.id); } }}
+                    onDrop={(e) => { e.preventDefault(); dropHabit(h.id); }}
+                    onDragEnd={() => { setDragHabitId(null); setOverHabitId(null); }}
+                    sx={{
+                      opacity: dragHabitId === h.id ? 0.4 : h.archived ? 0.55 : 1,
+                      bgcolor: h.archived ? alpha('#000', 0.03) : undefined,
+                      cursor: 'grab',
+                      borderTop: '2px solid',
+                      borderTopColor: overHabitId === h.id && dragHabitId !== h.id ? 'primary.main' : 'transparent',
+                    }}
                     secondaryAction={
                       <Box sx={{ display: 'flex', alignItems: 'center' }}>
                         <Tooltip title={h.archived ? 'Off: not counted' : 'On: counted'}>
@@ -223,13 +240,12 @@ export function StreaksSettingsPage() {
                             onChange={(e) => updateHabit({ id: h.id, data: { archived: !e.target.checked } })}
                           />
                         </Tooltip>
-                        <IconButton size="small" disabled={i === 0} onClick={() => moveHabit(i, -1)}><ArrowUpwardIcon fontSize="small" /></IconButton>
-                        <IconButton size="small" disabled={i === config.habits.length - 1} onClick={() => moveHabit(i, 1)}><ArrowDownwardIcon fontSize="small" /></IconButton>
                         <IconButton size="small" onClick={() => { setEditingHabit(h); setHabitDialogOpen(true); }}><EditIcon fontSize="small" /></IconButton>
                         <IconButton size="small" onClick={() => setDeleteTarget(h)}><DeleteIcon fontSize="small" /></IconButton>
                       </Box>
                     }
                   >
+                    <DragIndicatorIcon fontSize="small" sx={{ color: 'text.disabled', mr: 1 }} titleAccess="Drag to reorder" />
                     <ListItemText
                       primary={h.name}
                       secondary={
@@ -246,7 +262,7 @@ export function StreaksSettingsPage() {
                         </Box>
                       }
                       secondaryTypographyProps={{ component: 'span' }}
-                      sx={{ pr: 22 }}
+                      sx={{ pr: 16 }}
                     />
                   </ListItem>
                 ))}

@@ -170,8 +170,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
 6. *Speed (M):* every tick refetches summary, weekly and days and rescoring starts from day one. Add optimistic updates
    and narrow the recompute.
 7. **DONE (2026-12-22).** *LeetCode search, filters and pattern/difficulty stats (S-M):* By-pattern table (`leetcode.stats.ts`, 6 unit tests; names merged ignoring case and spaces), search, difficulty, pattern and redo-pending filters.
-8. *Smaller:* error codes for duplicate habit names and bad ids; `saveDay` in one transaction; replace the up/down
-   arrows with drag to reorder.
+8. **DONE (2026-12-22).** *Smaller:* duplicate habit names answer 409 with the name in the message, bad and unknown ids answer 400 and 404 (checked in the smoke test; `saveDay` was already one transaction); habits reorder by drag instead of arrows.
 
 ### 3.5 IBS Tracker
 

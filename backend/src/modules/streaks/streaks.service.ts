@@ -152,8 +152,15 @@ export async function replacePhases(data: ReplacePhasesInput) {
   return prisma.habitPhase.findMany({ orderBy: { startsInWeek: 'asc' } });
 }
 
+// Habit names are unique; say which one clashes instead of the generic "already exists"
+async function assertHabitNameFree(name: string, exceptId?: number) {
+  const clash = await prisma.habit.findUnique({ where: { name } });
+  if (clash && clash.id !== exceptId) throw HttpError.conflict(`A habit named "${name}" already exists`);
+}
+
 export async function createHabit(data: CreateHabitInput) {
   await ensureDefaults();
+  await assertHabitNameFree(data.name);
   const last = await prisma.habit.aggregate({ _max: { sortOrder: true } });
   return prisma.habit.create({
     data: {
@@ -170,6 +177,7 @@ export async function createHabit(data: CreateHabitInput) {
 }
 
 export async function updateHabit(id: number, data: UpdateHabitInput) {
+  if (data.name !== undefined) await assertHabitNameFree(data.name, id);
   const updateData: Record<string, unknown> = {};
   if (data.name !== undefined) updateData.name = data.name;
   if (data.group !== undefined) updateData.group = data.group;

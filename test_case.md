@@ -144,3 +144,10 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 4. Click a row in the By pattern table: the log filters to that pattern (row highlighted). Click it again: the filter clears.
 5. "Redo pending" shows only problems not solved solo whose redo is not ticked. Tick a redo box: it drops out of that view.
 6. Filters that match nothing show "No problems match these filters" with a Clear filters button. The totals cards and gates at the top do not change with filters.
+
+## S. Streaks: drag to reorder habits, clearer habit errors
+1. `/streaks/settings`, the habit list. The up/down arrows are gone; each row has a grip icon on the left and can be dragged.
+2. Drag the last habit onto the first: it becomes the first. Drag the first habit onto the third: it lands after the third (moving down puts it after the one you drop on, moving up puts it before).
+3. Reload the page, then open **Today** and **Tracker**: the new order is kept everywhere.
+4. Drop a habit on itself or outside the list: nothing changes. Archived (switched off) habits can be moved too.
+5. Add a habit with the name of an existing one (**Add habit**): it is refused with `A habit named "<name>" already exists`. Edit a habit and rename it to another habit's name: the same message.

@@ -368,3 +368,46 @@ test('production mode: the built frontend is served, page routes fall back to it
   assert.equal((await health.json()).status, 'ok');
   assert.equal((await get('/lists')).status, 200);
 });
+
+test('streaks: habit and day errors are clear 4xx answers, never 500s', async () => {
+  const rawCall = async (method: string, url: string, body?: unknown) => {
+    const res = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const made = await rawCall('POST', '/streaks/habits', { name: 'Smoke habit', group: 'ANCHOR' });
+  assert.equal(made.status, 201);
+  const id = made.json.data.id;
+
+  const dup = await rawCall('POST', '/streaks/habits', { name: 'Smoke habit', group: 'BODY' });
+  assert.equal(dup.status, 409, 'creating a duplicate name');
+  assert.match(dup.json.error, /habit/i);
+  assert.match(dup.json.error, /smoke habit/i, 'the message names the habit');
+
+  const other = await rawCall('POST', '/streaks/habits', { name: 'Smoke habit two', group: 'ANCHOR' });
+  const clash = await rawCall('PUT', `/streaks/habits/${other.json.data.id}`, { name: 'Smoke habit' });
+  assert.equal(clash.status, 409, 'renaming onto an existing name');
+
+  assert.equal((await rawCall('PUT', '/streaks/habits/999999', { name: 'x' })).status, 404);
+  assert.equal((await rawCall('DELETE', '/streaks/habits/999999')).status, 404);
+  assert.equal((await rawCall('PUT', '/streaks/habits/abc', { name: 'x' })).status, 400);
+  assert.equal((await rawCall('GET', '/streaks/habits/abc/stats')).status, 400);
+  assert.equal((await rawCall('GET', '/streaks/habits/999999/stats')).status, 404);
+
+  // reordering with an unknown id is refused and leaves the order alone
+  const before = (await rawCall('GET', '/streaks/config')).json.data.habits.map((h: { id: number }) => h.id);
+  const bad = await rawCall('PUT', '/streaks/habits/order', { ids: [...before].reverse().concat(999999) });
+  assert.ok(bad.status === 400 || bad.status === 404, `reorder with unknown id gave ${bad.status}`);
+  const after = (await rawCall('GET', '/streaks/config')).json.data.habits.map((h: { id: number }) => h.id);
+  assert.deepEqual(after, before, 'order unchanged after a refused reorder');
+
+  // days: malformed and impossible dates, unknown habit ids in entries
+  assert.equal((await rawCall('GET', '/streaks/days/not-a-date')).status, 400);
+  assert.equal((await rawCall('PUT', '/streaks/days/2026-02-30', { notes: 'x' })).status, 400, 'an impossible calendar date');
+  const ghost = await rawCall('PUT', `/streaks/days/${today()}`, { entries: { 999999: 'DONE', [id]: 'DONE' } });
+  assert.equal(ghost.status, 200, 'unknown habit ids in entries are ignored, known ones saved');
+  assert.equal(ghost.json.data.entries[id], 'DONE');
+  assert.equal(ghost.json.data.entries[999999], undefined);
+
+  assert.equal((await rawCall('DELETE', `/streaks/habits/${id}`)).status, 200);
+  await rawCall('DELETE', `/streaks/habits/${other.json.data.id}`);
+});
