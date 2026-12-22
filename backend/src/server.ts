@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { startBackups } from './shared/db/backup';
@@ -57,11 +59,23 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
+// Production mode: when the frontend has been built (`npm run build`), serve it from here so one process runs the whole app.
+// Not used in development, where Vite serves the frontend. FRONTEND_DIR overrides the location.
+const FRONTEND_DIR = process.env.FRONTEND_DIR || path.resolve(__dirname, '../../frontend/dist');
+if (fs.existsSync(path.join(FRONTEND_DIR, 'index.html'))) {
+  app.use(express.static(FRONTEND_DIR));
+  // Any other GET that is not an API call is a page route of the single-page app (/todos, /ibs/report, ...)
+  app.get(/^(?!\/api\/).*/, (_req, res) => {
+    res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
+  });
+}
+
 // Global error handler (must be last)
 app.use(errorHandler);
 
 app.listen(Number(PORT), HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`);
+  if (fs.existsSync(path.join(FRONTEND_DIR, 'index.html'))) console.log(`Serving the built app from ${FRONTEND_DIR}`);
   startBackups();
 });
 

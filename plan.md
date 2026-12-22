@@ -16,7 +16,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | Worklog (`/worklog`) | Editable grid, task auto-entries, Excel/CSV/JSON import/export | No filter/search/totals/reports in the UI, no delete confirmation | Second Prisma client, loose validation |
 | Daily Streaks (`/streaks`) | Scoring engine, 5 pages, habit dashboard, LeetCode log, Excel and JSON import | No phase editor (docs say there is one) | Archived-habit stats, all-N/A loophole, lossy Excel export |
 | IBS Tracker (`/ibs`) | Everything in the plan: 4 pages, score, Bristol, triggers, auto habits | No error states, no Excel export, medication is yes/no | Loose date validation, some statistics easy to misread |
-| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup, no production mode | Server open to the whole network, vulnerable dependencies |
+| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync | No tests, no backup | Server open to the whole network, vulnerable dependencies |
 
 ## 2. Cross-cutting work (do first: it touches every module)
 
@@ -49,8 +49,7 @@ dev tools) are still open. Details of what was done are under each item.
    (`recurrence.ts`, `streaks.engine.ts`, `ibs.engine.ts`, the Finance date ranges), one smoke script that runs the
    server on a temporary database and walks create, complete, spawn, reopen, import and export, and a GitHub Action
    that runs both `tsc --noEmit` checks and `npm audit`.
-8. **Run it without dev tools (M).** The root has only `dev`. Add `build` and `start` with Express serving
-   `frontend/dist`, so the app runs from one command.
+8. **DONE (2026-12-22). Run it without dev tools (M).** Root `npm run build` and `npm start`; Express serves `frontend/dist` (and falls back to `index.html` for page routes) when it exists. One process, one port (4000).
 9. **DONE. Docs (S).** `AGENTS.md` is a copy of `CLAUDE.md` (collapse it to a pointer), `CLAUDE.md` says "four modules"
    for import/export (there are five) and does not yet mention search or `/tasks/key/:key`, and
    `docs/claude-architecture-prompt.md` is the original bootstrap prompt, not documentation. Done: `AGENTS.md` is now a pointer to

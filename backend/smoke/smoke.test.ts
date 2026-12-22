@@ -14,6 +14,7 @@ const backendDir = path.resolve(__dirname, '..');
 
 let server: ChildProcess;
 let tmpDir: string;
+let siteDir: string;
 
 const today = () => {
   const d = new Date();
@@ -38,7 +39,12 @@ const del = (u: string) => api('DELETE', u);
 before(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'productivity-smoke-'));
   const dbFile = path.join(tmpDir, 'smoke.db').replace(/\\/g, '/');
-  const env = { ...process.env, DATABASE_URL: `file:${dbFile}`, PORT: String(PORT), BACKUP_DISABLED: 'true' };
+  // A tiny stand-in for the built frontend, so production-mode serving can be checked without running a real build
+  siteDir = path.join(tmpDir, 'site');
+  fs.mkdirSync(path.join(siteDir, 'assets'), { recursive: true });
+  fs.writeFileSync(path.join(siteDir, 'index.html'), '<!doctype html><title>smoke-app</title>');
+  fs.writeFileSync(path.join(siteDir, 'assets', 'app.js'), 'console.log("smoke")');
+  const env = { ...process.env, DATABASE_URL: `file:${dbFile}`, PORT: String(PORT), BACKUP_DISABLED: 'true', FRONTEND_DIR: siteDir };
 
   execSync('npx prisma migrate deploy', { cwd: backendDir, env, stdio: 'pipe' });
 
@@ -335,4 +341,30 @@ test('ibs: spreadsheet export for a date range (Excel with 3 sheets, CSV days), 
   assert.equal((await fetch(`${BASE}/ibs/data/export-sheet?from=2027-02-31`)).status, 400);
   assert.equal((await fetch(`${BASE}/ibs/data/export-sheet?from=2027-04-01&to=2027-03-01`)).status, 400);
   assert.equal((await fetch(`${BASE}/ibs/data/export`)).status, 200, 'the JSON backup export still works');
+});
+
+test('production mode: the built frontend is served, page routes fall back to it, the API is untouched', async () => {
+  const root = `http://127.0.0.1:${PORT}`;
+  const home = await fetch(root + '/');
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /smoke-app/);
+
+  const asset = await fetch(root + '/assets/app.js');
+  assert.equal(asset.status, 200);
+  assert.match(await asset.text(), /smoke/);
+
+  // a deep link to a page of the single-page app gets index.html, not a 404
+  for (const route of ['/todos', '/ibs/report', '/streaks/habit/3']) {
+    const res = await fetch(root + route);
+    assert.equal(res.status, 200, route);
+    assert.match(await res.text(), /smoke-app/, route);
+  }
+
+  // API paths never fall back to the page: unknown ones stay errors, known ones stay JSON
+  const unknown = await fetch(root + '/api/v1/nope');
+  assert.notEqual(unknown.status, 200);
+  assert.doesNotMatch(await unknown.text(), /smoke-app/);
+  const health = await fetch(root + '/api/health');
+  assert.equal((await health.json()).status, 'ok');
+  assert.equal((await get('/lists')).status, 200);
 });

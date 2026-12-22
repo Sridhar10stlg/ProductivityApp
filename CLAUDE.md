@@ -7,6 +7,7 @@ no authentication.
 
 ## Commands
 - `npm run dev` (root) — starts both backend and frontend concurrently
+- `npm run build` then `npm start` (root) — production mode: the backend compiles to `backend/dist`, the frontend to `frontend/dist`, and Express serves both on port 4000 (`FRONTEND_DIR` overrides the folder; API paths are never answered with the page). Nothing is served in dev, where Vite does it
 - `cd backend && npm run dev` — Express server on port 4000
 - `cd frontend && npm run dev` — Vite dev server on port 5173
 - `cd backend && npx prisma migrate dev` — run database migrations

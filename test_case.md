@@ -128,3 +128,11 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 5. "Productive days per week": stacked bars (Productive, Plan C ok, Not yet) with a dashed line at your weekly goal. Compare a week's bar with the same week on the **Weekly** page: the numbers match. Weeks you did not log are empty.
 6. "Average completion per week": a line of the Avg column from the Weekly page.
 7. Click **8 weeks** and **26 weeks**: the heatmap and the charts change length. Before you have logged anything in the period, "Nothing logged in this period yet" shows instead.
+
+## Q. Run the app without dev tools (production mode)
+1. Stop `npm run dev` if it is running. In the repo root run `npm run build` (compiles the backend and builds the frontend; it takes under a minute).
+2. Run `npm start`. The console says `Server running on http://127.0.0.1:4000` and `Serving the built app from ...\frontend\dist`.
+3. Open `http://localhost:4000/` in the browser: the app opens with your real data (the same database as dev).
+4. Go to **To-Do**, then press the browser's reload: the page reloads normally (it does not show "Cannot GET /todos"). Do the same on `/ibs/report` and `/streaks/trends`.
+5. `http://localhost:4000/api/health` shows `{"status":"ok"}`; `http://localhost:4000/api/v1/nope` shows an error and not the app.
+6. Stop it with Ctrl+C. `npm run dev` still works as before (port 5173).
