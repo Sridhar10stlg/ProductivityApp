@@ -154,3 +154,10 @@ Click an empty part of the page first so no text box has focus. A **keyboard ico
 
 ## T. IBS: errors are clear (automatic check)
 This one is covered by `cd backend && npm run smoke` (test "ibs: bad dates, unknown ids and duplicate names ..."): impossible dates such as `2026-13-45` and `2026-02-30` are refused (400), unknown movement/meal/tag/habit ids give 404, and a duplicate tag or habit name gives 409. By hand: in IBS Settings add a trigger tag whose name already exists; a message says so and nothing is duplicated.
+
+## U. Finance: Excel export follows your filters
+1. `/expenses/transactions`. With no filter the button next to Select reads **Export all**. Click it: `transactions-export.xlsx` downloads with every transaction.
+2. Type a search word (or pick an account, a category, a date range, an amount range). The button changes to **Export matches**. Click it: the file contains exactly the matching transactions, all pages of them (not only the page on screen). Compare the row count with the "N results" total shown on the page.
+3. Pick two accounts in the account filter and a date range, export: only those accounts and dates.
+4. Dashboard (`/expenses`): pick one account in the account filter, then **Export**: the file for the shown month has only that account's rows (before, the account filter was ignored).
+5. The file layout is unchanged (Date, Category, Remark, Amount out, CCY, Amount in, CCY, Wallet) and it can still be imported back.

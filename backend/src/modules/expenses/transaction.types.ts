@@ -26,17 +26,22 @@ export const transactionQuerySchema = z.object({
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
+// The filters of the transactions page (search, type, category, accounts, dates, amounts). The search list and the export share them.
+const searchFilterShape = {
+  q: z.string().trim().max(100).optional(),
+  type: z.enum(['EXPENSE', 'INCOME']).optional(),
+  categoryId: z.coerce.number().int().positive().optional(),
+  accountIds: z.string().regex(/^\d+(,\d+)*$/, 'accountIds must be comma separated numbers').optional(),
+  startDate: ymd.optional(),
+  endDate: ymd.optional(),
+  minAmount: z.coerce.number().min(0).optional(),
+  maxAmount: z.coerce.number().min(0).optional(),
+};
+
 // The full transactions page: text search, filters and paging
 export const transactionSearchSchema = z
   .object({
-    q: z.string().trim().max(100).optional(),
-    type: z.enum(['EXPENSE', 'INCOME']).optional(),
-    categoryId: z.coerce.number().int().positive().optional(),
-    accountIds: z.string().regex(/^\d+(,\d+)*$/, 'accountIds must be comma separated numbers').optional(),
-    startDate: ymd.optional(),
-    endDate: ymd.optional(),
-    minAmount: z.coerce.number().min(0).optional(),
-    maxAmount: z.coerce.number().min(0).optional(),
+    ...searchFilterShape,
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
@@ -47,6 +52,23 @@ export const transactionSearchSchema = z
     message: 'The minimum amount is above the maximum',
   });
 
+// Excel export: the same filters, plus the older year / month / single account parameters
+export const transactionExportSchema = z
+  .object({
+    ...searchFilterShape,
+    year: z.coerce.number().int().min(1900).max(3000).optional(),
+    month: z.coerce.number().int().min(1).max(12).optional(),
+    accountId: z.coerce.number().int().positive().optional(),
+  })
+  .refine((v) => !v.startDate || !v.endDate || v.startDate <= v.endDate, {
+    message: 'The start date is after the end date',
+  })
+  .refine((v) => v.minAmount === undefined || v.maxAmount === undefined || v.minAmount <= v.maxAmount, {
+    message: 'The minimum amount is above the maximum',
+  })
+  .refine((v) => v.month === undefined || v.year !== undefined, { message: 'A month needs a year' });
+
+export type TransactionExportQuery = z.infer<typeof transactionExportSchema>;
 export type TransactionSearchQuery = z.infer<typeof transactionSearchSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;

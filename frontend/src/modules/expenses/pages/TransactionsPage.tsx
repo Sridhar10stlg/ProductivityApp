@@ -21,6 +21,7 @@ import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import ChecklistIcon from '@mui/icons-material/Checklist';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { EmptyState } from '../../../shared/components/EmptyState';
@@ -95,6 +96,22 @@ export function TransactionsPage() {
     page: page + 1,
     pageSize,
   });
+
+  // Excel export of everything the filters match (all pages, not only the one on screen)
+  const exportExcel = () => {
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set('q', debouncedSearch);
+    if (type !== 'ALL') params.set('type', type);
+    if (categoryId !== '') params.set('categoryId', String(categoryId));
+    if (selectedAccounts.length > 0) params.set('accountIds', selectedAccounts.join(','));
+    if (startDate) params.set('startDate', startDate);
+    if (endDate) params.set('endDate', endDate);
+    const min = toNumber(debouncedMin);
+    const max = toNumber(debouncedMax);
+    if (min !== undefined) params.set('minAmount', String(min));
+    if (max !== undefined) params.set('maxAmount', String(max));
+    window.open(`/api/v1/data/export?${params.toString()}`, '_blank');
+  };
 
   const visibleCategories = categories.filter((c) => type === 'ALL' || c.type === type);
   const filtersActive =
@@ -219,6 +236,16 @@ export function TransactionsPage() {
             Clear filters
           </Button>
         )}
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<FileDownloadIcon />}
+          onClick={exportExcel}
+          disabled={!data || data.total === 0}
+          aria-label="Export to Excel"
+        >
+          {filtersActive ? 'Export matches' : 'Export all'}
+        </Button>
         <Button
           size="small"
           variant={selectMode ? 'contained' : 'outlined'}

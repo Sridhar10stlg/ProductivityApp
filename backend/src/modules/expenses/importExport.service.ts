@@ -4,6 +4,8 @@ import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { HttpError } from '../../shared/utils/httpError';
+import { buildTransactionWhere, TransactionFilter } from './transaction.service';
+import { TransactionExportQuery } from './transaction.types';
 
 dayjs.extend(customParseFormat);
 
@@ -265,26 +267,22 @@ export async function importFromExcel(buffer: Buffer) {
   );
 }
 
-export async function exportToExcel(query: { year?: number; month?: number; type?: string; accountId?: number }) {
-  const where: Record<string, unknown> = {};
-
-  if (query.year && query.month) {
-    const start = new Date(query.year, query.month - 1, 1);
-    const end = new Date(query.year, query.month, 0, 23, 59, 59, 999);
-    where.date = { gte: start, lte: end };
-  } else if (query.year) {
-    const start = new Date(query.year, 0, 1);
-    const end = new Date(query.year, 11, 31, 23, 59, 59, 999);
-    where.date = { gte: start, lte: end };
+export async function exportToExcel(query: TransactionExportQuery) {
+  // Older callers pass year / month / accountId; turn them into the shared filter
+  const filter: TransactionFilter = { ...query };
+  if (query.year && !query.startDate && !query.endDate) {
+    const from = dayjs(new Date(query.year, (query.month ?? 1) - 1, 1));
+    const to = query.month ? from.endOf('month') : from.endOf('year');
+    filter.startDate = from.format('YYYY-MM-DD');
+    filter.endDate = to.format('YYYY-MM-DD');
   }
-
-  if (query.type) where.type = query.type;
-  if (query.accountId) where.accountId = query.accountId;
+  if (query.accountId && !query.accountIds) filter.accountIds = String(query.accountId);
+  const where = await buildTransactionWhere(filter);
 
   const transactions = await prisma.transaction.findMany({
     where,
     include: { category: true, account: true },
-    orderBy: { date: 'asc' },
+    orderBy: [{ date: 'asc' }, { id: 'asc' }],
   });
 
   const excelData = transactions.map((t) => ({

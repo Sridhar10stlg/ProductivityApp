@@ -75,6 +75,7 @@ folder and route names, the core model is `Transaction` with a `type` of `EXPENS
 - DB models: `Transaction`, `Category`, `Account`, `Budget`
 - Summaries (daily/monthly/yearly/category) are aggregated server-side, not in the browser
 - `GET /transactions/search` (mounted before `/:id`) is the paged, searchable list behind the Transactions page; it also returns totals for every match
+- `GET /data/export` takes the same filters as `/transactions/search` (`q`, `type`, `categoryId`, `accountIds`, `startDate`, `endDate`, `minAmount`, `maxAmount`; shared `buildTransactionWhere`) plus the older `year`, `month`, `accountId`
 - Most endpoints accept an `accountIds` query param — comma-separated, e.g. `1,2,3`
 
 ### To-Do (`/todos`)

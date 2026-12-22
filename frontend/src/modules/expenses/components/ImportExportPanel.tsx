@@ -17,9 +17,10 @@ import { useImportExcelMutation } from '../store/expenseApi';
 interface ImportExportPanelProps {
   year?: number;
   month?: number;
+  accountIds?: number[]; // the accounts picked in the filter; none means all
 }
 
-export function ImportExportPanel({ year, month }: ImportExportPanelProps) {
+export function ImportExportPanel({ year, month, accountIds }: ImportExportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importExcel, { isLoading: isImporting }] = useImportExcelMutation();
   const [resultDialogOpen, setResultDialogOpen] = useState(false);
@@ -62,6 +63,7 @@ export function ImportExportPanel({ year, month }: ImportExportPanelProps) {
     const params = new URLSearchParams();
     if (year) params.set('year', String(year));
     if (month) params.set('month', String(month));
+    if (accountIds && accountIds.length > 0) params.set('accountIds', accountIds.join(','));
     window.open(`/api/v1/data/export?${params.toString()}`, '_blank');
   };
 

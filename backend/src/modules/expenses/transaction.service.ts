@@ -2,6 +2,9 @@ import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import { Prisma } from '@prisma/client';
 import { CreateTransactionInput, UpdateTransactionInput, TransactionQuery, TransactionSearchQuery } from './transaction.types';
+
+// What the filters (search box, type, category, accounts, dates, amounts) need, without the paging
+export type TransactionFilter = Omit<TransactionSearchQuery, 'page' | 'pageSize'>;
 import { HttpError } from '../../shared/utils/httpError';
 import { getMonthRange, getYearRange } from '../../shared/utils/dateUtils';
 
@@ -50,8 +53,8 @@ export async function getAllTransactions(query: TransactionQuery) {
   });
 }
 
-// Paged, searchable list for the Transactions page. Totals cover every match, not only the current page.
-export async function searchTransactions(query: TransactionSearchQuery) {
+// The where clause behind the Transactions page; the Excel export uses it too, so it exports exactly what the page shows.
+export async function buildTransactionWhere(query: TransactionFilter): Promise<Prisma.TransactionWhereInput> {
   const where: Prisma.TransactionWhereInput = {};
 
   if (query.startDate || query.endDate) {
@@ -99,6 +102,12 @@ export async function searchTransactions(query: TransactionSearchQuery) {
     if (query.q !== '' && Number.isFinite(asNumber)) or.push({ amount: asNumber });
     where.OR = or;
   }
+  return where;
+}
+
+// Paged, searchable list for the Transactions page. Totals cover every match, not only the current page.
+export async function searchTransactions(query: TransactionSearchQuery) {
+  const where = await buildTransactionWhere(query);
 
   const [items, total, sums] = await Promise.all([
     prisma.transaction.findMany({

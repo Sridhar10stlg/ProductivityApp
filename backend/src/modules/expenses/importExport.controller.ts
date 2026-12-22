@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { importFromExcel, exportToExcel } from './importExport.service';
+import { transactionExportSchema } from './transaction.types';
 
 export async function handleImport(req: Request, res: Response, next: NextFunction) {
   try {
@@ -16,14 +17,7 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
 
 export async function handleExport(req: Request, res: Response, next: NextFunction) {
   try {
-    const { year, month, type, accountId } = req.query;
-
-    const buffer = await exportToExcel({
-      year: year ? parseInt(year as string, 10) : undefined,
-      month: month ? parseInt(month as string, 10) : undefined,
-      type: type as string | undefined,
-      accountId: accountId ? parseInt(accountId as string, 10) : undefined,
-    });
+    const buffer = await exportToExcel(transactionExportSchema.parse(req.query));
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename=transactions-export.xlsx`);

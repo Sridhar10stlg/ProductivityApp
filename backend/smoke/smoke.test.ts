@@ -455,3 +455,43 @@ test('ibs: bad dates, unknown ids and duplicate names are clear 4xx answers, nev
   const habits = (await raw('GET', '/ibs/habits')).json.data;
   assert.equal((await raw('POST', '/ibs/habits', { name: habits[0].name })).status, 409, 'duplicate habit name');
 });
+
+test('finance: the Excel export follows the same filters as the Transactions page', async () => {
+  const XLSX = await import('xlsx');
+  const cat = await post('/categories', { name: 'Export cat', type: 'EXPENSE' });
+  const incCat = await post('/categories', { name: 'Export income', type: 'INCOME' });
+  const a1 = await post('/accounts', { name: 'Export wallet A' });
+  const a2 = await post('/accounts', { name: 'Export wallet B' });
+  const mk = (amount: number, type: string, categoryId: number, accountId: number, date: string, description: string) =>
+    post('/transactions', { amount, type, categoryId, accountId, date, description });
+  await mk(100, 'EXPENSE', cat.data.id, a1.data.id, '2027-02-03', 'exp-lunch');
+  await mk(200, 'EXPENSE', cat.data.id, a2.data.id, '2027-02-20', 'exp-rent');
+  await mk(300, 'INCOME', incCat.data.id, a1.data.id, '2027-03-05', 'exp-salary');
+  await mk(50, 'EXPENSE', cat.data.id, a1.data.id, '2027-03-31', 'exp-late');
+
+  const rows = async (qs: string) => {
+    const res = await fetch(`${BASE}/data/export?${qs}`);
+    assert.equal(res.status, 200, qs);
+    const wb = XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' });
+    return XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Money Tracker']).map((r) => String(r.Remark));
+  };
+  const mine = (all: string[]) => all.filter((r) => r.startsWith('exp-')).sort();
+
+  assert.deepEqual(mine(await rows('')), ['exp-late', 'exp-lunch', 'exp-rent', 'exp-salary'], 'no filter: everything');
+  assert.deepEqual(mine(await rows('accountIds=' + a2.data.id)), ['exp-rent'], 'one account');
+  assert.deepEqual(mine(await rows(`accountIds=${a1.data.id},${a2.data.id}&startDate=2027-02-01&endDate=2027-02-28`)), ['exp-lunch', 'exp-rent'], 'accounts and dates');
+  assert.deepEqual(mine(await rows('startDate=2027-03-05&endDate=2027-03-31')), ['exp-late', 'exp-salary'], 'date range includes both end days');
+  assert.deepEqual(mine(await rows('type=INCOME')), ['exp-salary'], 'type');
+  assert.deepEqual(mine(await rows('q=exp-r')), ['exp-rent'], 'search text');
+  assert.deepEqual(mine(await rows('minAmount=150&maxAmount=250')), ['exp-rent'], 'amount range');
+  assert.deepEqual(mine(await rows(`categoryId=${incCat.data.id}`)), ['exp-salary'], 'category');
+  // the older year / month / accountId parameters still work
+  assert.deepEqual(mine(await rows('year=2027&month=2')), ['exp-lunch', 'exp-rent'], 'legacy year and month');
+  assert.deepEqual(mine(await rows('year=2027')), ['exp-late', 'exp-lunch', 'exp-rent', 'exp-salary'], 'legacy year');
+  assert.deepEqual(mine(await rows(`year=2027&accountId=${a2.data.id}`)), ['exp-rent'], 'legacy single account');
+
+  // bad input is a 400, not an empty or broken file
+  for (const bad of ['startDate=2027-03-05&endDate=2027-02-01', 'startDate=garbage', 'accountIds=1,x', 'minAmount=9&maxAmount=1', 'month=2']) {
+    assert.equal((await fetch(`${BASE}/data/export?${bad}`)).status, 400, bad);
+  }
+});

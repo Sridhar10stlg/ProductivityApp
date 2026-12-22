@@ -132,7 +132,7 @@ export function ExpenseDashboard() {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
         <PageHeader title="Finance Dashboard" subtitle={subtitle} />
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          <ImportExportPanel year={selectedYear} month={selectedMonth} />
+          <ImportExportPanel year={selectedYear} month={selectedMonth} accountIds={selectedAccounts} />
           <AccountFilter value={selectedAccounts} onChange={setSelectedAccounts} />
         </Box>
       </Box>
