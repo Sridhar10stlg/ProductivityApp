@@ -10,7 +10,7 @@ import { HttpError } from '../../shared/utils/httpError';
 
 export async function exportJson() {
   await ensureDefaults();
-  const [triggers, habits, checks, days, movements, meals] = await Promise.all([
+  const [triggers, habits, checks, days, movements, meals, medications] = await Promise.all([
     prisma.ibsTrigger.findMany({ orderBy: { name: 'asc' } }),
     prisma.ibsHabit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     prisma.ibsHabitCheck.findMany({ orderBy: { date: 'asc' }, include: { habit: true } }),
@@ -20,6 +20,7 @@ export async function exportJson() {
       orderBy: [{ date: 'asc' }, { time: 'asc' }],
       include: { triggers: { include: { trigger: true } } },
     }),
+    prisma.ibsMedication.findMany({ orderBy: [{ date: 'asc' }, { time: 'asc' }, { id: 'asc' }] }),
   ]);
   return {
     version: 1,
@@ -48,6 +49,7 @@ export async function exportJson() {
       mucus: m.mucus,
       notes: m.notes,
     })),
+    medications: medications.map((m) => ({ date: m.date, time: m.time, name: m.name, dose: m.dose, notes: m.notes })),
     meals: meals.map((m) => ({
       date: m.date,
       time: m.time,
@@ -68,6 +70,8 @@ export interface IbsImportResult {
   movementsDuplicate: number;
   mealsAdded: number;
   mealsDuplicate: number;
+  medicationsAdded: number;
+  medicationsDuplicate: number;
 }
 
 export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
@@ -80,8 +84,8 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
   const parsed = importFileSchema.safeParse(raw);
   if (!parsed.success) throw HttpError.badRequest('Unrecognised format: expected an IBS export with days, movements and meals');
   const file = parsed.data;
-  if (!file.days.length && !file.movements.length && !file.meals.length && !file.habitChecks.length) {
-    throw HttpError.badRequest('The file has no days, movements, meals or habit checks to import');
+  if (!file.days.length && !file.movements.length && !file.meals.length && !file.habitChecks.length && !file.medications.length) {
+    throw HttpError.badRequest('The file has no days, movements, meals, medication or habit checks to import');
   }
 
   await ensureDefaults();
@@ -95,6 +99,8 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
     movementsDuplicate: 0,
     mealsAdded: 0,
     mealsDuplicate: 0,
+    medicationsAdded: 0,
+    medicationsDuplicate: 0,
   };
 
   await prisma.$transaction(
@@ -216,6 +222,23 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
         }
         result.mealsAdded = fresh.length;
         result.mealsDuplicate = duplicates;
+      }
+
+      // 5. Medication
+      if (file.medications.length) {
+        const dates = file.medications.map((m) => m.date).sort();
+        const existing = await tx.ibsMedication.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } });
+        type D = (typeof file.medications)[number];
+        const keyOf = (m: { date: string; time?: string | null; name: string; dose?: string | null }) =>
+          [m.date, m.time ?? '', normText(m.name), normText(m.dose)].join('|');
+        const { fresh, duplicates } = splitNewAndDuplicate<D>(file.medications, existing.map(keyOf), keyOf);
+        if (fresh.length) {
+          await tx.ibsMedication.createMany({
+            data: fresh.map((m) => ({ date: m.date, time: m.time ?? null, name: m.name, dose: m.dose || null, notes: m.notes || null })),
+          });
+        }
+        result.medicationsAdded = fresh.length;
+        result.medicationsDuplicate = duplicates;
       }
     },
     { timeout: 120000, maxWait: 10000 }

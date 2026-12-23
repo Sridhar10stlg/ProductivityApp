@@ -165,7 +165,7 @@ Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary 
 - Backend: `backend/src/modules/ibs/` (ibs.*, ibsImportExport.*, `ibs.bristol.ts`, `ibs.engine.ts`)
 - Frontend: `frontend/src/modules/ibs/`
 - DB models: `IbsDay` (manual status/reason/flags, bloating, peak pain), `IbsMovement`, `IbsMeal`, `IbsTrigger`,
-  `IbsMealTrigger`, `IbsHabit`, `IbsHabitCheck`
+  `IbsMealTrigger`, `IbsHabit`, `IbsHabitCheck`, `IbsMedication`
 - **Everything derived is computed on read, never stored**, in the pure functions of `ibs.engine.ts`: the gut score
   (0-100, weighted Bristol/pain/bloating/urgency/blood, bands GOOD/OKAY/ROUGH/SEVERE), status streak, month counts,
   Bristol stats, trend note and trigger insights. Weights and thresholds are constants at the top of that file.
@@ -183,6 +183,7 @@ Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary 
   never stored. The user can still tick or untick it for a day: that stores an override (`IbsHabitCheck.done`, true or false), and
   setting it back to what the rule says deletes the override. Rules: `ALL_MEALS` (breakfast, lunch and dinner logged), `EARLY_DINNER` (dinner before 20:00),
   `NO_OUTSIDE_FOOD` and `NO_SPICY_OILY` (at least one meal logged and none carries the listed trigger tags, matched by name).
+- **Medication log**: `IbsMedication` rows (date, optional time, name, optional dose and notes) via `/ibs/medications` (+ `/medications/names`, most-used first with the last dose, for suggestions). A day's `tookMedication` is the manual yes/no switch **or** any logged dose; `medicationSwitch` is the switch alone, and the Today switch is locked while doses exist. Included in the day payload (`medications`), JSON export/import (count-based duplicate check), the Excel Medication sheet (and names in the Days sheet) and the doctor report.
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export

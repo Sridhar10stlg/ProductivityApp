@@ -8,6 +8,9 @@ import type {
   Insights,
   Meal,
   MealData,
+  Medication,
+  MedicationData,
+  MedicationName,
   Movement,
   MovementData,
   Reference,
@@ -88,6 +91,27 @@ export const ibsApi = createApi({
     deleteMeal: builder.mutation<void, number>({
       query: (id) => ({ url: `/meals/${id}`, method: 'DELETE' }),
       invalidatesTags: ['IbsDay', 'IbsTrigger'],
+    }),
+
+    // ─── Medication ───
+    getMedicationNames: builder.query<MedicationName[], void>({
+      query: () => '/medications/names',
+      transformResponse: unwrap<MedicationName[]>,
+      providesTags: ['IbsDay'],
+    }),
+    createMedication: builder.mutation<Medication, MedicationData>({
+      query: (body) => ({ url: '/medications', method: 'POST', body }),
+      transformResponse: unwrap<Medication>,
+      invalidatesTags: ['IbsDay'],
+    }),
+    updateMedication: builder.mutation<Medication, { id: number; data: Partial<MedicationData> }>({
+      query: ({ id, data }) => ({ url: `/medications/${id}`, method: 'PUT', body: data }),
+      transformResponse: unwrap<Medication>,
+      invalidatesTags: ['IbsDay'],
+    }),
+    deleteMedication: builder.mutation<void, number>({
+      query: (id) => ({ url: `/medications/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['IbsDay'],
     }),
 
     // ─── Triggers ───
@@ -178,6 +202,10 @@ export const {
   useCreateMealMutation,
   useUpdateMealMutation,
   useDeleteMealMutation,
+  useGetMedicationNamesQuery,
+  useCreateMedicationMutation,
+  useUpdateMedicationMutation,
+  useDeleteMedicationMutation,
   useGetTriggersQuery,
   useCreateTriggerMutation,
   useUpdateTriggerMutation,

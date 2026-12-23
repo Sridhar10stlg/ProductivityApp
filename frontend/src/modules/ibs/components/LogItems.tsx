@@ -3,9 +3,10 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
+import MedicationIcon from '@mui/icons-material/Medication';
 import { BristolGlyph } from './BristolGlyph';
 import { BRISTOL_STYLE, MEAL_KIND_LABEL, URGENCY_LABEL } from '../utils/ibsStyle';
-import type { Meal, Movement } from '../types/ibs.types';
+import type { Meal, Medication, Movement } from '../types/ibs.types';
 
 interface ActionProps {
   onEdit?: () => void;
@@ -44,6 +45,26 @@ export function MovementItem({ movement, onEdit, onDelete }: { movement: Movemen
       </Box>
       {onEdit && <IconButton size="small" aria-label="Edit movement" onClick={onEdit}><EditIcon fontSize="small" /></IconButton>}
       {onDelete && <IconButton size="small" aria-label="Delete movement" onClick={onDelete}><DeleteIcon fontSize="small" /></IconButton>}
+    </Box>
+  );
+}
+
+export function MedicationItem({ medication, onEdit, onDelete }: { medication: Medication } & ActionProps) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+      <Box sx={{ width: 48, display: 'flex', justifyContent: 'center', color: 'text.secondary' }}>
+        <MedicationIcon />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography variant="body2" fontWeight={700}>{medication.name}</Typography>
+          {medication.dose && <Typography variant="body2">{medication.dose}</Typography>}
+          <Typography variant="body2" color="text.secondary">{medication.time ?? 'time not noted'}</Typography>
+        </Box>
+        {medication.notes && <Typography variant="body2" color="text.secondary">{medication.notes}</Typography>}
+      </Box>
+      {onEdit && <IconButton size="small" aria-label="Edit medication" onClick={onEdit}><EditIcon fontSize="small" /></IconButton>}
+      {onDelete && <IconButton size="small" aria-label="Delete medication" onClick={onDelete}><DeleteIcon fontSize="small" /></IconButton>}
     </Box>
   );
 }

@@ -369,10 +369,10 @@ export function IbsSettingsPage() {
               {sheetBad && <Alert severity="warning" sx={{ mt: 1 }}>From must be on or before To.</Alert>}
               {result && (
                 <Alert severity="success" sx={{ mt: 2 }}>
-                  Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.daysAdded} days and {result.habitChecksAdded} habit ticks
+                  Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.medicationsAdded} medication doses, {result.daysAdded} days and {result.habitChecksAdded} habit ticks
                   {result.triggersCreated > 0 ? `, and ${result.triggersCreated} new trigger tags` : ''}.
-                  {result.movementsDuplicate + result.mealsDuplicate > 0
-                    ? ` ${result.movementsDuplicate + result.mealsDuplicate} entries already existed.`
+                  {result.movementsDuplicate + result.mealsDuplicate + result.medicationsDuplicate > 0
+                    ? ` ${result.movementsDuplicate + result.mealsDuplicate + result.medicationsDuplicate} entries already existed.`
                     : ''}
                   {result.daysSkipped > 0 ? ` ${result.daysSkipped} days already existed and were left as they were.` : ''}
                 </Alert>

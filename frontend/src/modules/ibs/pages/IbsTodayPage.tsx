@@ -14,17 +14,19 @@ import { GutScoreChip } from '../components/GutScoreChip';
 import { ScaleSelect } from '../components/ScaleSelect';
 import { MovementDialog } from '../components/MovementDialog';
 import { MealDialog } from '../components/MealDialog';
-import { MealItem, MovementItem } from '../components/LogItems';
+import { MedicationDialog } from '../components/MedicationDialog';
+import { MealItem, MedicationItem, MovementItem } from '../components/LogItems';
 import { HabitChecklistCard } from '../components/HabitChecklist';
 import { Disclaimer, RedFlagChips, RedFlagHint } from '../components/Notes';
 import {
   useDeleteMealMutation,
+  useDeleteMedicationMutation,
   useDeleteMovementMutation,
   useGetDayQuery,
   useGetSummaryQuery,
   useSaveDayMutation,
 } from '../store/ibsApi';
-import type { Meal, Movement } from '../types/ibs.types';
+import type { Meal, Medication, Movement } from '../types/ibs.types';
 
 export function IbsTodayPage() {
   const todayStr = useToday();
@@ -37,11 +39,13 @@ export function IbsTodayPage() {
   const [saveDay] = useSaveDayMutation();
   const [deleteMovement] = useDeleteMovementMutation();
   const [deleteMeal] = useDeleteMealMutation();
+  const [deleteMedication] = useDeleteMedicationMutation();
 
   const [notes, setNotes] = useState('');
   const [movementDialog, setMovementDialog] = useState<{ open: boolean; movement: Movement | null }>({ open: false, movement: null });
   const [mealDialog, setMealDialog] = useState<{ open: boolean; meal: Meal | null }>({ open: false, meal: null });
-  const [confirm, setConfirm] = useState<{ kind: 'movement' | 'meal'; id: number } | null>(null);
+  const [medDialog, setMedDialog] = useState<{ open: boolean; medication: Medication | null }>({ open: false, medication: null });
+  const [confirm, setConfirm] = useState<{ kind: 'movement' | 'meal' | 'medication'; id: number } | null>(null);
 
   useEffect(() => {
     setNotes(day?.notes ?? '');
@@ -138,6 +142,29 @@ export function IbsTodayPage() {
       </Box>
 
       <Card>
+        <CardContent>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Typography variant="h6" fontWeight={700}>Medication</Typography>
+            <Button startIcon={<AddIcon />} onClick={() => setMedDialog({ open: true, medication: null })}>
+              Log medication
+            </Button>
+          </Box>
+          {day.medications.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">No medication logged for this day.</Typography>
+          ) : (
+            day.medications.map((m) => (
+              <MedicationItem
+                key={m.id}
+                medication={m}
+                onEdit={() => setMedDialog({ open: true, medication: m })}
+                onDelete={() => setConfirm({ kind: 'medication', id: m.id })}
+              />
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <Typography variant="h6" fontWeight={700}>Symptoms and notes</Typography>
           <ScaleSelect
@@ -169,13 +196,15 @@ export function IbsTodayPage() {
         movement={movementDialog.movement}
       />
       <MealDialog open={mealDialog.open} onClose={() => setMealDialog({ open: false, meal: null })} date={date} meal={mealDialog.meal} />
+      <MedicationDialog open={medDialog.open} onClose={() => setMedDialog({ open: false, medication: null })} date={date} medication={medDialog.medication} />
       <ConfirmDialog
         open={!!confirm}
-        title={confirm?.kind === 'movement' ? 'Delete movement' : 'Delete meal'}
+        title={confirm?.kind === 'movement' ? 'Delete movement' : confirm?.kind === 'medication' ? 'Delete medication' : 'Delete meal'}
         message={`Delete this ${confirm?.kind ?? 'entry'}? This cannot be undone.`}
         onConfirm={async () => {
           if (confirm?.kind === 'movement') await deleteMovement(confirm.id);
           if (confirm?.kind === 'meal') await deleteMeal(confirm.id);
+          if (confirm?.kind === 'medication') await deleteMedication(confirm.id);
           setConfirm(null);
         }}
         onCancel={() => setConfirm(null)}

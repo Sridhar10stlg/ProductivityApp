@@ -297,7 +297,7 @@ test('streaks: a full backup restores exactly what was saved, and refuses bad or
   assert.equal((await get('/streaks/config')).data.settings.weeklyGoal, 4);
 });
 
-test('ibs: spreadsheet export for a date range (Excel with 3 sheets, CSV days), with computed gut score', async () => {
+test('ibs: spreadsheet export for a date range (Excel with 4 sheets, CSV days), with computed gut score', async () => {
   const XLSX = await import('xlsx');
   const triggers = (await get('/ibs/triggers')).data as { id: number; name: string }[];
   assert.ok(triggers.length > 0);
@@ -314,7 +314,7 @@ test('ibs: spreadsheet export for a date range (Excel with 3 sheets, CSV days), 
   };
 
   const all = await sheets('format=xlsx');
-  assert.deepEqual(all.SheetNames, ['Days', 'Movements', 'Meals']);
+  assert.deepEqual(all.SheetNames, ['Days', 'Movements', 'Medication', 'Meals']);
   const days = XLSX.utils.sheet_to_json<Record<string, unknown>>(all.Sheets.Days);
   assert.equal(days.length, 2);
   const first = days.find((d) => d.Date === '2027-03-01') as Record<string, unknown>;
@@ -605,4 +605,58 @@ test('finance: transfers move money between accounts without touching income or 
 
   await del(`/transactions/${t.data.id}`);
   assert.equal(((await get('/accounts')).data as { id: number; balance: number }[]).find((x) => x.id === b.data.id)!.balance, 0);
+});
+
+test('ibs: medication log (doses per day, names, import/export, Excel)', async () => {
+  const XLSX = await import('xlsx');
+  const d = '2027-05-02';
+  assert.equal((await post('/ibs/medications', { date: d, name: '   ' })).status, 400, 'a name is required');
+  assert.equal((await post('/ibs/medications', { date: 'nope', name: 'X' })).status, 400, 'bad date');
+  assert.equal((await post('/ibs/medications', { date: d, name: 'X', time: '25:00' })).status, 400, 'bad time');
+  assert.equal((await put('/ibs/medications/99999', { name: 'Y' })).status, 404);
+  assert.equal((await del('/ibs/medications/99999')).status, 404);
+
+  assert.equal((await get(`/ibs/days/${d}`)).data.tookMedication, false);
+  const a = await post('/ibs/medications', { date: d, time: '21:00', name: 'Buscopan', dose: '10 mg' });
+  const b = await post('/ibs/medications', { date: d, time: '08:00', name: 'Probiotic' });
+  assert.equal(a.status, 201);
+  const day = (await get(`/ibs/days/${d}`)).data;
+  assert.equal(day.tookMedication, true, 'a logged dose makes it a medication day');
+  assert.equal(day.medicationSwitch, false, 'the manual switch is separate');
+  assert.deepEqual(day.medications.map((m: { name: string }) => m.name), ['Probiotic', 'Buscopan'], 'sorted by time');
+  assert.equal((await get(`/ibs/days?from=${d}&to=${d}`)).data[0].medications.length, 2);
+
+  const names = (await get('/ibs/medications/names')).data as { name: string; lastDose: string | null }[];
+  assert.equal(names.find((n) => n.name === 'Buscopan')!.lastDose, '10 mg');
+
+  assert.equal((await put(`/ibs/medications/${b.data.id}`, { dose: '1 capsule' })).data.dose, '1 capsule');
+
+  // export, delete, import twice: the second import adds nothing
+  const exp = await (await fetch(`${BASE}/ibs/data/export`)).json();
+  const meds = (exp.data ?? exp).medications as { name: string }[];
+  assert.ok(meds.some((m) => m.name === 'Buscopan'));
+  const doImport = async () => {
+    const form = new FormData();
+    form.append('file', new Blob([JSON.stringify(exp.data ?? exp)]), 'ibs.json');
+    const res = await fetch(`${BASE}/ibs/data/import`, { method: 'POST', body: form });
+    assert.equal(res.status, 200, await res.clone().text());
+    return (await res.json()).data;
+  };
+  const again = await doImport();
+  assert.equal(again.medicationsAdded, 0);
+  assert.ok(again.medicationsDuplicate >= 2);
+  await del(`/ibs/medications/${a.data.id}`);
+  await del(`/ibs/medications/${b.data.id}`);
+  assert.equal((await get(`/ibs/days/${d}`)).data.tookMedication, false, 'no doses left');
+  const restored = await doImport();
+  assert.ok(restored.medicationsAdded >= 2, 'the import brings the doses back');
+  assert.equal((await get(`/ibs/days/${d}`)).data.medications.length, 2);
+
+  // Excel: a Medication sheet and the names in the day sheet
+  const xl = await fetch(`${BASE}/ibs/data/export-sheet?from=${d}&to=${d}&format=xlsx`);
+  assert.equal(xl.status, 200);
+  const wb = XLSX.read(Buffer.from(await xl.arrayBuffer()), { type: 'buffer' });
+  assert.ok(wb.SheetNames.includes('Medication'));
+  const dayRow = XLSX.utils.sheet_to_json<{ Medication: string }>(wb.Sheets.Days)[0];
+  assert.match(dayRow.Medication, /Buscopan 10 mg/);
 });

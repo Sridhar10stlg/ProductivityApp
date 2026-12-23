@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import dayjs from 'dayjs';
 import { useGetDayQuery } from '../store/ibsApi';
 import { GutScoreChip } from './GutScoreChip';
-import { MealItem, MovementItem } from './LogItems';
+import { MealItem, MedicationItem, MovementItem } from './LogItems';
 import { RedFlagChips } from './Notes';
 import { SICK_REASON_LABEL, STATUS_STYLE } from '../utils/ibsStyle';
 import type { IbsDay, Meal, Movement } from '../types/ibs.types';
@@ -105,6 +105,14 @@ export function DayDrawer({ date, onClose }: DayDrawerProps) {
             timeline(day).map((e) =>
               e.kind === 'meal' ? <MealItem key={`m${e.meal.id}`} meal={e.meal} /> : <MovementItem key={`b${e.movement.id}`} movement={e.movement} />
             )
+          )}
+
+          {day.medications.length > 0 && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Medication</Typography>
+              {day.medications.map((m) => <MedicationItem key={m.id} medication={m} />)}
+            </>
           )}
 
           {day.notes && (

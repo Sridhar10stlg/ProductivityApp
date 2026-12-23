@@ -79,8 +79,8 @@ export function StatusSelector({ day }: StatusSelectorProps) {
         <FormControlLabel control={<Switch checked={day.fever} onChange={(e) => save({ fever: e.target.checked })} />} label="Fever" />
         <FormControlLabel control={<Switch checked={day.vomiting} onChange={(e) => save({ vomiting: e.target.checked })} />} label="Vomiting" />
         <FormControlLabel
-          control={<Switch checked={day.tookMedication} onChange={(e) => save({ tookMedication: e.target.checked })} />}
-          label="Took medication"
+          control={<Switch checked={day.tookMedication} disabled={day.medications.length > 0} onChange={(e) => save({ tookMedication: e.target.checked })} />}
+          label={day.medications.length > 0 ? 'Took medication (see the log below)' : 'Took medication'}
         />
       </Box>
     </Box>

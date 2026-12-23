@@ -17,19 +17,23 @@ export async function buildSheets(range: SheetRange) {
   const inRange = range.from || range.to ? { ...(range.from && { gte: range.from }), ...(range.to && { lte: range.to }) } : undefined;
   const where = inRange ? { date: inRange } : {};
 
-  const [days, movements, meals] = await Promise.all([
+  const [days, movements, meals, medications] = await Promise.all([
     prisma.ibsDay.findMany({ where, orderBy: { date: 'asc' } }),
     prisma.ibsMovement.findMany({ where, orderBy: [{ date: 'asc' }, { time: 'asc' }] }),
     prisma.ibsMeal.findMany({ where, orderBy: [{ date: 'asc' }, { time: 'asc' }], include: { triggers: { include: { trigger: true } } } }),
+    prisma.ibsMedication.findMany({ where, orderBy: [{ date: 'asc' }, { time: 'asc' }, { id: 'asc' }] }),
   ]);
 
   // One row per date that has anything logged
-  const dates = new Set<string>([...days.map((d) => d.date), ...movements.map((m) => m.date), ...meals.map((m) => m.date)]);
+  const dates = new Set<string>([...days.map((d) => d.date), ...movements.map((m) => m.date), ...meals.map((m) => m.date), ...medications.map((m) => m.date)]);
   const dayByDate = new Map(days.map((d) => [d.date, d]));
   const movesByDate = new Map<string, typeof movements>();
   for (const m of movements) movesByDate.set(m.date, [...(movesByDate.get(m.date) ?? []), m]);
   const mealsByDate = new Map<string, number>();
   for (const m of meals) mealsByDate.set(m.date, (mealsByDate.get(m.date) ?? 0) + 1);
+
+  const medsByDate = new Map<string, string[]>();
+  for (const m of medications) medsByDate.set(m.date, [...(medsByDate.get(m.date) ?? []), m.dose ? `${m.name} ${m.dose}` : m.name]);
 
   const daySheet = [...dates].sort().map((date) => {
     const d = dayByDate.get(date);
@@ -41,7 +45,7 @@ export async function buildSheets(range: SheetRange) {
       'Sick reason': d?.sickReason ?? '',
       Fever: d?.fever ? 'Yes' : '',
       Vomiting: d?.vomiting ? 'Yes' : '',
-      Medication: d?.tookMedication ? 'Yes' : '',
+      Medication: medsByDate.get(date)?.join('; ') || (d?.tookMedication ? 'Yes' : ''),
       Bloating: d?.bloating ?? '',
       'Peak pain': d?.painMax ?? '',
       Movements: ms.length,
@@ -51,6 +55,8 @@ export async function buildSheets(range: SheetRange) {
       Notes: d?.notes ?? '',
     };
   });
+
+  const medicationSheet = medications.map((m) => ({ Date: m.date, Time: m.time ?? '', Medicine: m.name, Dose: m.dose ?? '', Notes: m.notes ?? '' }));
 
   const movementSheet = movements.map((m) => ({
     Date: m.date,
@@ -72,11 +78,11 @@ export async function buildSheets(range: SheetRange) {
     Tags: m.triggers.map((t) => t.trigger.name).sort().join(', '),
   }));
 
-  return { daySheet, movementSheet, mealSheet, dayCount: dates.size, rangeDays: range.from && range.to ? dateRange(range.from, range.to).length : null };
+  return { daySheet, movementSheet, mealSheet, medicationSheet, dayCount: dates.size, rangeDays: range.from && range.to ? dateRange(range.from, range.to).length : null };
 }
 
 export async function exportXlsx(range: SheetRange): Promise<Buffer> {
-  const { daySheet, movementSheet, mealSheet } = await buildSheets(range);
+  const { daySheet, movementSheet, mealSheet, medicationSheet } = await buildSheets(range);
   const wb = XLSX.utils.book_new();
   const add = (name: string, rows: Record<string, unknown>[], header: string[], widths: number[]) => {
     const ws = XLSX.utils.json_to_sheet(rows, { header });
@@ -85,6 +91,7 @@ export async function exportXlsx(range: SheetRange): Promise<Buffer> {
   };
   add('Days', daySheet, ['Date', 'Status', 'Sick reason', 'Fever', 'Vomiting', 'Medication', 'Bloating', 'Peak pain', 'Movements', 'Meals', 'Gut score', 'Gut band', 'Notes'], [12, 9, 16, 7, 9, 11, 9, 10, 10, 7, 10, 10, 40]);
   add('Movements', movementSheet, ['Date', 'Time', 'Bristol type', 'Bristol name', 'Urgency', 'Pain', 'Blood', 'Mucus', 'Notes'], [12, 7, 12, 20, 9, 6, 7, 7, 40]);
+  add('Medication', medicationSheet, ['Date', 'Time', 'Medicine', 'Dose', 'Notes'], [12, 7, 28, 18, 40]);
   add('Meals', mealSheet, ['Date', 'Time', 'Meal', 'Description', 'Tags'], [12, 7, 11, 40, 40]);
   return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 }

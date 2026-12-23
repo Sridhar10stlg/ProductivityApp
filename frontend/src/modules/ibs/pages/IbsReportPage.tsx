@@ -23,6 +23,20 @@ const pretty = (d: string) => dayjs(d).format('ddd D MMM YYYY');
 const pct = (n: number | null) => (n === null ? '-' : `${n}%`);
 
 // The day's highest pain, whether it was logged on the day or on a movement; null when none was
+// One line per medicine: how many doses, and the distinct doses used
+function medicineSummary(rows: IbsDay[]) {
+  const byName = new Map<string, { name: string; count: number; doses: string[] }>();
+  for (const d of rows) {
+    for (const m of d.medications) {
+      const e = byName.get(m.name.toLowerCase()) ?? { name: m.name, count: 0, doses: [] };
+      e.count++;
+      if (m.dose && !e.doses.includes(m.dose)) e.doses.push(m.dose);
+      byName.set(m.name.toLowerCase(), e);
+    }
+  }
+  return Array.from(byName.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 function peakPain(day: IbsDay): number | null {
   const pains = [day.painMax, ...day.movements.map((m) => m.pain)].filter((p): p is number => typeof p === 'number');
   return pains.length ? Math.max(...pains) : null;
@@ -89,6 +103,7 @@ export function IbsReportPage() {
       logged: rows.filter((d) => d.hasData),
       redFlagDays: rows.filter((d) => d.redFlags.length > 0),
       medDays: rows.filter((d) => d.tookMedication),
+      medicines: medicineSummary(rows),
       feverDays: rows.filter((d) => d.fever),
       vomitingDays: rows.filter((d) => d.vomiting),
       worst: [...scored].sort((a, b) => (a.gut.score as number) - (b.gut.score as number)).slice(0, 5),
@@ -210,9 +225,30 @@ export function IbsReportPage() {
           <Section title="Medication, fever and vomiting">
             <Typography variant="body2">
               Medication taken on {facts.medDays.length} {facts.medDays.length === 1 ? 'day' : 'days'}
-              {facts.medDays.length > 0 && <>: {facts.medDays.map((d) => dayjs(d.date).format('D MMM')).join(', ')}</>}. The tracker records only
-              yes or no, not which medicine or dose.
+              {facts.medDays.length > 0 && <>: {facts.medDays.map((d) => dayjs(d.date).format('D MMM')).join(', ')}</>}.
             </Typography>
+            {facts.medicines.length > 0 ? (
+              <Table size="small" data-testid="report-medicines">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Medicine</TableCell>
+                    <TableCell>Doses</TableCell>
+                    <TableCell>Doses taken</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {facts.medicines.map((m) => (
+                    <TableRow key={m.name}>
+                      <TableCell>{m.name}</TableCell>
+                      <TableCell>{m.count}</TableCell>
+                      <TableCell>{m.doses.join(', ')}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              facts.medDays.length > 0 && <Typography variant="body2" color="text.secondary">No medicine names were logged for these days (only the yes/no switch).</Typography>
+            )}
             <Typography variant="body2">
               Fever on {facts.feverDays.length} {facts.feverDays.length === 1 ? 'day' : 'days'}
               {facts.feverDays.length > 0 && <>: {facts.feverDays.map((d) => dayjs(d.date).format('D MMM')).join(', ')}</>}. Vomiting on {facts.vomitingDays.length}{' '}

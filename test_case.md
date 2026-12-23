@@ -214,3 +214,14 @@ If anything looks wrong, close the app and copy your backup file back over `dev.
 8. Try to delete account B: it is refused, because a transfer uses it. Delete the transfer (bin): both balances go back.
 9. **Export to Excel**: the file does not contain the transfer (it has no column for a second account).
 10. Your old transactions, budgets and totals look exactly as before.
+
+## AC. IBS: medication log
+**Before you test, apply the migration to your real database** (it only adds a table): stop `npm run dev`, back up `dev.db`, then in `backend` run `npx prisma migrate deploy` and `npx prisma generate`, and start `npm run dev` again.
+1. **IBS > Today**: below Meals there is a **Medication** card. Press **Log medication**, leave the name empty and press Add: it asks for the name.
+2. Type a name (for example "Buscopan"), dose "10 mg", and Add. It appears in the list with the dose and time. The **Took medication** switch above turns on and is locked ("see the log below").
+3. Log it again: when you pick "Buscopan" from the suggestions, the dose "10 mg" is filled in for you.
+4. Edit a dose (pencil) and delete one (bin, with a confirmation). Delete them all: the switch unlocks and goes back to what you had set by hand (an old yes/no mark is kept).
+5. **IBS > Calendar**, open a day with doses: the side panel lists them under "Medication", and the day shows "Took medication".
+6. **IBS > Doctor report**: "Medication, fever and vomiting" has a table of medicines with the number of doses and the doses used.
+7. **Settings > Export**: the Excel file has a **Medication** sheet, and the Days sheet's Medication column lists "Name dose". Export JSON, then import it again: it reports 0 medication doses added and the day's doses are not doubled.
+8. Days where you only used the old yes/no switch still show "Took medication" and in the report's table say no names were logged.

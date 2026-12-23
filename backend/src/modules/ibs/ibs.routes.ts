@@ -20,6 +20,11 @@ router.post('/meals', asyncHandler(controller.createMeal));
 router.put('/meals/:id', asyncHandler(controller.updateMeal));
 router.delete('/meals/:id', asyncHandler(controller.deleteMeal));
 
+router.get('/medications/names', asyncHandler(controller.medicationNames));
+router.post('/medications', asyncHandler(controller.createMedication));
+router.put('/medications/:id', asyncHandler(controller.updateMedication));
+router.delete('/medications/:id', asyncHandler(controller.deleteMedication));
+
 router.get('/triggers', asyncHandler(controller.listTriggers));
 router.post('/triggers', asyncHandler(controller.createTrigger));
 router.put('/triggers/:id', asyncHandler(controller.updateTrigger));

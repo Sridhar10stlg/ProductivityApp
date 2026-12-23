@@ -56,6 +56,29 @@ export interface Meal {
   triggers: TriggerRef[];
 }
 
+export interface Medication {
+  id: number;
+  date: string;
+  time: string | null;
+  name: string;
+  dose: string | null;
+  notes: string | null;
+}
+
+export type MedicationData = {
+  date: string;
+  time?: string | null;
+  name: string;
+  dose?: string | null;
+  notes?: string | null;
+};
+
+export interface MedicationName {
+  name: string;
+  lastDose: string | null;
+  count: number;
+}
+
 export type HabitAuto = 'ALL_MEALS' | 'EARLY_DINNER' | 'NO_OUTSIDE_FOOD' | 'NO_SPICY_OILY';
 
 export interface DayHabit {
@@ -91,6 +114,9 @@ export interface IbsDay {
   notes: string | null;
   movements: Movement[];
   meals: Meal[];
+  medications: Medication[];
+  // The yes/no switch itself; tookMedication is also true when any dose is logged
+  medicationSwitch: boolean;
   habits: DayHabit[];
   habitsDone: number;
   habitsTotal: number;
@@ -205,4 +231,6 @@ export interface IbsImportResult {
   movementsDuplicate: number;
   mealsAdded: number;
   mealsDuplicate: number;
+  medicationsAdded: number;
+  medicationsDuplicate: number;
 }

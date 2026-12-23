@@ -15,7 +15,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
 | Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases removed (migration written, not yet applied to the real database) |
-| IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Medication is yes/no, import skips an existing day whole | Insights test many tags with little data (wording to decide) |
+| IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Import skips an existing day whole | Insights test many tags with little data (wording to decide) |
 | Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | Dependency upgrades (`xlsx`, `zod`, `react-router`) | Server is local-only by design (no login) |
 
 *(Table refreshed 2026-12-22. Item-level detail below is the source of truth.)*
@@ -188,7 +188,7 @@ highlighting; food-habits checklist with automatic rules and by-hand overrides; 
 4. *Make the numbers harder to misread (S-M):* "longest gap" counts days you did not log as gaps; "movements per day"
    divides by any logged day; insights test about 20 tags with no allowance for chance and need only 4 exposure days, and
    ignore the manual status, fever and vomiting. Add a confidence note and drop unlogged days from the gap stat. **Insights done 2026-12-23:** minimum 6 days per side, a low-confidence label under 10, a multiple-tags note; the gap stat is still open.
-5. ~~*Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.~~ **Done:** `/ibs/report` (frontend only, composed from the existing days/bristol/summary/insights endpoints; print styles hide the app chrome). Medication stays yes/no.
+5. ~~*Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.~~ **Done:** `/ibs/report` (frontend only, composed from the existing days/bristol/summary/insights endpoints; print styles hide the app chrome). Medication log added 2026-12-23 (`IbsMedication`: name, dose, time per dose; the report lists medicines and doses).
 6. **DONE (2026-12-22, `GET /ibs/data/export-sheet`, Settings page).** *Excel/CSV export, optionally for a date range (M):* Excel has Days (with the computed gut score), Movements and Meals sheets; CSV is the Days table.
 7. *Medication log with name, dose and time; optionally sleep, stress and water (M).*
 8. *Merge-style import with a preview (M):* today an existing day is skipped whole.

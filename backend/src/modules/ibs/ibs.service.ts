@@ -28,6 +28,8 @@ import { BRISTOL_NOTE, BRISTOL_TYPES, bristolBand } from './ibs.bristol';
 import {
   CreateHabitInput,
   CreateMealInput,
+  CreateMedicationInput,
+  UpdateMedicationInput,
   CreateMovementInput,
   CreateTriggerInput,
   SaveDayInput,
@@ -117,14 +119,21 @@ const byTime = <T extends { time: string | null }>(a: T, b: T) =>
 const asStatus = (v: string | null) => (v as Status | null) ?? null;
 const asReason = (v: string | null) => (v as SickReason | null) ?? null;
 
-function dayFields(date: string, row?: { status: string | null; sickReason: string | null; fever: boolean; vomiting: boolean; tookMedication: boolean; bloating: number | null; painMax: number | null } | null): DayFields {
+type MedicationRow = Awaited<ReturnType<typeof prisma.ibsMedication.findMany>>[number];
+
+function medicationView(m: MedicationRow) {
+  return { id: m.id, date: m.date, time: m.time, name: m.name, dose: m.dose, notes: m.notes };
+}
+
+function dayFields(date: string, row?: { status: string | null; sickReason: string | null; fever: boolean; vomiting: boolean; tookMedication: boolean; bloating: number | null; painMax: number | null } | null, medicationCount = 0): DayFields {
   return {
     date,
     status: asStatus(row?.status ?? null),
     sickReason: asReason(row?.sickReason ?? null),
     fever: row?.fever ?? false,
     vomiting: row?.vomiting ?? false,
-    tookMedication: row?.tookMedication ?? false,
+    // The yes/no switch, or any dose in the medication log
+    tookMedication: (row?.tookMedication ?? false) || medicationCount > 0,
     bloating: row?.bloating ?? null,
     painMax: row?.painMax ?? null,
   };
@@ -196,9 +205,10 @@ function assembleDay(
   movements: MovementRow[],
   meals: MealRow[],
   habits: HabitRow[],
-  states: Map<number, HabitState>
+  states: Map<number, HabitState>,
+  medications: MedicationRow[]
 ) {
-  const fields = dayFields(date, row);
+  const fields = dayFields(date, row, medications.length);
   const gut = gutScore(fields, movements);
   const habitList = habitView(habits, states);
   return {
@@ -209,12 +219,15 @@ function assembleDay(
     notes: row?.notes ?? null,
     movements: [...movements].sort(byTime),
     meals: meals.map(mealView).sort(byTime),
+    medications: medications.map(medicationView).sort(byTime),
+    // True when the switch itself is on (the log alone also makes tookMedication true)
+    medicationSwitch: row?.tookMedication ?? false,
     gut,
     // Both the manual mark and the computed score are shown; this only says whether they disagree.
     disagrees: disagrees(fields.status, fields.sickReason, gut.band),
     redFlags: dayRedFlags(fields, movements),
     excludedFromInsights: isNonIbsDay(fields.sickReason),
-    hasData: !!row || movements.length > 0 || meals.length > 0 || Array.from(states.values()).some((st) => st.done),
+    hasData: !!row || movements.length > 0 || meals.length > 0 || medications.length > 0 || Array.from(states.values()).some((st) => st.done),
   };
 }
 
@@ -226,12 +239,13 @@ function checkRange(from: string, to: string) {
 export async function getDays(from: string, to: string) {
   checkRange(from, to);
   await ensureDefaults();
-  const [dayRows, movements, meals, habits, checks] = await Promise.all([
+  const [dayRows, movements, meals, habits, checks, medications] = await Promise.all([
     prisma.ibsDay.findMany({ where: { date: { gte: from, lte: to } } }),
     prisma.ibsMovement.findMany({ where: { date: { gte: from, lte: to } } }),
     loadMeals(from, to),
     prisma.ibsHabit.findMany(),
     prisma.ibsHabitCheck.findMany({ where: { date: { gte: from, lte: to } } }),
+    prisma.ibsMedication.findMany({ where: { date: { gte: from, lte: to } } }),
   ]);
   const statesOn = (date: string, dayMeals: MealRow[]) =>
     habitStates(habits, checks.filter((c) => c.date === date), dayMeals.map(toAutoMeal));
@@ -240,6 +254,7 @@ export async function getDays(from: string, to: string) {
     ...movements.map((m) => m.date),
     ...meals.map((m) => m.date),
     ...checks.map((c) => c.date),
+    ...medications.map((m) => m.date),
   ]);
   return Array.from(dates)
     .sort()
@@ -250,7 +265,8 @@ export async function getDays(from: string, to: string) {
         movements.filter((m) => m.date === date),
         meals.filter((m) => m.date === date),
         habits,
-        statesOn(date, meals.filter((m) => m.date === date))
+        statesOn(date, meals.filter((m) => m.date === date)),
+        medications.filter((m) => m.date === date)
       )
     );
 }
@@ -258,14 +274,15 @@ export async function getDays(from: string, to: string) {
 // Always returns a day, with empty defaults when nothing has been logged yet.
 export async function getDay(date: string) {
   await ensureDefaults();
-  const [row, movements, meals, habits, checks] = await Promise.all([
+  const [row, movements, meals, habits, checks, medications] = await Promise.all([
     prisma.ibsDay.findUnique({ where: { date } }),
     prisma.ibsMovement.findMany({ where: { date } }),
     loadMeals(date, date),
     prisma.ibsHabit.findMany(),
     prisma.ibsHabitCheck.findMany({ where: { date } }),
+    prisma.ibsMedication.findMany({ where: { date } }),
   ]);
-  return assembleDay(date, row, movements, meals, habits, habitStates(habits, checks, meals.map(toAutoMeal)));
+  return assembleDay(date, row, movements, meals, habits, habitStates(habits, checks, meals.map(toAutoMeal)), medications);
 }
 
 // ─── Manual daily marks ─────────────────────────────────────
@@ -362,6 +379,42 @@ export async function updateMeal(id: number, data: UpdateMealInput) {
 
 export async function deleteMeal(id: number) {
   return prisma.ibsMeal.delete({ where: { id } });
+}
+
+// ─── Medication ─────────────────────────────────────────────
+
+export async function createMedication(data: CreateMedicationInput) {
+  const row = await prisma.ibsMedication.create({
+    data: { date: data.date, time: data.time ?? null, name: data.name, dose: data.dose || null, notes: data.notes || null },
+  });
+  return medicationView(row);
+}
+
+export async function updateMedication(id: number, data: UpdateMedicationInput) {
+  const update: Record<string, unknown> = {};
+  if (data.date !== undefined) update.date = data.date;
+  if (data.time !== undefined) update.time = data.time;
+  if (data.name !== undefined) update.name = data.name;
+  if (data.dose !== undefined) update.dose = data.dose || null;
+  if (data.notes !== undefined) update.notes = data.notes || null;
+  return medicationView(await prisma.ibsMedication.update({ where: { id }, data: update }));
+}
+
+export async function deleteMedication(id: number) {
+  return prisma.ibsMedication.delete({ where: { id } });
+}
+
+// Medicines already logged, most used first, each with the dose it was last taken at (for one-tap re-entry)
+export async function medicationNames() {
+  const rows = await prisma.ibsMedication.findMany({ orderBy: [{ date: 'desc' }, { id: 'desc' }] });
+  const byName = new Map<string, { name: string; lastDose: string | null; count: number }>();
+  for (const r of rows) {
+    const key = r.name.toLowerCase();
+    const e = byName.get(key);
+    if (e) e.count++;
+    else byName.set(key, { name: r.name, lastDose: r.dose, count: 1 });
+  }
+  return Array.from(byName.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 // ─── Triggers ───────────────────────────────────────────────

@@ -253,6 +253,20 @@ model IbsMovement {
   @@index([date])
 }
 
+// One dose of a medicine (name, optional dose and time). A day with any of these counts as "took medication".
+model IbsMedication {
+  id        Int      @id @default(autoincrement())
+  date      String
+  time      String? // "HH:mm"
+  name      String
+  dose      String? // free text, e.g. "2 tablets" or "200 mg"
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}
+
 model IbsMeal {
   id          Int              @id @default(autoincrement())
   date        String

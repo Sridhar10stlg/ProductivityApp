@@ -51,6 +51,15 @@ export const createMealSchema = z.object({
 });
 export const updateMealSchema = createMealSchema.partial();
 
+export const createMedicationSchema = z.object({
+  date: ymd,
+  time: hhmm.nullable().optional(),
+  name: z.string().trim().min(1, 'Name is required').max(80),
+  dose: z.string().trim().max(60).nullable().optional(),
+  notes: z.string().trim().max(300).nullable().optional(),
+});
+export const updateMedicationSchema = createMedicationSchema.partial();
+
 export const createTriggerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   category: z.enum(TRIGGER_CATEGORIES).optional(),
@@ -105,6 +114,17 @@ export const importFileSchema = z.object({
       })
     )
     .default([]),
+  medications: z
+    .array(
+      z.object({
+        date: ymd,
+        time: hhmm.nullable().optional(),
+        name: z.string().trim().min(1).max(80),
+        dose: z.string().max(60).nullable().optional(),
+        notes: z.string().max(300).nullable().optional(),
+      })
+    )
+    .default([]),
   meals: z
     .array(
       z.object({
@@ -121,6 +141,8 @@ export const importFileSchema = z.object({
 export type SaveDayInput = z.infer<typeof saveDaySchema>;
 export type CreateMovementInput = z.infer<typeof createMovementSchema>;
 export type UpdateMovementInput = z.infer<typeof updateMovementSchema>;
+export type CreateMedicationInput = z.infer<typeof createMedicationSchema>;
+export type UpdateMedicationInput = z.infer<typeof updateMedicationSchema>;
 export type CreateMealInput = z.infer<typeof createMealSchema>;
 export type UpdateMealInput = z.infer<typeof updateMealSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;

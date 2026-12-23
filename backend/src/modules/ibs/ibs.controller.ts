@@ -4,6 +4,8 @@ import {
   bristolQuerySchema,
   createHabitSchema,
   createMealSchema,
+  createMedicationSchema,
+  updateMedicationSchema,
   createMovementSchema,
   createTriggerSchema,
   dateParamSchema,
@@ -77,6 +79,27 @@ export async function updateMeal(req: Request, res: Response) {
 export async function deleteMeal(req: Request, res: Response) {
   await service.deleteMeal(idOf(req));
   res.json({ success: true });
+}
+
+// ─── Medication ─────────────────────────────────────────────
+
+export async function createMedication(req: Request, res: Response) {
+  const data = createMedicationSchema.parse(req.body);
+  res.status(201).json({ success: true, data: await service.createMedication(data) });
+}
+
+export async function updateMedication(req: Request, res: Response) {
+  const data = updateMedicationSchema.parse(req.body);
+  res.json({ success: true, data: await service.updateMedication(idOf(req), data) });
+}
+
+export async function deleteMedication(req: Request, res: Response) {
+  await service.deleteMedication(idOf(req));
+  res.json({ success: true });
+}
+
+export async function medicationNames(_req: Request, res: Response) {
+  res.json({ success: true, data: await service.medicationNames() });
 }
 
 // ─── Triggers ───────────────────────────────────────────────
