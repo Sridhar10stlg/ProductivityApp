@@ -16,7 +16,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
 | Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases removed (migration written, not yet applied to the real database) |
 | IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Import skips an existing day whole | Insights test many tags with little data (wording to decide) |
-| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | Dependency upgrades (`xlsx`, `zod`, `react-router`) | Server is local-only by design (no login) |
+| Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | | Server is local-only by design (no login) |
 
 *(Table refreshed 2026-12-22. Item-level detail below is the source of truth.)*
 
@@ -41,7 +41,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
    and the loading spinner turns into the error with a Try again button when a load failed. Covers all five modules at once.
 5. **PARTLY DONE. Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
    which is no longer published to npm. `npm audit fix` is done (Express, multer, body-parser and others updated; critical and
-   high issues in the server are gone). **Done 2026-12-23:** `zod` 4 (both packages), `react-router-dom` 7, `vite` 7 + `@vitejs/plugin-react` 5 (frontend audit is clean). Left: `xlsx` (no fix exists; replace with `exceljs`, M).
+   high issues in the server are gone). **Done 2026-12-23:** `zod` 4 (both packages), `react-router-dom` 7, `vite` 7 + `@vitejs/plugin-react` 5 (frontend audit is clean). `xlsx` replaced by SheetJS 0.20.3 from the vendor tarball (same API, both advisories fixed; `exceljs` was tried first and brings its own high advisories). Parsing of your two real workbooks is byte-identical to before. Backend and frontend audits report 0 vulnerabilities. **Dependencies: done.**
 6. **Dates (S-M).** Dates are stored as UTC midnight and read back in local time. This is correct in India but would
    shift by a day west of UTC. Pick one rule (store and compare as `YYYY-MM-DD` day strings, as Streaks and IBS already
    do) and use it in Finance, To-Do and Worklog.

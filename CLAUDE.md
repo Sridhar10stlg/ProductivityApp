@@ -188,7 +188,7 @@ Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary 
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export
-All five modules support import and export via `multer` + `xlsx`. The To-Do importer reads Excel, CSV and JSON (the PDF importer for
+All five modules support import and export via `multer` + `xlsx`. `xlsx` is SheetJS 0.20.3 installed from the vendor's own tarball (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` in `backend/package.json`; the npm registry copy stops at the vulnerable 0.18.5), so `npm install` needs internet access to that host. exceljs was tried and rejected: it pulls in vulnerable `unzipper` and `uuid`. The To-Do importer reads Excel, CSV and JSON (the PDF importer for
 Microsoft To-Do print exports was retired on 2026-12-23; a `.pdf` upload is refused with a clear message).
 
 ## API Routes (mounted in `backend/src/server.ts`)

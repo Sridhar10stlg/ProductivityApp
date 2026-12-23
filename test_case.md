@@ -242,3 +242,10 @@ Nothing should look different. After `npm install` in both `backend` and `fronte
 3. Finance: add a transaction with the form empty: it shows the same red messages as before ("Amount must be greater than 0", "Category is required").
 4. Send a bad request by hand, for example `http://localhost:4000/api/v1/transactions/search?page=0`: you get a 400 "Validation Error", not a crash.
 5. `npm run build` then `npm start` in the project folder still serves the app on port 4000.
+
+## AF. Spreadsheet library replaced (xlsx 0.20)
+After `npm install` in `backend` (it downloads SheetJS from cdn.sheetjs.com, so it needs internet):
+1. `cd backend && npm audit` says "found 0 vulnerabilities".
+2. Habit tracker: Streaks > Settings > import your `Sridhar_Habit_Tracker.xlsx`: the same habits and history as before. Export to Excel and import that file again: nothing changes.
+3. Finance: import your Money Tracker Excel (a second import adds nothing, "already exist"), and export to Excel: it opens in Excel with the same columns as before.
+4. To-Do, Worklog and IBS: export to Excel and CSV and open the files; import the Excel and CSV files back into To-Do and Worklog: no duplicates, dates intact.

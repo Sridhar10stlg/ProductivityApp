@@ -41,7 +41,7 @@ jobs:
         run: npx tsc --noEmit
         working-directory: frontend
 
-      # Known open advisories (xlsx, zod, react-router) are listed in plan.md, so this reports without failing the build
+      # Both audits are clean today; they stay report-only so a new advisory never blocks an unrelated change
       - name: Audit backend
         run: npm audit --audit-level=high
         working-directory: backend
