@@ -135,7 +135,7 @@ export const transactionFormSchema = z
     description: z.string().optional(),
     date: z.string().min(1, 'Date is required'),
     categoryId: z.number().positive().optional(),
-    accountId: z.number({ invalid_type_error: 'Account is required' }).positive('Account is required'),
+    accountId: z.number({ error: 'Account is required' }).positive('Account is required'),
     toAccountId: z.number().positive().optional(),
   })
   .superRefine((v, ctx) => {

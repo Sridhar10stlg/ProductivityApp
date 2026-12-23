@@ -234,3 +234,11 @@ If anything looks wrong, close the app and copy your backup file back over `dev.
 4. Choose **JPY**: amounts show ¥ without decimals. Choose **EUR** or **GBP**: they show € or £ with two decimals.
 5. Export to Excel: the CCY columns hold the chosen code (for example USD).
 6. Reload the page: the choice is kept. Set it back to INR when done.
+
+## AE. Dependency upgrades (zod 4, react-router 7, vite 7)
+Nothing should look different. After `npm install` in both `backend` and `frontend` (the lock files changed) and restarting `npm run dev`:
+1. Click through every page of every module from the side menu and the Home page: all open, and the browser back and forward buttons work.
+2. Open a deep link directly, for example `/todos?task=PER-15` and `/ibs?date=2026-12-20`, and reload the page: it opens the right place.
+3. Finance: add a transaction with the form empty: it shows the same red messages as before ("Amount must be greater than 0", "Category is required").
+4. Send a bad request by hand, for example `http://localhost:4000/api/v1/transactions/search?page=0`: you get a 400 "Validation Error", not a crash.
+5. `npm run build` then `npm start` in the project folder still serves the app on port 4000.

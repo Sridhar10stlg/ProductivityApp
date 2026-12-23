@@ -41,8 +41,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
    and the loading spinner turns into the error with a Try again button when a load failed. Covers all five modules at once.
 5. **PARTLY DONE. Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
    which is no longer published to npm. `npm audit fix` is done (Express, multer, body-parser and others updated; critical and
-   high issues in the server are gone). Left: `xlsx` (no fix exists; replace with `exceljs`, M), `zod` 3 to 4 (major upgrade, both
-   packages) and `react-router` (frontend, high).
+   high issues in the server are gone). **Done 2026-12-23:** `zod` 4 (both packages), `react-router-dom` 7, `vite` 7 + `@vitejs/plugin-react` 5 (frontend audit is clean). Left: `xlsx` (no fix exists; replace with `exceljs`, M).
 6. **Dates (S-M).** Dates are stored as UTC midnight and read back in local time. This is correct in India but would
    shift by a day west of UTC. Pick one rule (store and compare as `YYYY-MM-DD` day strings, as Streaks and IBS already
    do) and use it in Finance, To-Do and Worklog.
