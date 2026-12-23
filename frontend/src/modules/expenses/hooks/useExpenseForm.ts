@@ -15,6 +15,7 @@ export function useTransactionForm({ initialData, onSubmit }: UseTransactionForm
     date: initialData?.date ?? dayjs().format('YYYY-MM-DD'),
     categoryId: initialData?.categoryId ?? ('' as unknown as number),
     accountId: initialData?.accountId ?? ('' as unknown as number),
+    toAccountId: initialData?.toAccountId ?? ('' as unknown as number),
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -25,6 +26,7 @@ export function useTransactionForm({ initialData, onSubmit }: UseTransactionForm
       // Reset category when type changes
       if (field === 'type') {
         next.categoryId = '' as unknown as number;
+        next.toAccountId = '' as unknown as number;
       }
       return next;
     });
@@ -39,10 +41,9 @@ export function useTransactionForm({ initialData, onSubmit }: UseTransactionForm
     const result = transactionFormSchema.safeParse({
       ...formData,
       amount: typeof formData.amount === 'string' ? parseFloat(formData.amount) : formData.amount,
-      categoryId:
-        typeof formData.categoryId === 'string'
-          ? parseInt(formData.categoryId, 10)
-          : formData.categoryId,
+      // An empty choice is "not chosen", not an invalid number
+      categoryId: typeof formData.categoryId === 'string' ? (formData.categoryId === '' ? undefined : parseInt(formData.categoryId, 10)) : formData.categoryId,
+      toAccountId: typeof formData.toAccountId === 'string' ? (formData.toAccountId === '' ? undefined : parseInt(formData.toAccountId, 10)) : formData.toAccountId,
       accountId:
         typeof formData.accountId === 'string'
           ? parseInt(formData.accountId, 10)
@@ -78,6 +79,7 @@ export function useTransactionForm({ initialData, onSubmit }: UseTransactionForm
       date: data?.date ?? dayjs().format('YYYY-MM-DD'),
       categoryId: data?.categoryId ?? ('' as unknown as number),
       accountId: data?.accountId ?? ('' as unknown as number),
+      toAccountId: data?.toAccountId ?? ('' as unknown as number),
     });
     setErrors({});
   }, []);

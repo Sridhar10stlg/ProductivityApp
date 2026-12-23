@@ -201,3 +201,16 @@ If anything looks wrong, close the app and copy your backup file back over `dev.
 2. A tag with a verdict but fewer than **10 days** on either side carries a "Low confidence" chip. With 10 or more on both sides there is no chip.
 3. When more than one tag was tested, a note says how many tags were tested at once, so a single "possible link" can be a coincidence.
 4. Open **IBS > Doctor report** for the same range: linked tags with few days read "..., low confidence".
+
+## AB. Finance: transfers and account balances
+**Before you test, apply the migration to your real database** (it only adds two columns): stop `npm run dev`, copy `dev.db` somewhere safe, then in `backend` run `npx prisma migrate deploy` and `npx prisma generate` (if you did section Z already, this applies only the new one). Start `npm run dev` again.
+1. **Finance > Categories & Accounts > Accounts**: each account shows a "Balance". Edit an account and set an **Opening balance** (for example 1000): its balance changes by that amount.
+2. **Transactions** page, the round **+** button: the dialog has a third switch, **Transfer**. Pick it: the fields become Amount, Date, **From account**, **To account**, Description. There is no category.
+3. Press "Add Transfer" with nothing filled in: the form tells you what is missing. Choose the same account twice: it will not let you (the To list leaves out the From account).
+4. Add a transfer of 250 from account A to account B. In the list it shows a grey "Transfer" tag, "A → B" and the amount with no plus or minus sign. A's balance went down by 250 and B's up by 250.
+5. Look at the **Dashboard** (month and week views), **Analytics** and **Calendar**: total expense and total income did not change, and "Transfer" is not in any category chart.
+6. On the Transactions page, the **Transfer** filter button shows only transfers. Filtering by account B also shows the transfer (it belongs to both accounts).
+7. Edit the transfer (pencil): change the amount, it saves and the balances follow. The Expense and Income switches are disabled when editing a transfer.
+8. Try to delete account B: it is refused, because a transfer uses it. Delete the transfer (bin): both balances go back.
+9. **Export to Excel**: the file does not contain the transfer (it has no column for a second account).
+10. Your old transactions, budgets and totals look exactly as before.

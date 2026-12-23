@@ -1,22 +1,41 @@
 import { z } from 'zod';
 
-export const createTransactionSchema = z.object({
-  type: z.enum(['EXPENSE', 'INCOME']),
+// A TRANSFER moves money between two of your accounts: it is neither income nor expense. It uses accountId as the source and toAccountId as the target.
+export const createTransactionSchema = z
+  .object({
+  type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
   amount: z.number().positive('Amount must be positive'),
   description: z.string().optional(),
   date: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: 'Invalid date format',
   }),
-  categoryId: z.number().int().positive('Category is required'),
+  categoryId: z.number().int().positive('Category is required').optional(),
   accountId: z.number().int().positive('Account is required'),
-});
+  toAccountId: z.number().int().positive().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'TRANSFER') {
+      if (!v.toAccountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'A transfer needs a target account' });
+      else if (v.toAccountId === v.accountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'A transfer needs two different accounts' });
+    } else if (!v.categoryId) {
+      ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Category is required' });
+    }
+  });
 
-export const updateTransactionSchema = createTransactionSchema.partial();
+export const updateTransactionSchema = z.object({
+  type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']).optional(),
+  amount: z.number().positive('Amount must be positive').optional(),
+  description: z.string().optional(),
+  date: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid date format' }).optional(),
+  categoryId: z.number().int().positive().optional(),
+  accountId: z.number().int().positive().optional(),
+  toAccountId: z.number().int().positive().optional(),
+});
 
 export const transactionQuerySchema = z.object({
   year: z.coerce.number().int().optional(),
   month: z.coerce.number().int().min(1).max(12).optional(),
-  type: z.enum(['EXPENSE', 'INCOME']).optional(),
+  type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']).optional(),
   categoryId: z.coerce.number().int().optional(),
   accountId: z.coerce.number().int().optional(),
   accountIds: z.string().optional(), // comma-separated IDs e.g. "1,2,3"
@@ -29,7 +48,7 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 // The filters of the transactions page (search, type, category, accounts, dates, amounts). The search list and the export share them.
 const searchFilterShape = {
   q: z.string().trim().max(100).optional(),
-  type: z.enum(['EXPENSE', 'INCOME']).optional(),
+  type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   accountIds: z.string().regex(/^\d+(,\d+)*$/, 'accountIds must be comma separated numbers').optional(),
   startDate: ymd.optional(),

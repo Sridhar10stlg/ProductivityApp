@@ -8,6 +8,18 @@ export type TransactionFilter = Omit<TransactionSearchQuery, 'page' | 'pageSize'
 import { HttpError } from '../../shared/utils/httpError';
 import { getMonthRange, getYearRange } from '../../shared/utils/dateUtils';
 
+// Income and expense are the only types that count in totals and summaries; a transfer just moves money between accounts
+const COUNTED_TYPES = { in: ['EXPENSE', 'INCOME'] };
+export const TRANSFER_CATEGORY_NAME = 'Transfer';
+
+// Transfers need a category row (every transaction has one); it is a hidden system category created on first use
+async function transferCategoryId(): Promise<number> {
+  const existing = await prisma.category.findFirst({ where: { type: 'TRANSFER' } });
+  if (existing) return existing.id;
+  const created = await prisma.category.create({ data: { name: TRANSFER_CATEGORY_NAME, type: 'TRANSFER', icon: 'SwapHoriz', color: '#78909c' } });
+  return created.id;
+}
+
 function parseAccountIds(accountId?: number, accountIds?: string): number[] | undefined {
   if (accountIds) {
     const ids = accountIds.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !isNaN(n));
@@ -48,7 +60,7 @@ export async function getAllTransactions(query: TransactionQuery) {
 
   return prisma.transaction.findMany({
     where,
-    include: { category: true, account: true },
+    include: { category: true, account: true, toAccount: true },
     orderBy: { date: 'desc' },
   });
 }
@@ -65,7 +77,11 @@ export async function buildTransactionWhere(query: TransactionFilter): Promise<P
   }
   if (query.type) where.type = query.type;
   if (query.categoryId) where.categoryId = query.categoryId;
-  applyAccountFilter(where as Record<string, unknown>, undefined, query.accountIds);
+  const accountIds = parseAccountIds(undefined, query.accountIds);
+  if (accountIds) {
+    // A transfer belongs to both of its accounts
+    where.AND = [{ OR: [{ accountId: { in: accountIds } }, { toAccountId: { in: accountIds } }] }];
+  }
   if (query.minAmount !== undefined || query.maxAmount !== undefined) {
     where.amount = {
       ...(query.minAmount !== undefined && { gte: query.minAmount }),
@@ -112,7 +128,7 @@ export async function searchTransactions(query: TransactionSearchQuery) {
   const [items, total, sums] = await Promise.all([
     prisma.transaction.findMany({
       where,
-      include: { category: true, account: true },
+      include: { category: true, account: true, toAccount: true },
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -135,7 +151,7 @@ export async function searchTransactions(query: TransactionSearchQuery) {
 export async function getTransactionById(id: number) {
   return prisma.transaction.findUnique({
     where: { id },
-    include: { category: true, account: true },
+    include: { category: true, account: true, toAccount: true },
   });
 }
 
@@ -148,39 +164,64 @@ async function assertCategoryMatchesType(categoryId: number, type: string) {
   }
 }
 
+async function assertAccountsExist(...ids: (number | null | undefined)[]) {
+  for (const id of ids) {
+    if (id == null) continue;
+    if (!(await prisma.account.findUnique({ where: { id } }))) throw HttpError.badRequest('That account does not exist');
+  }
+}
+
 export async function createTransaction(data: CreateTransactionInput) {
-  await assertCategoryMatchesType(data.categoryId, data.type);
+  const isTransfer = data.type === 'TRANSFER';
+  if (!isTransfer) await assertCategoryMatchesType(data.categoryId!, data.type);
+  await assertAccountsExist(data.accountId, isTransfer ? data.toAccountId : undefined);
   return prisma.transaction.create({
     data: {
       type: data.type,
       amount: data.amount,
       description: data.description,
       date: new Date(data.date),
-      categoryId: data.categoryId,
+      categoryId: isTransfer ? await transferCategoryId() : data.categoryId!,
       accountId: data.accountId,
+      toAccountId: isTransfer ? data.toAccountId : null,
     },
-    include: { category: true, account: true },
+    include: { category: true, account: true, toAccount: true },
   });
 }
 
 export async function updateTransaction(id: number, data: UpdateTransactionInput) {
-  if (data.type !== undefined || data.categoryId !== undefined) {
-    const existing = await prisma.transaction.findUnique({ where: { id } });
-    if (!existing) throw HttpError.notFound('Transaction not found');
-    await assertCategoryMatchesType(data.categoryId ?? existing.categoryId, data.type ?? existing.type);
+  const existing = await prisma.transaction.findUnique({ where: { id } });
+  if (!existing) throw HttpError.notFound('Transaction not found');
+  const wasTransfer = existing.type === 'TRANSFER';
+  const type = data.type ?? existing.type;
+  if ((type === 'TRANSFER') !== wasTransfer) {
+    throw HttpError.badRequest('A transfer cannot be turned into an expense or income, or the other way round. Delete it and add a new one');
   }
   const updateData: Record<string, unknown> = {};
+  if (wasTransfer) {
+    const from = data.accountId ?? existing.accountId;
+    const to = data.toAccountId ?? existing.toAccountId;
+    if (!to || from === to) throw HttpError.badRequest('A transfer needs two different accounts');
+    await assertAccountsExist(from, to);
+    updateData.toAccountId = to;
+  } else {
+    if (data.toAccountId !== undefined) throw HttpError.badRequest('Only a transfer has a target account');
+    if (data.type !== undefined || data.categoryId !== undefined) {
+      await assertCategoryMatchesType(data.categoryId ?? existing.categoryId, type);
+    }
+    if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
+    if (data.accountId !== undefined) await assertAccountsExist(data.accountId);
+  }
   if (data.type !== undefined) updateData.type = data.type;
   if (data.amount !== undefined) updateData.amount = data.amount;
   if (data.description !== undefined) updateData.description = data.description;
   if (data.date !== undefined) updateData.date = new Date(data.date);
-  if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
   if (data.accountId !== undefined) updateData.accountId = data.accountId;
 
   return prisma.transaction.update({
     where: { id },
     data: updateData,
-    include: { category: true, account: true },
+    include: { category: true, account: true, toAccount: true },
   });
 }
 
@@ -196,7 +237,7 @@ export async function deleteTransaction(id: number) {
 
 export async function getDailyTotals(year: number, month: number, accountId?: number, accountIds?: string) {
   const { start, end } = getMonthRange(year, month);
-  const where: Record<string, unknown> = { date: { gte: start, lte: end } };
+  const where: Record<string, unknown> = { date: { gte: start, lte: end }, type: COUNTED_TYPES };
   applyAccountFilter(where, accountId, accountIds);
 
   const transactions = await prisma.transaction.findMany({
@@ -226,7 +267,7 @@ export async function getDailyTotals(year: number, month: number, accountId?: nu
 
 export async function getMonthlySummary(year: number, month: number, accountId?: number, accountIds?: string) {
   const { start, end } = getMonthRange(year, month);
-  const where: Record<string, unknown> = { date: { gte: start, lte: end } };
+  const where: Record<string, unknown> = { date: { gte: start, lte: end }, type: COUNTED_TYPES };
   applyAccountFilter(where, accountId, accountIds);
 
   const transactions = await prisma.transaction.findMany({
@@ -269,7 +310,7 @@ export async function getMonthlySummary(year: number, month: number, accountId?:
 
 export async function getYearlySummary(year: number, accountId?: number, accountIds?: string) {
   const { start, end } = getYearRange(year);
-  const where: Record<string, unknown> = { date: { gte: start, lte: end } };
+  const where: Record<string, unknown> = { date: { gte: start, lte: end }, type: COUNTED_TYPES };
   applyAccountFilter(where, accountId, accountIds);
 
   const transactions = await prisma.transaction.findMany({
@@ -321,8 +362,8 @@ export async function getCategorySummary(year: number, month?: number, type?: st
     end = range.end;
   }
 
-  const where: Record<string, unknown> = { date: { gte: start, lte: end } };
-  if (type) where.type = type;
+  const where: Record<string, unknown> = { date: { gte: start, lte: end }, type: COUNTED_TYPES };
+  if (type === 'EXPENSE' || type === 'INCOME') where.type = type;
   applyAccountFilter(where, accountId, accountIds);
 
   const transactions = await prisma.transaction.findMany({

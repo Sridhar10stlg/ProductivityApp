@@ -11,7 +11,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No transfers or balances, no recurring transactions, currency is fixed to INR | Summaries are summed in JavaScript (fine for now); dates are `DateTime`, not day strings |
+| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No recurring transactions, currency is fixed to INR | Summaries are summed in JavaScript (fine for now); dates are `DateTime`, not day strings |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
 | Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases removed (migration written, not yet applied to the real database) |
@@ -85,8 +85,8 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
 3. *Category and account management screen (S-M), done 2026-12-18:* `/expenses/manage` lists, adds, edits (name, icon,
    colour) and deletes categories and accounts, shows how many transactions use each, and disables delete while one is in use.
    A category with budgets also cannot be deleted (it used to fail with a vague error).
-4. *Transfers and balances (L, needs a migration):* opening balance per account, a transfer type that is left out of
-   income and expense totals. Until then a transfer between your own accounts counts as both.
+4. ~~*Transfers and balances (L, needs a migration):* opening balance per account, a transfer type that is left out of
+   income and expense totals.~~ **Done 2026-12-23** (migration `finance_transfers`, adds columns only): `Account.openingBalance`, `Transaction.toAccountId`, type `TRANSFER`. Balances are computed on read. Transfers are left out of every summary, budget and the Excel export.
 5. *Summaries in the database (S-M):* monthly, yearly and category totals are summed in JavaScript, and budgets run one
    query per budget. Fine now, worth changing before the data grows.
 6. *Recurring transactions (L):* reuse the To-Do recurrence approach.

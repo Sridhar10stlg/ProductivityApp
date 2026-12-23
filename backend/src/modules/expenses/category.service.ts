@@ -3,7 +3,8 @@ import { HttpError } from '../../shared/utils/httpError';
 
 export async function getAllCategories(type?: string) {
   return prisma.category.findMany({
-    where: type ? { type } : undefined,
+    // The hidden TRANSFER category only exists so a transfer has a category row
+    where: type ? { type } : { type: { not: 'TRANSFER' } },
     orderBy: { name: 'asc' },
     include: { _count: { select: { transactions: true, budgets: true } } },
   });

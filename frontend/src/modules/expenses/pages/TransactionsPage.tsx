@@ -30,9 +30,9 @@ import { ExpenseList } from '../components/ExpenseList';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { AccountFilter } from '../components/AccountFilter';
 import { useGetCategoriesQuery, useSearchTransactionsQuery, useDeleteTransactionsMutation } from '../store/expenseApi';
-import type { Transaction, TransactionType } from '../types/expense.types';
+import type { Transaction, TransactionKind } from '../types/expense.types';
 
-type TypeFilter = 'ALL' | TransactionType;
+type TypeFilter = 'ALL' | TransactionKind;
 
 // Wait for the user to stop typing before asking the server
 function useDebounced<T>(value: T, ms = 300): T {
@@ -172,6 +172,7 @@ export function TransactionsPage() {
           <ToggleButton value="ALL">All</ToggleButton>
           <ToggleButton value="EXPENSE">Expense</ToggleButton>
           <ToggleButton value="INCOME">Income</ToggleButton>
+          <ToggleButton value="TRANSFER">Transfer</ToggleButton>
         </ToggleButtonGroup>
         <FormControl size="small" sx={{ minWidth: 180 }}>
           <InputLabel id="tx-category-label">Category</InputLabel>

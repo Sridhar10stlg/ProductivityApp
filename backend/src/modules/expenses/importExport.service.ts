@@ -279,8 +279,9 @@ export async function exportToExcel(query: TransactionExportQuery) {
   if (query.accountId && !query.accountIds) filter.accountIds = String(query.accountId);
   const where = await buildTransactionWhere(filter);
 
+  // Transfers are not exported: the sheet has no column for a second account, and re-importing one would turn it into an expense or income
   const transactions = await prisma.transaction.findMany({
-    where,
+    where: { AND: [where, { type: { not: 'TRANSFER' } }] },
     include: { category: true, account: true },
     orderBy: [{ date: 'asc' }, { id: 'asc' }],
   });

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export type TransactionType = 'EXPENSE' | 'INCOME';
+// A transfer moves money between two accounts: it is neither income nor expense
+export type TransactionKind = TransactionType | 'TRANSFER';
 
 export interface Category {
   id: number;
@@ -17,12 +19,15 @@ export interface Account {
   name: string;
   icon: string | null;
   color: string | null;
-  _count?: { transactions: number };
+  openingBalance?: number;
+  // Only on the list endpoint: opening balance + income - expenses - transfers out + transfers in
+  balance?: number;
+  _count?: { transactions: number; transfersIn?: number };
 }
 
 export interface TransactionSearchParams {
   q?: string;
-  type?: TransactionType;
+  type?: TransactionKind;
   categoryId?: number;
   accountIds?: string;
   startDate?: string;
@@ -44,7 +49,7 @@ export interface TransactionSearchResult {
 
 export interface Transaction {
   id: number;
-  type: TransactionType;
+  type: TransactionKind;
   amount: number;
   description: string | null;
   date: string;
@@ -52,6 +57,9 @@ export interface Transaction {
   category: Category;
   accountId: number;
   account: Account;
+  // Only for a transfer: the account the money went to
+  toAccountId: number | null;
+  toAccount?: Account | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -120,13 +128,23 @@ export interface BudgetFormData {
   startDate: string;
 }
 
-export const transactionFormSchema = z.object({
-  type: z.enum(['EXPENSE', 'INCOME']),
-  amount: z.number().positive('Amount must be greater than 0'),
-  description: z.string().optional(),
-  date: z.string().min(1, 'Date is required'),
-  categoryId: z.number().positive('Category is required'),
-  accountId: z.number().positive('Account is required'),
-});
+export const transactionFormSchema = z
+  .object({
+    type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
+    amount: z.number().positive('Amount must be greater than 0'),
+    description: z.string().optional(),
+    date: z.string().min(1, 'Date is required'),
+    categoryId: z.number().positive().optional(),
+    accountId: z.number({ invalid_type_error: 'Account is required' }).positive('Account is required'),
+    toAccountId: z.number().positive().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'TRANSFER') {
+      if (!v.toAccountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Choose the account the money goes to' });
+      else if (v.toAccountId === v.accountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Choose two different accounts' });
+    } else if (!v.categoryId) {
+      ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Category is required' });
+    }
+  });
 
 export type TransactionFormData = z.infer<typeof transactionFormSchema>;

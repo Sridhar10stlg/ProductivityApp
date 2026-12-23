@@ -99,7 +99,7 @@ export function ManageFinancePage() {
           ) : (
             <List disablePadding>
               {accounts.map((a) => {
-                const count = a._count?.transactions ?? 0;
+                const count = (a._count?.transactions ?? 0) + (a._count?.transfersIn ?? 0);
                 return (
                   <ListItem
                     key={a.id}
@@ -125,7 +125,7 @@ export function ManageFinancePage() {
                     }
                   >
                     <ListItemIcon sx={{ color: a.color || 'text.secondary' }}>{getIcon(a.icon)}</ListItemIcon>
-                    <ListItemText primary={a.name} />
+                    <ListItemText primary={a.name} secondary={`Balance ₹${(a.balance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} secondaryTypographyProps={{ 'data-testid': `balance-${a.name}` } as object} />
                     <Chip size="small" label={usageLabel(count, 'transaction')} sx={{ mr: 8 }} />
                   </ListItem>
                 );

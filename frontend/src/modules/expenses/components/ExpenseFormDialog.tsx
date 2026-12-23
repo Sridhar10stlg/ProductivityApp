@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import AddIcon from '@mui/icons-material/Add';
 import {
   useGetCategoriesQuery,
@@ -28,14 +29,14 @@ import { useTransactionForm } from '../hooks/useExpenseForm';
 import { getIcon } from '../../../shared/components/IconPicker';
 import { CategoryFormDialog } from './CategoryFormDialog';
 import { AccountFormDialog } from './AccountFormDialog';
-import type { Transaction, TransactionFormData, TransactionType } from '../types/expense.types';
+import type { Transaction, TransactionFormData, TransactionKind, TransactionType } from '../types/expense.types';
 
 interface TransactionFormDialogProps {
   open: boolean;
   onClose: () => void;
   transaction?: Transaction | null;
   defaultDate?: string;
-  defaultType?: TransactionType;
+  defaultType?: TransactionKind;
 }
 
 export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, defaultType }: TransactionFormDialogProps) {
@@ -69,8 +70,9 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
           amount: transaction.amount,
           description: transaction.description || '',
           date: transaction.date.split('T')[0],
-          categoryId: transaction.categoryId,
+          categoryId: transaction.type === 'TRANSFER' ? undefined : transaction.categoryId,
           accountId: transaction.accountId,
+          toAccountId: transaction.toAccountId ?? undefined,
         }
       : defaultDate
         ? { date: defaultDate, type: defaultType || 'EXPENSE' }
@@ -89,8 +91,9 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
               amount: transaction.amount,
               description: transaction.description || '',
               date: transaction.date.split('T')[0],
-              categoryId: transaction.categoryId,
+              categoryId: transaction.type === 'TRANSFER' ? undefined : transaction.categoryId,
               accountId: transaction.accountId,
+              toAccountId: transaction.toAccountId ?? undefined,
             }
           : {
               date: defaultDate,
@@ -101,8 +104,11 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
     }
   }, [open, transaction, defaultDate, defaultType, reset, accounts]);
 
-  const currentType = (formData.type as TransactionType) || 'EXPENSE';
-  const filteredCategories = allCategories.filter((c) => c.type === currentType);
+  const currentType = (formData.type as TransactionKind) || 'EXPENSE';
+  const isTransfer = currentType === 'TRANSFER';
+  // Categories are for income and expense only; the form shows none for a transfer
+  const categoryType: TransactionType = isTransfer ? 'EXPENSE' : currentType;
+  const filteredCategories = allCategories.filter((c) => c.type === categoryType);
   const isExpense = currentType === 'EXPENSE';
 
   return (
@@ -134,6 +140,13 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
               >
                 <ArrowUpwardIcon sx={{ mr: 0.5, fontSize: 18 }} /> Income
               </ToggleButton>
+              <ToggleButton
+                value="TRANSFER"
+                disabled={isEditing && !isTransfer}
+                sx={{ '&.Mui-selected': { bgcolor: '#eceff1', color: '#455a64', '&:hover': { bgcolor: '#eceff1' } } }}
+              >
+                <SwapHorizIcon sx={{ mr: 0.5, fontSize: 18 }} /> Transfer
+              </ToggleButton>
             </ToggleButtonGroup>
 
             <TextField
@@ -160,7 +173,7 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
 
             <TextField
               select
-              label="Account"
+              label={isTransfer ? 'From account' : 'Account'}
               value={formData.accountId ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
@@ -188,7 +201,30 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
               </MenuItem>
             </TextField>
 
-            <Autocomplete
+            {isTransfer && (
+              <TextField
+                select
+                label="To account"
+                value={formData.toAccountId ?? ''}
+                onChange={(e) => handleChange('toAccountId', parseInt(e.target.value, 10))}
+                error={!!errors.toAccountId}
+                helperText={errors.toAccountId}
+                fullWidth
+              >
+                {accounts
+                  .filter((acc) => acc.id !== formData.accountId)
+                  .map((acc) => (
+                    <MenuItem key={acc.id} value={acc.id}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        {getIcon(acc.icon)}
+                        <span>{acc.name}</span>
+                      </Box>
+                    </MenuItem>
+                  ))}
+              </TextField>
+            )}
+
+            {!isTransfer && <Autocomplete
               options={filteredCategories}
               getOptionLabel={(option) => option.name}
               value={filteredCategories.find((c) => c.id === formData.categoryId) || null}
@@ -215,15 +251,17 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
                 <Typography variant="body2" color="text.secondary">No categories found</Typography>
               }
               fullWidth
-            />
-            <Button
-              size="small"
-              startIcon={<AddIcon />}
-              onClick={() => setCategoryFormOpen(true)}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              New Category
-            </Button>
+            />}
+            {!isTransfer && (
+              <Button
+                size="small"
+                startIcon={<AddIcon />}
+                onClick={() => setCategoryFormOpen(true)}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                New Category
+              </Button>
+            )}
 
             <TextField
               label="Description (optional)"
@@ -241,9 +279,9 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
             onClick={submitForm}
             variant="contained"
             disabled={isSubmitting}
-            color={isExpense ? 'error' : 'success'}
+            color={isTransfer ? 'primary' : isExpense ? 'error' : 'success'}
           >
-            {isEditing ? 'Update' : isExpense ? 'Add Expense' : 'Add Income'}
+            {isEditing ? 'Update' : isTransfer ? 'Add Transfer' : isExpense ? 'Add Expense' : 'Add Income'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -251,7 +289,7 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
       <CategoryFormDialog
         open={categoryFormOpen}
         onClose={() => setCategoryFormOpen(false)}
-        type={currentType}
+        type={categoryType}
       />
       <AccountFormDialog
         open={accountFormOpen}

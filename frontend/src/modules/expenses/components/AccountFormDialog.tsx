@@ -28,6 +28,7 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('AccountBalance');
   const [color, setColor] = useState('#2196f3');
+  const [opening, setOpening] = useState('');
   const [createAccount, { isLoading: creating }] = useCreateAccountMutation();
   const [updateAccount, { isLoading: updating }] = useUpdateAccountMutation();
   const isLoading = creating || updating;
@@ -38,13 +39,16 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
     setName(account?.name ?? '');
     setIcon(account?.icon ?? 'AccountBalance');
     setColor(account?.color ?? '#2196f3');
+    setOpening(account?.openingBalance ? String(account.openingBalance) : '');
   }, [open, account]);
 
   const handleSubmit = async () => {
     if (!name.trim()) return;
+    const openingBalance = opening.trim() === '' ? 0 : Number(opening);
+    if (!Number.isFinite(openingBalance)) return;
     const result = account
-      ? await updateAccount({ id: account.id, data: { name: name.trim(), icon, color } })
-      : await createAccount({ name: name.trim(), icon, color });
+      ? await updateAccount({ id: account.id, data: { name: name.trim(), icon, color, openingBalance } })
+      : await createAccount({ name: name.trim(), icon, color, openingBalance });
     if ('error' in result) return; // the error notice explains it, keep the dialog open
     onClose();
   };
@@ -61,6 +65,15 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
             fullWidth
             autoFocus
             placeholder="e.g., SBI Bank, HDFC, PayTM"
+          />
+          <TextField
+            label="Opening balance"
+            type="number"
+            value={opening}
+            onChange={(e) => setOpening(e.target.value)}
+            helperText="What the account held before your first transaction here (can be negative). Leave empty for 0."
+            inputProps={{ step: 0.01 }}
+            fullWidth
           />
           <IconPicker value={icon} onChange={setIcon} />
           <Box>

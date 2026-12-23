@@ -90,7 +90,7 @@ export function ExpenseDashboard() {
     let totalIncome = 0;
     for (const t of filteredTransactions) {
       if (t.type === 'EXPENSE') totalExpense += t.amount;
-      else totalIncome += t.amount;
+      else if (t.type === 'INCOME') totalIncome += t.amount; // a transfer is neither
     }
     return { totalExpense, totalIncome, net: totalIncome - totalExpense };
   }, [periodMode, filteredTransactions]);

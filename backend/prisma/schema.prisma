@@ -12,7 +12,7 @@ model Category {
   name         String
   icon         String?
   color        String?
-  type         String        // "EXPENSE" or "INCOME"
+  type         String // "EXPENSE" or "INCOME"
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   transactions Transaction[]
@@ -26,7 +26,7 @@ model Budget {
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id])
   amount     Float
-  period     String   // "WEEKLY", "MONTHLY", "YEARLY"
+  period     String // "WEEKLY", "MONTHLY", "YEARLY"
   startDate  DateTime
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -35,29 +35,34 @@ model Budget {
 }
 
 model Account {
-  id           Int           @id @default(autoincrement())
-  name         String        @unique
-  icon         String?
-  color        String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  transactions Transaction[]
+  id             Int           @id @default(autoincrement())
+  name           String        @unique
+  icon           String?
+  color          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  openingBalance Float         @default(0)
+  transactions   Transaction[] @relation("TransactionAccount")
+  transfersIn    Transaction[] @relation("TransferTarget")
 }
 
 model Transaction {
   id          Int      @id @default(autoincrement())
-  type        String   // "EXPENSE" or "INCOME"
+  type        String // "EXPENSE", "INCOME" or "TRANSFER" (money moved from accountId to toAccountId; not income or expense)
   amount      Float
   description String?
   date        DateTime
   categoryId  Int
   category    Category @relation(fields: [categoryId], references: [id])
   accountId   Int
-  account     Account  @relation(fields: [accountId], references: [id])
+  account     Account  @relation("TransactionAccount", fields: [accountId], references: [id])
+  toAccountId Int?
+  toAccount   Account? @relation("TransferTarget", fields: [toAccountId], references: [id])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([date])
+  @@index([toAccountId])
   @@index([categoryId])
   @@index([accountId])
   @@index([type])
@@ -84,32 +89,32 @@ model TicketCounter {
 }
 
 model Task {
-  id          Int       @id @default(autoincrement())
-  title       String
-  note        String?
-  completed   Boolean   @default(false)
-  completedAt DateTime?
-  important   Boolean   @default(false)
-  myDay       Boolean   @default(false)
-  myDayDate   DateTime?
-  dueDate     DateTime?
-  priority    String    @default("NONE") // NONE, LOW, MEDIUM, HIGH
-  sortOrder   Int       @default(0)
+  id            Int       @id @default(autoincrement())
+  title         String
+  note          String?
+  completed     Boolean   @default(false)
+  completedAt   DateTime?
+  important     Boolean   @default(false)
+  myDay         Boolean   @default(false)
+  myDayDate     DateTime?
+  dueDate       DateTime?
+  priority      String    @default("NONE") // NONE, LOW, MEDIUM, HIGH
+  sortOrder     Int       @default(0)
   // Repeat rule. Completing a repeating task creates the next occurrence as a new Task (see recurrence.ts).
-  repeatUnit  String?   // DAILY, WEEKLY, MONTHLY, YEARLY; null = does not repeat
-  repeatEvery Int       @default(1)
-  repeatDays  String?   // weekly only: "1,3,5" (0 = Sunday); null = the due date's weekday
-  spawnedTaskId Int?    @unique // the occurrence this task created when it was completed
-  listId      Int?
-  list        TaskList? @relation(fields: [listId], references: [id], onDelete: Cascade)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  repeatUnit    String? // DAILY, WEEKLY, MONTHLY, YEARLY; null = does not repeat
+  repeatEvery   Int       @default(1)
+  repeatDays    String? // weekly only: "1,3,5" (0 = Sunday); null = the due date's weekday
+  spawnedTaskId Int?      @unique // the occurrence this task created when it was completed
+  listId        Int?
+  list          TaskList? @relation(fields: [listId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
   // Task > Sub-task > Step: a self-reference. level is 0, 1 or 2; a sub-task or step always lives in its parent's list.
-  parentId    Int?
-  parent      Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children    Task[]    @relation("TaskTree")
-  level       Int       @default(0)
-  ticketKey   String    @unique // e.g. PER-12, assigned once
+  parentId      Int?
+  parent        Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children      Task[]    @relation("TaskTree")
+  level         Int       @default(0)
+  ticketKey     String    @unique // e.g. PER-12, assigned once
 
   @@index([parentId])
   @@index([listId])
@@ -131,9 +136,9 @@ model WorklogEntry {
   remarks                String?
   attachments            String?
   priority               String   @default("NONE") // NONE, LOW, MEDIUM, HIGH
-  rowColor               String?  // null | "gold" | "green" | "red"
+  rowColor               String? // null | "gold" | "green" | "red"
   sourceType             String   @default("TASK") // TASK, SUBTASK, STEP or MANUAL
-  sourceId               Int?     // id of the Task (any level: TASK, SUBTASK or STEP)
+  sourceId               Int? // id of the Task (any level: TASK, SUBTASK or STEP)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -146,7 +151,7 @@ model WorklogEntry {
 
 model HabitSettings {
   id                  Int      @id @default(1)
-  startDate           String   // day 1 of the plan, "YYYY-MM-DD"
+  startDate           String // day 1 of the plan, "YYYY-MM-DD"
   productiveThreshold Float    @default(0.5) // share of the day's Anchor habits to do for a productive day
   planCThreshold      Float    @default(0.63)
   weeklyGoal          Int      @default(5)
@@ -160,17 +165,17 @@ model HabitSettings {
 }
 
 model Habit {
-  id              Int          @id @default(autoincrement())
-  name            String       @unique
-  group           String       // ANCHOR, BODY, BRAIN
-  startDate       String?      // "YYYY-MM-DD": counts toward the daily total from this date; null = from the beginning
-  weekdays        String?      // "1,2,3,4,5" (0=Sun..6=Sat): days it is scheduled; null = every day
-  weeklyTarget    Int?         // "do it N days a week" (any days, Monday to Sunday weeks); null = scheduled by weekdays
-  sortOrder       Int          @default(0)
-  archived        Boolean      @default(false)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  entries         HabitEntry[]
+  id           Int          @id @default(autoincrement())
+  name         String       @unique
+  group        String // ANCHOR, BODY, BRAIN
+  startDate    String? // "YYYY-MM-DD": counts toward the daily total from this date; null = from the beginning
+  weekdays     String? // "1,2,3,4,5" (0=Sun..6=Sat): days it is scheduled; null = every day
+  weeklyTarget Int? // "do it N days a week" (any days, Monday to Sunday weeks); null = scheduled by weekdays
+  sortOrder    Int          @default(0)
+  archived     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  entries      HabitEntry[]
 }
 
 model HabitDay {
@@ -191,7 +196,7 @@ model HabitEntry {
   day     HabitDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
   habitId Int
   habit   Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
-  status  String   // DONE, NA
+  status  String // DONE, NA
 
   @@unique([dayId, habitId])
   @@index([habitId])
@@ -220,13 +225,13 @@ model LeetCodeEntry {
 model IbsDay {
   id             Int      @id @default(autoincrement())
   date           String   @unique
-  status         String?  // manual mark: GOOD, OKAY, FLARE, SICK (null = not marked)
-  sickReason     String?  // IBS_FLARE, COLD_FEVER, FOOD_POISONING, STOMACH_BUG, OTHER (only with FLARE or SICK)
+  status         String? // manual mark: GOOD, OKAY, FLARE, SICK (null = not marked)
+  sickReason     String? // IBS_FLARE, COLD_FEVER, FOOD_POISONING, STOMACH_BUG, OTHER (only with FLARE or SICK)
   fever          Boolean  @default(false)
   vomiting       Boolean  @default(false)
   tookMedication Boolean  @default(false)
-  bloating       Int?     // 0-10
-  painMax        Int?     // 0-10: the day's peak pain when it is not tied to one movement
+  bloating       Int? // 0-10
+  painMax        Int? // 0-10: the day's peak pain when it is not tied to one movement
   notes          String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -235,10 +240,10 @@ model IbsDay {
 model IbsMovement {
   id        Int      @id @default(autoincrement())
   date      String
-  time      String?  // "HH:mm"
-  bristol   Int      // 1-7
+  time      String? // "HH:mm"
+  bristol   Int // 1-7
   urgency   Int      @default(0) // 0 none, 1 mild, 2 strong, 3 could not wait
-  pain      Int?     // 0-10
+  pain      Int? // 0-10
   blood     Boolean  @default(false)
   mucus     Boolean  @default(false)
   notes     String?
@@ -251,8 +256,8 @@ model IbsMovement {
 model IbsMeal {
   id          Int              @id @default(autoincrement())
   date        String
-  time        String?          // "HH:mm"
-  kind        String           // BREAKFAST, LUNCH, DINNER, SNACK, DRINK
+  time        String? // "HH:mm"
+  kind        String // BREAKFAST, LUNCH, DINNER, SNACK, DRINK
   description String           @default("")
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt

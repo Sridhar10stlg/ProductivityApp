@@ -12,6 +12,7 @@ import type {
   CategoryBreakdownItem,
   TransactionFormData,
   TransactionType,
+  TransactionKind,
   TransactionSearchParams,
   TransactionSearchResult,
 } from '../types/expense.types';
@@ -27,7 +28,7 @@ export const transactionApi = createApi({
   tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget'],
   endpoints: (builder) => ({
     // Transactions CRUD
-    getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionType; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
+    getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionKind; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
       query: (params) => ({ url: '/transactions', params }),
       transformResponse: (response: ApiResponse<Transaction[]>) => response.data,
       providesTags: ['Transaction'],
@@ -42,25 +43,25 @@ export const transactionApi = createApi({
     createTransaction: builder.mutation<Transaction, TransactionFormData>({
       query: (body) => ({ url: '/transactions', method: 'POST', body }),
       transformResponse: (response: ApiResponse<Transaction>) => response.data,
-      invalidatesTags: ['Transaction', 'Summary'],
+      invalidatesTags: ['Transaction', 'Summary', 'Account'],
     }),
 
     updateTransaction: builder.mutation<Transaction, { id: number; data: Partial<TransactionFormData> }>({
       query: ({ id, data }) => ({ url: `/transactions/${id}`, method: 'PUT', body: data }),
       transformResponse: (response: ApiResponse<Transaction>) => response.data,
-      invalidatesTags: ['Transaction', 'Summary'],
+      invalidatesTags: ['Transaction', 'Summary', 'Account'],
     }),
 
     deleteTransaction: builder.mutation<void, number>({
       query: (id) => ({ url: `/transactions/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Transaction', 'Summary'],
+      invalidatesTags: ['Transaction', 'Summary', 'Account'],
     }),
 
     // Several at once (Transactions page, select mode)
     deleteTransactions: builder.mutation<{ deleted: number }, number[]>({
       query: (ids) => ({ url: '/transactions/bulk-delete', method: 'POST', body: { ids } }),
       transformResponse: (response: ApiResponse<{ deleted: number }>) => response.data,
-      invalidatesTags: ['Transaction', 'Summary'],
+      invalidatesTags: ['Transaction', 'Summary', 'Account'],
     }),
 
     // Summaries
@@ -119,13 +120,13 @@ export const transactionApi = createApi({
       providesTags: ['Account'],
     }),
 
-    createAccount: builder.mutation<Account, { name: string; icon?: string; color?: string }>({
+    createAccount: builder.mutation<Account, { name: string; icon?: string; color?: string; openingBalance?: number }>({
       query: (body) => ({ url: '/accounts', method: 'POST', body }),
       transformResponse: (response: ApiResponse<Account>) => response.data,
       invalidatesTags: ['Account'],
     }),
 
-    updateAccount: builder.mutation<Account, { id: number; data: { name?: string; icon?: string; color?: string } }>({
+    updateAccount: builder.mutation<Account, { id: number; data: { name?: string; icon?: string; color?: string; openingBalance?: number } }>({
       query: ({ id, data }) => ({ url: `/accounts/${id}`, method: 'PUT', body: data }),
       transformResponse: (response: ApiResponse<Account>) => response.data,
       invalidatesTags: ['Account', 'Transaction', 'Summary'],

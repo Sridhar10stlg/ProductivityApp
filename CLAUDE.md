@@ -76,6 +76,7 @@ folder and route names, the core model is `Transaction` with a `type` of `EXPENS
 - Summaries (daily/monthly/yearly/category) are aggregated server-side, not in the browser
 - `GET /transactions/search` (mounted before `/:id`) is the paged, searchable list behind the Transactions page; it also returns totals for every match
 - `GET /data/export` takes the same filters as `/transactions/search` (`q`, `type`, `categoryId`, `accountIds`, `startDate`, `endDate`, `minAmount`, `maxAmount`; shared `buildTransactionWhere`) plus the older `year`, `month`, `accountId`
+- **Transfers and balances:** a `Transaction` of type `TRANSFER` moves money from `accountId` to `toAccountId`; it is neither income nor expense, so every summary (daily/monthly/yearly/category), budget and the page totals leave it out, and the Excel export skips it. It points at a hidden system category (`type: 'TRANSFER'`, created on first use, not listed by `GET /categories`). A transfer cannot be turned into an expense or income or back. `Account.openingBalance` is stored; `GET /accounts` returns a computed `balance` = opening + income - expenses - transfers out + transfers in. A transfer shows under both accounts in the Transactions list filter, and an account used by one cannot be deleted.
 - Most endpoints accept an `accountIds` query param — comma-separated, e.g. `1,2,3`
 
 ### To-Do (`/todos`)

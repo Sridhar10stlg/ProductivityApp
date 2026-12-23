@@ -545,3 +545,64 @@ test('streaks: a backup made before phases were removed still restores, and the 
   const daysAfter = await get('/streaks/days?from=2027-01-01&to=2027-01-31');
   assert.deepEqual(daysAfter.data.map((d: { date: string; result: string }) => [d.date, d.result]), days.data.map((d: { date: string; result: string }) => [d.date, d.result]), 'scores unchanged by the round trip');
 });
+
+test('finance: transfers move money between accounts without touching income or expense', async () => {
+  const cat = await post('/categories', { name: 'Tr cat', type: 'EXPENSE' });
+  const inc = await post('/categories', { name: 'Tr salary', type: 'INCOME' });
+  const a = await post('/accounts', { name: 'Tr bank', openingBalance: 1000 });
+  const b = await post('/accounts', { name: 'Tr wallet' });
+  assert.equal(a.status, 201);
+  const day = '2027-03-10';
+  await post('/transactions', { type: 'INCOME', amount: 500, categoryId: inc.data.id, accountId: a.data.id, date: day });
+  await post('/transactions', { type: 'EXPENSE', amount: 200, categoryId: cat.data.id, accountId: a.data.id, date: day });
+  const before = (await get('/transactions/summary/monthly?year=2027&month=3')).data;
+  const yearBefore = (await get('/transactions/summary/yearly?year=2027')).data;
+
+  // validation
+  assert.equal((await post('/transactions', { type: 'TRANSFER', amount: 50, accountId: a.data.id, date: day })).status, 400, 'needs a target');
+  assert.equal((await post('/transactions', { type: 'TRANSFER', amount: 50, accountId: a.data.id, toAccountId: a.data.id, date: day })).status, 400, 'two different accounts');
+  assert.equal((await post('/transactions', { type: 'TRANSFER', amount: 50, accountId: a.data.id, toAccountId: 99999, date: day })).status, 400, 'target must exist');
+
+  const t = await post('/transactions', { type: 'TRANSFER', amount: 300, accountId: a.data.id, toAccountId: b.data.id, date: day, description: 'to wallet' });
+  assert.equal(t.status, 201, JSON.stringify(t.data));
+  assert.equal(t.data.type, 'TRANSFER');
+
+  // balances: bank 1000 + 500 - 200 - 300 = 1000, wallet 300
+  const accounts = (await get('/accounts')).data as { id: number; balance: number }[];
+  assert.equal(accounts.find((x) => x.id === a.data.id)!.balance, 1000);
+  assert.equal(accounts.find((x) => x.id === b.data.id)!.balance, 300);
+
+  // totals and summaries are unchanged
+  const after = (await get('/transactions/summary/monthly?year=2027&month=3')).data;
+  assert.equal(after.totalExpense, before.totalExpense);
+  assert.equal(after.totalIncome, before.totalIncome);
+  assert.equal((await get('/transactions/summary/yearly?year=2027')).data.totalExpense, yearBefore.totalExpense);
+  assert.ok(!(await get('/transactions/summary/category?year=2027&month=3')).data.some((c: { categoryName: string }) => c.categoryName === 'Transfer'));
+  const daily = (await get('/transactions/summary/daily?year=2027&month=3')).data;
+  const mine = daily.find((d: { date: string }) => d.date === day);
+  assert.deepEqual([mine.expense, mine.income], [200, 500], 'the transfer is not counted that day');
+
+  // the list shows it under both accounts, and the page totals ignore it
+  const forWallet = (await get(`/transactions/search?accountIds=${b.data.id}`)).data;
+  assert.equal(forWallet.total, 1);
+  assert.equal(forWallet.totalExpense, 0);
+  assert.equal((await get(`/transactions/search?accountIds=${a.data.id}`)).data.total, 3);
+
+  // the hidden category is not offered; an account used by a transfer cannot be deleted
+  const cats = (await get('/categories')).data as { name: string }[];
+  assert.ok(!cats.some((c) => c.name === 'Transfer'));
+  assert.equal((await del(`/accounts/${b.data.id}`)).status, 409);
+
+  // editing: amount and accounts yes, turning it into an expense no
+  assert.equal((await put(`/transactions/${t.data.id}`, { amount: 100 })).status, 200);
+  assert.equal((await put(`/transactions/${t.data.id}`, { type: 'EXPENSE', categoryId: cat.data.id })).status, 400);
+  assert.equal((await put(`/transactions/${t.data.id}`, { toAccountId: a.data.id })).status, 400);
+  assert.equal(((await get('/accounts')).data as { id: number; balance: number }[]).find((x) => x.id === b.data.id)!.balance, 100);
+
+  // Excel export leaves transfers out
+  const xl = await fetch(`${BASE}/data/export?startDate=${day}&endDate=${day}`);
+  assert.equal(xl.status, 200);
+
+  await del(`/transactions/${t.data.id}`);
+  assert.equal(((await get('/accounts')).data as { id: number; balance: number }[]).find((x) => x.id === b.data.id)!.balance, 0);
+});

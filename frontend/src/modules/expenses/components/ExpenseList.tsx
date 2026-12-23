@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import dayjs from 'dayjs';
@@ -42,6 +43,7 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
       <List disablePadding>
         {transactions.map((tx) => {
           const isExpense = tx.type === 'EXPENSE';
+          const isTransfer = tx.type === 'TRANSFER';
           return (
             <ListItem
               key={tx.id}
@@ -73,7 +75,9 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
               <ListItemText
                 primary={
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {isExpense ? (
+                    {isTransfer ? (
+                      <SwapHorizIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                    ) : isExpense ? (
                       <ArrowDownwardIcon sx={{ fontSize: 16, color: '#d32f2f' }} />
                     ) : (
                       <ArrowUpwardIcon sx={{ fontSize: 16, color: '#2e7d32' }} />
@@ -81,22 +85,22 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
                     <Typography
                       variant="body1"
                       fontWeight={600}
-                      color={isExpense ? 'error.main' : 'success.main'}
+                      color={isTransfer ? 'text.primary' : isExpense ? 'error.main' : 'success.main'}
                     >
-                      {isExpense ? '-' : '+'}₹{tx.amount.toFixed(2)}
+                      {isTransfer ? '' : isExpense ? '-' : '+'}₹{tx.amount.toFixed(2)}
                     </Typography>
                     <Chip
-                      label={tx.category.name}
+                      label={isTransfer ? 'Transfer' : tx.category.name}
                       size="small"
                       sx={{
-                        bgcolor: tx.category.color || '#607d8b',
+                        bgcolor: isTransfer ? '#78909c' : tx.category.color || '#607d8b',
                         color: '#fff',
                         fontWeight: 500,
                         fontSize: '0.7rem',
                       }}
                     />
                     <Chip
-                      label={tx.account.name}
+                      label={isTransfer ? `${tx.account.name} → ${tx.toAccount?.name ?? '?'}` : tx.account.name}
                       size="small"
                       variant="outlined"
                       sx={{ fontSize: '0.7rem' }}
