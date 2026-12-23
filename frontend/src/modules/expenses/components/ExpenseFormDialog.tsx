@@ -114,7 +114,7 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
   return (
     <>
       <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-        <DialogTitle>{isEditing ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
+        <DialogTitle>{isEditing ? (isTransfer ? 'Edit Transfer' : 'Edit Transaction') : 'Add Transaction'}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <ToggleButtonGroup
@@ -126,6 +126,7 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
             >
               <ToggleButton
                 value="EXPENSE"
+                disabled={isEditing && isTransfer}
                 sx={{
                   '&.Mui-selected': { bgcolor: '#fce4ec', color: '#d32f2f', '&:hover': { bgcolor: '#fce4ec' } },
                 }}
@@ -134,6 +135,7 @@ export function ExpenseFormDialog({ open, onClose, transaction, defaultDate, def
               </ToggleButton>
               <ToggleButton
                 value="INCOME"
+                disabled={isEditing && isTransfer}
                 sx={{
                   '&.Mui-selected': { bgcolor: '#e8f5e9', color: '#2e7d32', '&:hover': { bgcolor: '#e8f5e9' } },
                 }}
