@@ -32,7 +32,6 @@ export const mappingSchema = z.array(
       index: z.number().int(),
       action: z.literal('create'),
       group: z.enum(['ANCHOR', 'BODY', 'BRAIN']),
-      activeFromPhase: z.number().int().min(1).default(1),
     }),
   ])
 );
@@ -164,7 +163,7 @@ export async function importJson(buffer: Buffer, mapping: ImportMapping) {
             habitId = sameName;
           } else {
             const created = await tx.habit.create({
-              data: { name: fh.name, group: m.group, activeFromPhase: m.activeFromPhase, sortOrder: nextSort++ },
+              data: { name: fh.name, group: m.group, sortOrder: nextSort++ },
             });
             validIds.add(created.id);
             idByName.set(fh.name.toLowerCase(), created.id);

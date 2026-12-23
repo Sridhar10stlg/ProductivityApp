@@ -166,7 +166,7 @@ export function StreaksDataCard() {
         </Box>
         <FormControlLabel
           control={<Checkbox checked={overwriteSettings} onChange={(e) => setOverwriteSettings(e.target.checked)} />}
-          label="Also import the start date, thresholds, phases and habit list from the file (replaces what is set here)"
+          label="Also import the start date, thresholds and habit list from the file (replaces what is set here)"
         />
 
         {result && (

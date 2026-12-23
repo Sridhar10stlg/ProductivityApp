@@ -1,5 +1,5 @@
 // Pure scoring + streak logic. No database access: everything here is derived from the
-// rows the service loads, so changing a setting or phase recalculates all history.
+// rows the service loads, so changing a setting recalculates all history.
 
 export type EntryStatus = 'DONE' | 'NA';
 // PRODUCTIVE is a "Productive Day"; WELL_SPENT is the manual "day well spent" mark.
@@ -16,20 +16,12 @@ export interface EngineSettings {
   brainNeeded: number;
 }
 
-export interface EnginePhase {
-  phase: number;
-  startsInWeek: number;
-  brainNeeded: number;
-}
-
 export interface EngineHabit {
   id: number;
   name: string;
   group: string;
   // "YYYY-MM-DD": the habit counts toward the day's total from this date. null = from the beginning.
   startDate: string | null;
-  // 1-5: how much the habit weighs in the daily score.
-  points: number;
   // Days of the week it is scheduled (0 = Sunday .. 6 = Saturday). null = every day.
   weekdays: number[] | null;
   // "Do it N days a week" (any days, Monday to Sunday). Replaces the weekday schedule when set.
@@ -46,7 +38,6 @@ export interface DayRecord {
 
 export interface EngineContext {
   settings: EngineSettings;
-  phases: EnginePhase[]; // sorted by startsInWeek ascending
   habits: EngineHabit[]; // non-archived, in display order
 }
 
@@ -54,7 +45,6 @@ export interface DayScore {
   date: string;
   weekday: string;
   week: number;
-  phase: number;
   plan: string;
   notes: string | null;
   wellSpent: boolean;
@@ -88,7 +78,6 @@ export interface WeekStats {
   week: number;
   start: string;
   end: string;
-  phase: number;
   productive: number;
   planCOk: number;
   notYet: number;
@@ -129,16 +118,7 @@ export function dateRange(from: string, to: string): string[] {
   return out;
 }
 
-// ─── Phases and scoring ─────────────────────────────────────
-
-export function phaseForWeek(week: number, phases: EnginePhase[]): EnginePhase {
-  if (phases.length === 0) return { phase: 1, startsInWeek: 1, brainNeeded: 1 };
-  let current = phases[0];
-  for (const p of phases) {
-    if (p.startsInWeek <= week) current = p;
-  }
-  return current;
-}
+// ─── Scoring ────────────────────────────────────────────────
 
 // A habit counts toward a day's total once it has been added (its start date has been reached).
 export const countsOn = (habit: EngineHabit, date: string) => !habit.startDate || habit.startDate <= date;
@@ -189,7 +169,6 @@ export function scoreDay(
   prior: Record<number, number> = {}
 ): DayScore {
   const week = weekOf(date, ctx.settings.startDate);
-  const phase = phaseForWeek(week, ctx.phases);
   const plan = record?.plan || 'A';
 
   const entries: Record<number, EntryStatus> = {};
@@ -258,7 +237,6 @@ export function scoreDay(
     date,
     weekday: weekdayOf(date),
     week,
-    phase: phase.phase,
     plan,
     notes: record?.notes ?? null,
     wellSpent,
@@ -375,7 +353,6 @@ export function weekStats(week: number, scores: DayScore[], ctx: EngineContext):
   const end = addDays(start, 6);
   const days = scores.filter((s) => s.date >= start && s.date <= end);
   const loggedDays = days.filter((s) => s.logged);
-  const phase = phaseForWeek(week, ctx.phases).phase;
 
   // "Good days": goals met or marked well spent.
   const productive = days.filter((s) => s.result === 'PRODUCTIVE' || s.result === 'WELL_SPENT').length;
@@ -408,7 +385,6 @@ export function weekStats(week: number, scores: DayScore[], ctx: EngineContext):
     week,
     start,
     end,
-    phase,
     productive,
     planCOk,
     notYet,

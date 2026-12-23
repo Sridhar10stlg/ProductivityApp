@@ -46,9 +46,9 @@ const DIFFICULTY_COLORS: Record<Difficulty, 'success' | 'warning' | 'error'> = {
 const NO_PATTERN = '__none__';
 
 const GATE_LABELS = {
-  easy: 'Phase 1 gate: easy problems',
-  total: 'Phase 2 gate: total problems',
-  medium: 'Phase 2 gate: medium problems',
+  easy: 'Gate: easy problems',
+  total: 'Gate: total problems',
+  medium: 'Gate: medium problems',
 } as const;
 
 export function LeetCodePage() {
@@ -123,7 +123,7 @@ export function LeetCodePage() {
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>Phase gates</Typography>
+          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>Gates</Typography>
           <Grid container spacing={3}>
             {(Object.keys(GATE_LABELS) as (keyof typeof GATE_LABELS)[]).map((key) => {
               const gate = stats.gates[key];

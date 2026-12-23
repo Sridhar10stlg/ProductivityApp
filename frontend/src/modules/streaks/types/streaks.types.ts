@@ -16,14 +16,6 @@ export interface HabitSettings {
   gateMedium: number;
 }
 
-export interface HabitPhase {
-  id?: number;
-  phase: number;
-  startsInWeek: number;
-  brainNeeded: number;
-  description: string | null;
-}
-
 export interface Habit {
   id: number;
   name: string;
@@ -37,7 +29,6 @@ export interface Habit {
 
 export interface StreaksConfig {
   settings: HabitSettings;
-  phases: HabitPhase[];
   habits: Habit[];
 }
 
@@ -45,7 +36,6 @@ export interface DayScore {
   date: string;
   weekday: string;
   week: number;
-  phase: number;
   plan: PlanType;
   notes: string | null;
   wellSpent: boolean;
@@ -121,7 +111,6 @@ export interface WeekStats {
   week: number;
   start: string;
   end: string;
-  phase: number;
   productive: number;
   planCOk: number;
   notYet: number;
@@ -193,7 +182,6 @@ export type LeetCodeFormData = {
 
 export interface StreaksImportResult {
   settingsImported: boolean;
-  phasesImported: number;
   habitsCreated: number;
   habitsUpdated: number;
   daysImported: number;
@@ -219,7 +207,7 @@ export type JsonMappingItem =
   | { index: number; action: 'skip' }
   | { index: number; action: 'wellSpent' }
   | { index: number; action: 'map'; habitId: number }
-  | { index: number; action: 'create'; group: HabitGroup; activeFromPhase: number };
+  | { index: number; action: 'create'; group: HabitGroup };
 
 export interface JsonImportResult {
   habitsCreated: number;

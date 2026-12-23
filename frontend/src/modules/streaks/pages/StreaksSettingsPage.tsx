@@ -177,9 +177,9 @@ export function StreaksSettingsPage() {
                 <Grid item xs={12}>
                   <Typography variant="subtitle2" color="text.secondary">LeetCode gates</Typography>
                 </Grid>
-                <Grid item xs={12} sm={4}>{numberField('Easy problems', gateEasy, setGateEasy, 'Phase 1', { inputProps: { min: 0 } })}</Grid>
-                <Grid item xs={12} sm={4}>{numberField('Total problems', gateTotal, setGateTotal, 'Phase 2', { inputProps: { min: 0 } })}</Grid>
-                <Grid item xs={12} sm={4}>{numberField('Medium problems', gateMedium, setGateMedium, 'Phase 2', { inputProps: { min: 0 } })}</Grid>
+                <Grid item xs={12} sm={4}>{numberField('Easy problems', gateEasy, setGateEasy, undefined, { inputProps: { min: 0 } })}</Grid>
+                <Grid item xs={12} sm={4}>{numberField('Total problems', gateTotal, setGateTotal, undefined, { inputProps: { min: 0 } })}</Grid>
+                <Grid item xs={12} sm={4}>{numberField('Medium problems', gateMedium, setGateMedium, undefined, { inputProps: { min: 0 } })}</Grid>
               </Grid>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
                 A Productive Day: at least {productive}% of that day's Anchor habits, {bodyMin} Body and {brainMin} Brain habits.

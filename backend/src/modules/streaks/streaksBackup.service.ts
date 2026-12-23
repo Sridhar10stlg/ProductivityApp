@@ -8,7 +8,7 @@ import dayjs from 'dayjs';
 import { backupDatabase, backupDirectory } from '../../shared/db/backup';
 import { ensureDefaults } from './streaks.service';
 
-// A complete, lossless copy of everything the Streaks module stores: settings, phases, every habit field (schedules, weekly
+// A complete, lossless copy of everything the Streaks module stores: settings, every habit field (schedules, weekly
 // targets, start dates, archived, order, legacy columns), every day (plan, well-spent mark, notes, ticks) and the LeetCode log.
 // Unlike the Excel export, restoring it brings back exactly what was saved. Scores and streaks are computed, so they are not in it.
 
@@ -31,21 +31,11 @@ export const backupSchema = z.object({
     gateTotal: z.number().int().min(0),
     gateMedium: z.number().int().min(0),
   }),
-  phases: z.array(
-    z.object({
-      phase: z.number().int(),
-      startsInWeek: z.number().int(),
-      brainNeeded: z.number().int(),
-      description: z.string().nullable(),
-    })
-  ),
   habits: z.array(
     z.object({
       name: z.string().min(1),
       group: habitGroup,
-      activeFromPhase: z.number().int(),
       startDate: ymdSchema.nullable(),
-      points: z.number().int(),
       weekdays: z.string().regex(/^[0-6](,[0-6])*$/).nullable(),
       weeklyTarget: z.number().int().min(1).max(7).nullable(),
       sortOrder: z.number().int(),
@@ -80,9 +70,8 @@ export type StreaksBackup = z.infer<typeof backupSchema>;
 
 export async function createBackup(): Promise<StreaksBackup> {
   await ensureDefaults();
-  const [settings, phases, habits, days, leetcode] = await Promise.all([
+  const [settings, habits, days, leetcode] = await Promise.all([
     prisma.habitSettings.findUniqueOrThrow({ where: { id: 1 } }),
-    prisma.habitPhase.findMany({ orderBy: { phase: 'asc' } }),
     prisma.habit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     prisma.habitDay.findMany({ orderBy: { date: 'asc' }, include: { entries: { include: { habit: { select: { name: true } } } } } }),
     prisma.leetCodeEntry.findMany({ orderBy: [{ date: 'asc' }, { id: 'asc' }] }),
@@ -103,13 +92,10 @@ export async function createBackup(): Promise<StreaksBackup> {
       gateTotal: settings.gateTotal,
       gateMedium: settings.gateMedium,
     },
-    phases: phases.map((p) => ({ phase: p.phase, startsInWeek: p.startsInWeek, brainNeeded: p.brainNeeded, description: p.description })),
     habits: habits.map((h) => ({
       name: h.name,
       group: h.group as 'ANCHOR' | 'BODY' | 'BRAIN',
-      activeFromPhase: h.activeFromPhase,
       startDate: h.startDate,
-      points: h.points,
       weekdays: h.weekdays,
       weeklyTarget: h.weeklyTarget,
       sortOrder: h.sortOrder,
@@ -175,11 +161,6 @@ export async function restoreBackup(buffer: Buffer): Promise<RestoreResult> {
       seen.add(e.habit);
     }
   }
-  const phaseNumbers = new Set<number>();
-  for (const p of data.phases) {
-    if (phaseNumbers.has(p.phase)) throw HttpError.badRequest(`The backup lists phase ${p.phase} twice`);
-    phaseNumbers.add(p.phase);
-  }
 
   // Safety net first: a snapshot of the current Streaks data (JSON, restorable with this same feature) and the daily database
   // copy, both in the backups folder next to the database, so even a restore you regret can be undone.
@@ -196,11 +177,9 @@ export async function restoreBackup(buffer: Buffer): Promise<RestoreResult> {
       await tx.habitEntry.deleteMany();
       await tx.habitDay.deleteMany();
       await tx.habit.deleteMany();
-      await tx.habitPhase.deleteMany();
       await tx.leetCodeEntry.deleteMany();
 
       await tx.habitSettings.upsert({ where: { id: 1 }, update: data.settings, create: { id: 1, ...data.settings } });
-      if (data.phases.length) await tx.habitPhase.createMany({ data: data.phases });
 
       const idByName = new Map<string, number>();
       for (const h of data.habits) {

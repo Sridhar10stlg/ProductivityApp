@@ -503,3 +503,45 @@ test('to-do import: a PDF is refused with a clear message (PDF import was retire
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /PDF import has been removed/);
 });
+
+test('streaks: a backup made before phases were removed still restores, and the Excel file round-trips', async () => {
+  const XLSX = await import('xlsx');
+  const before = (await get('/streaks/config')).data;
+  assert.equal(before.phases, undefined, 'the config no longer has phases');
+  assert.equal(before.habits[0].points, undefined);
+  assert.equal(before.habits[0].activeFromPhase, undefined);
+  assert.equal((await put('/streaks/phases', { phases: [] })).status, 404, 'the phases endpoint is gone');
+
+  // an old-format backup: phases list and per-habit points / activeFromPhase
+  const backup = (await (await fetch(`${BASE}/streaks/data/backup`)).json()) as Record<string, unknown> & { habits: Record<string, unknown>[] };
+  const legacy = {
+    ...backup,
+    phases: [{ phase: 1, startsInWeek: 1, brainNeeded: 1, description: 'old' }, { phase: 2, startsInWeek: 3, brainNeeded: 2, description: null }],
+    habits: backup.habits.map((h) => ({ ...h, activeFromPhase: 2, points: 4 })),
+  };
+  const form = new FormData();
+  form.append('file', new Blob([JSON.stringify(legacy)]), 'old-backup.json');
+  const restored = await fetch(`${BASE}/streaks/data/restore?confirm=replace`, { method: 'POST', body: form });
+  assert.equal(restored.status, 200, await restored.clone().text());
+  const after = (await get('/streaks/config')).data;
+  assert.deepEqual(after.habits.map((h: { name: string }) => h.name), before.habits.map((h: { name: string }) => h.name));
+
+  // Excel: export, then import the same file back over the data
+  const xl = await fetch(`${BASE}/streaks/data/export`);
+  assert.equal(xl.status, 200);
+  const buf = Buffer.from(await xl.arrayBuffer());
+  const wb = XLSX.read(buf, { type: 'buffer' });
+  const tracker = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets.Tracker, { header: 1 }) as unknown[][];
+  const header = tracker.find((r) => Array.isArray(r) && r[0] === 'Date') as string[];
+  assert.ok(header && !header.includes('Phase'), 'no Phase column in the tracker sheet');
+  assert.equal(header[3], 'Plan');
+  const days = await get('/streaks/days?from=2027-01-01&to=2027-01-31');
+  const imp = new FormData();
+  imp.append('file', new Blob([buf]), 'streaks.xlsx');
+  imp.append('overwriteSettings', 'true');
+  const res = await fetch(`${BASE}/streaks/data/import`, { method: 'POST', body: imp });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal((await get('/streaks/config')).data.habits.length, before.habits.length, 'no habit lost or duplicated');
+  const daysAfter = await get('/streaks/days?from=2027-01-01&to=2027-01-31');
+  assert.deepEqual(daysAfter.data.map((d: { date: string; result: string }) => [d.date, d.result]), days.data.map((d: { date: string; result: string }) => [d.date, d.result]), 'scores unchanged by the round trip');
+});

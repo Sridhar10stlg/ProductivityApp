@@ -1,7 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type {
   Habit,
-  HabitPhase,
   HabitSettings,
   DayScore,
   SaveDayData,
@@ -27,7 +26,7 @@ interface ApiResponse<T> {
 export const streaksApi = createApi({
   reducerPath: 'streaksApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api/v1/streaks' }),
-  // StreakConfig: settings, phases, habits. StreakDay: anything computed from the daily log.
+  // StreakConfig: settings and habits. StreakDay: anything computed from the daily log.
   tagTypes: ['StreakConfig', 'StreakDay', 'LeetCode'],
   endpoints: (builder) => ({
     // ─── Configuration ───
@@ -41,12 +40,6 @@ export const streaksApi = createApi({
       query: (body) => ({ url: '/settings', method: 'PUT', body }),
       transformResponse: (response: ApiResponse<HabitSettings>) => response.data,
       invalidatesTags: ['StreakConfig', 'StreakDay', 'LeetCode'],
-    }),
-
-    replacePhases: builder.mutation<HabitPhase[], HabitPhase[]>({
-      query: (phases) => ({ url: '/phases', method: 'PUT', body: { phases } }),
-      transformResponse: (response: ApiResponse<HabitPhase[]>) => response.data,
-      invalidatesTags: ['StreakConfig', 'StreakDay'],
     }),
 
     createHabit: builder.mutation<Habit, { name: string; group: HabitGroup; startDate?: string | null; weekdays?: number[] | null; weeklyTarget?: number | null }>({
@@ -175,7 +168,6 @@ export const streaksApi = createApi({
 export const {
   useGetConfigQuery,
   useUpdateSettingsMutation,
-  useReplacePhasesMutation,
   useCreateHabitMutation,
   useUpdateHabitMutation,
   useReorderHabitsMutation,

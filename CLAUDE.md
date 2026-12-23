@@ -119,22 +119,22 @@ a reopened task does not add a second row. Sub-task and step completions carry t
 into `projectWork`. If you touch task completion, preserve that guard. `PUT /tasks/:id` with `completed: true, completeChildren: true` also completes every open item under it (each logged once); the UI asks first (`useCompleteItem`).
 
 ### Daily Streaks (`/streaks`)
-Habit tracker driven by the `sridhar_habit_tracker.xlsx` workbook (daily grid, phases, weekly
+Habit tracker driven by the `sridhar_habit_tracker.xlsx` workbook (daily grid, weekly
 review, LeetCode log). Six pages: Today (check-in + streak chains), Tracker (monthly grid),
 Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
 - Backend: `backend/src/modules/streaks/` (streaks.*, leetcode.*, streaksImportExport.*)
 - Frontend: `frontend/src/modules/streaks/`
-- DB models: `HabitSettings` (single row, id 1), `HabitPhase`, `Habit`, `HabitDay`, `HabitEntry`,
+- DB models: `HabitSettings` (single row, id 1), `Habit`, `HabitDay`, `HabitEntry`,
   `LeetCodeEntry`
 - **Scores and streaks are computed, never stored.** All rules live in `streaks.engine.ts` as pure
-  functions (productive / Plan C / not-yet result, phase and week from the start date, streaks,
-  weekly stats), so changing a threshold, phase or the start date recalculates all history.
+  functions (productive / Plan C / not-yet result, week from the start date, streaks,
+  weekly stats), so changing a threshold or the start date recalculates all history.
 - Dates are `"YYYY-MM-DD"` strings, not `DateTime`, so a habit day never shifts with timezones.
 - An entry row means `DONE` or `NA` (not applicable); no row means missed. A day with no entries is
   "not logged" (no result); a past day that is not logged breaks streaks, today never does.
 - LeetCode page: `GET /streaks/leetcode` also returns `patterns` (per-pattern counts, solo rate, average minutes; `leetcode.stats.ts`, pure and unit tested); search and filters run in the browser over the full list.
-- Settings (start date, thresholds, weekly goal, LeetCode gates), phases and habits are all editable
-  in the Settings page. Defaults (the workbook's phases and 19 habits) are created lazily by
+- Settings (start date, thresholds, weekly goal, LeetCode gates) and habits are all editable
+  in the Settings page. Defaults (the workbook's 19 habits) are created lazily by
   `ensureDefaults()` on first use, not by `prisma db seed`.
 - **A Productive Day is three checks, no points.** At least half of that day's Anchor habits
   (`HabitSettings.productiveThreshold`), `bodyNeeded` (2) Body habits and `brainNeeded` (1) Brain habits, the
@@ -142,8 +142,8 @@ Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
   `weekdays` schedule (`"1,2,3,4,5"`, 0=Sun; unscheduled days never break its streak; a one-off tick on an
   unscheduled day just counts), an optional `startDate` (before it the habit is not part of the day), or a
   `weeklyTarget` ("N days a week", Monday-Sunday): a bonus that counts when done, never required; its streak
-  counts weeks. Plan C uses `planCThreshold` on Anchor only. Phases, `Habit.points` and `Habit.activeFromPhase`
-  are legacy: kept in the database (and the Excel layout) but not used for scoring or shown in the app.
+  counts weeks. Plan C uses `planCThreshold` on Anchor only. Phases, `Habit.points` and `Habit.activeFromPhase` were removed on
+  2026-12-23 (migration `remove_streaks_phases`); old backups and workbooks that still contain them import fine, the extra fields are ignored.
 - **Day well spent**: `HabitDay.wellSpent` is a manual mark (Today page switch, Tracker checkbox) that makes a day a
   good day whatever the points say (a trip, say). Result codes: `PRODUCTIVE` (shown as "Productive Day"), `WELL_SPENT`,
   `PLAN_C_OK`, `NOT_YET`. The overall streak ("Productive streak") counts productive days, well spent and Plan C ok. The weekly-goal count (and its streak) counts the same three. A day where every entry is N/A and it is not marked well spent is **neutral** (`DayScore.neutral`): not logged, no result, and it neither extends nor breaks a streak (shown as N/A in the chain).
@@ -151,8 +151,8 @@ Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
 - Archiving a habit (switch off) keeps its history but excludes it from scoring; deleting cascades.
 - **Full backup** (`streaksBackup.service.ts`): `GET /streaks/data/backup` is a lossless JSON of everything Streaks stores (every habit field, days, ticks, notes, well-spent marks, LeetCode); `POST /streaks/data/restore?confirm=replace` replaces all of it in one transaction after saving a `streaks-before-restore-*.json` snapshot in the backups folder. Excel and the other-app JSON are lossy by design.
 - Import reads the workbook by sheet/header names (Settings, Tracker, LeetCode log); export writes
-  the same layout. Import with `overwriteSettings` (default true) replaces start date, thresholds,
-  phases and habit list from the file.
+  the same layout. Import with `overwriteSettings` (default true) replaces start date, thresholds
+  and habit list from the file.
 - JSON import/export (`streaksJson.service.ts`) handles the "completions per habit" format of other habit apps:
   preview suggests a name match for each file habit, the UI confirms a mapping (map / create / skip), and
   import only adds DONE entries (idempotent). Per-habit streaks run from the earliest logged day, so
@@ -201,7 +201,7 @@ Microsoft To-Do print exports was retired on 2026-12-23; a `.pdf` upload is refu
 | `/api/v1/tasks/data` | To-Do import/export (mounted before `/tasks`) |
 | `/api/v1/worklog` | Worklog entries (CRUD) |
 | `/api/v1/worklog/data` | Worklog import/export (mounted before `/worklog`) |
-| `/api/v1/streaks` | Habit config (`/config`, `/settings`, `/phases`, `/habits`), daily log (`/days`), `/summary`, `/weekly` |
+| `/api/v1/streaks` | Habit config (`/config`, `/settings`, `/habits`), daily log (`/days`), `/summary`, `/weekly` |
 | `/api/v1/streaks/leetcode` | LeetCode log (CRUD + stats; mounted before `/streaks`) |
 | `/api/v1/streaks/data` | Habit tracker Excel import/export, plus JSON (`/import-json/preview`, `/import-json`, `/export-json`) (mounted before `/streaks`) |
 | `/api/v1/ibs` | IBS tracker: `/reference`, `/days`, `/movements`, `/meals`, `/triggers`, `/habits`, `/summary`, `/bristol`, `/insights` |

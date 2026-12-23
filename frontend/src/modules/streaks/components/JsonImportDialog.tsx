@@ -36,7 +36,7 @@ const initialChoice = (h: JsonPreviewHabit) =>
 function toMapping(index: number, choice: string): JsonMappingItem {
   if (choice === 'wellspent') return { index, action: 'wellSpent' };
   if (choice.startsWith('map:')) return { index, action: 'map', habitId: Number(choice.slice(4)) };
-  if (choice.startsWith('create:')) return { index, action: 'create', group: choice.slice(7) as HabitGroup, activeFromPhase: 1 };
+  if (choice.startsWith('create:')) return { index, action: 'create', group: choice.slice(7) as HabitGroup };
   return { index, action: 'skip' };
 }
 

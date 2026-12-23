@@ -186,3 +186,12 @@ Run these any time; they need no browser:
 3. Pick a past day and mark every habit **N/A** (tap until each shows not applicable), without ticking anything and without "Day well spent". The day has no result ("Not logged") and the streak chain shows it as grey "Not applicable". The overall streak neither grows nor resets across that day.
 4. Mark the same day "Day well spent": it becomes a Well spent day (counts as good).
 5. A day with one habit done and the rest N/A still scores normally.
+
+## Z. Streaks: phases removed
+**Before you test, apply the migration to your real database** (it drops an unused table and two unused columns):
+1. Stop `npm run dev`. Copy `C:\Users\sridhar.vetrivel\OneDrive\productivity-app-data\dev.db` somewhere safe (for example next to it as `dev-before-phases.db`).
+2. In `backend`: `npx prisma migrate deploy`, then `npx prisma generate`. Start `npm run dev` again.
+3. Check: **Streaks** pages (Today, Tracker, Weekly, Trends, LeetCode, Settings, a habit page) all open and show your habits, streaks and history unchanged (21 habits; counts the same as before). No page mentions "phase" (the LeetCode gates are now just "Gates").
+4. Settings > Import / Export: **Export to Excel**: the Tracker sheet has no Phase column and Settings has no phase table. Import that file back (with "Also import the start date...") and nothing changes. Importing your original `sridhar_habit_tracker.xlsx` still works (its phase columns are ignored).
+5. Restore an older full backup (made before today): it restores fine.
+If anything looks wrong, close the app and copy your backup file back over `dev.db`.

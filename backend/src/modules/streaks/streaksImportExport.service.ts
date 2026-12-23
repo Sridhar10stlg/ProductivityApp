@@ -61,7 +61,6 @@ function toGroup(v: unknown): string {
 interface ParsedHabit {
   name: string;
   group: string;
-  activeFromPhase: number;
 }
 
 interface ParsedSettings {
@@ -69,7 +68,6 @@ interface ParsedSettings {
   productiveThreshold: number | null;
   planCThreshold: number | null;
   weeklyGoal: number | null;
-  phases: { phase: number; startsInWeek: number; brainNeeded: number; description: string | null }[];
   habits: ParsedHabit[];
 }
 
@@ -79,7 +77,6 @@ function parseSettingsSheet(rows: Row[]): ParsedSettings {
     productiveThreshold: null,
     planCThreshold: null,
     weeklyGoal: null,
-    phases: [],
     habits: [],
   };
 
@@ -91,23 +88,11 @@ function parseSettingsSheet(rows: Row[]): ParsedSettings {
     else if (label.includes('productive') && label.includes('threshold')) out.productiveThreshold = toShare(r[1]);
     else if (label.includes('plan c') && label.includes('threshold')) out.planCThreshold = toShare(r[1]);
     else if (label.includes('weekly goal')) out.weeklyGoal = toInt(r[1]);
-    else if (label === 'phase' && norm(r[1]).startsWith('starts')) {
-      for (let j = i + 1; j < rows.length; j++) {
-        const p = toInt(rows[j][0]);
-        const startsInWeek = toInt(rows[j][1]);
-        if (p === null || startsInWeek === null || typeof rows[j][0] === 'string' && Number.isNaN(Number(rows[j][0]))) break;
-        out.phases.push({
-          phase: p,
-          startsInWeek,
-          brainNeeded: toInt(rows[j][2]) ?? 1,
-          description: rows[j][3] ? String(rows[j][3]) : null,
-        });
-      }
-    } else if (label === 'habit' && norm(r[1]) === 'group') {
+    else if (label === 'habit' && norm(r[1]) === 'group') {
       for (let j = i + 1; j < rows.length; j++) {
         const name = String(rows[j][0] ?? '').trim();
         if (!name) break;
-        out.habits.push({ name, group: toGroup(rows[j][1]), activeFromPhase: toInt(rows[j][2]) ?? 1 });
+        out.habits.push({ name, group: toGroup(rows[j][1]) });
       }
     }
   }
@@ -138,7 +123,6 @@ function parseTrackerSheet(rows: Row[], fallbackStart: string | null): ParsedTra
   const endHabit = header.indexOf('applicable') >= 0 ? header.indexOf('applicable') : header.length;
 
   const groupRow = rows.slice(0, headerIdx).find((r) => norm(r[0]) === 'group');
-  const phaseRow = rows.slice(0, headerIdx).find((r) => norm(r[0]).startsWith('active from'));
 
   const habitCols: { col: number; habit: ParsedHabit }[] = [];
   for (let c = firstHabit; c < endHabit; c++) {
@@ -149,7 +133,6 @@ function parseTrackerSheet(rows: Row[], fallbackStart: string | null): ParsedTra
       habit: {
         name,
         group: toGroup(groupRow?.[c]),
-        activeFromPhase: toInt(phaseRow?.[c]) ?? 1,
       },
     });
   }
@@ -238,7 +221,6 @@ function parseLeetCodeSheet(rows: Row[]): { entries: ParsedLeetCode[]; skipped: 
 
 export interface StreaksImportResult {
   settingsImported: boolean;
-  phasesImported: number;
   habitsCreated: number;
   habitsUpdated: number;
   daysImported: number;
@@ -266,7 +248,6 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
 
   const result: StreaksImportResult = {
     settingsImported: false,
-    phasesImported: 0,
     habitsCreated: 0,
     habitsUpdated: 0,
     daysImported: 0,
@@ -278,7 +259,7 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
 
   await prisma.$transaction(
     async (tx) => {
-      // 1. Settings and phases
+      // 1. Settings
       if (parsedSettings && options.overwriteSettings) {
         const data: Record<string, unknown> = {};
         if (parsedSettings.startDate) data.startDate = parsedSettings.startDate;
@@ -288,11 +269,6 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
         if (Object.keys(data).length > 0) {
           await tx.habitSettings.update({ where: { id: 1 }, data });
           result.settingsImported = true;
-        }
-        if (parsedSettings.phases.length > 0) {
-          await tx.habitPhase.deleteMany();
-          await tx.habitPhase.createMany({ data: parsedSettings.phases });
-          result.phasesImported = parsedSettings.phases.length;
         }
       }
 
@@ -309,7 +285,7 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
           if (options.overwriteSettings) {
             const updated = await tx.habit.update({
               where: { id: found.id },
-              data: { group: fh.group, activeFromPhase: fh.activeFromPhase, sortOrder: i, archived: false },
+              data: { group: fh.group, sortOrder: i, archived: false },
             });
             byName.set(fh.name.toLowerCase(), updated);
             result.habitsUpdated++;
@@ -319,7 +295,6 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
             data: {
               name: fh.name,
               group: fh.group,
-              activeFromPhase: fh.activeFromPhase,
               sortOrder: options.overwriteSettings ? i : nextOrder++,
             },
           });
@@ -401,7 +376,7 @@ const RESULT_LABELS: Record<string, string> = {
 const capitalize = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 export async function exportToExcel(): Promise<Buffer> {
-  const { settings, phases, habits: allHabits } = await getConfig();
+  const { settings, habits: allHabits } = await getConfig();
   const habits = allHabits.filter((h) => !h.archived);
   const { scores } = await getPlanYear(365);
   const weekly = await getWeekly();
@@ -418,32 +393,26 @@ export async function exportToExcel(): Promise<Buffer> {
     ['Plan C threshold', percentCell(settings.planCThreshold)],
     ['Weekly goal (productive days)', settings.weeklyGoal],
     [],
-    ['Phase', 'Starts in week', 'Brain habits needed', 'What it adds'],
-    ...phases.map((p) => [p.phase, p.startsInWeek, p.brainNeeded, p.description ?? '']),
-    [],
-    ['Habit', 'Group', 'Active from phase'],
-    ...habits.map((h) => [h.name, capitalize(h.group), h.activeFromPhase]),
+    ['Habit', 'Group'],
+    ...habits.map((h) => [h.name, capitalize(h.group)]),
   ];
   const settingsSheet = XLSX.utils.aoa_to_sheet(settingsAoa);
   settingsSheet['!cols'] = [{ wch: 34 }, { wch: 16 }, { wch: 20 }, { wch: 50 }];
   XLSX.utils.book_append_sheet(workbook, settingsSheet, 'Settings');
 
   // Tracker
-  const lead = ['', '', '', '', ''];
   const trackerAoa: unknown[][] = [
     ['Daily habit tracker'],
     ['x = done   - = not applicable today   blank = missed.   Plan: A normal, B late office, C sick/drained.'],
-    ['Group', '', '', '', '', ...habits.map((h) => capitalize(h.group))],
-    ['Active from phase', ...lead.slice(1), ...habits.map((h) => h.activeFromPhase)],
+    ['Group', '', '', '', ...habits.map((h) => capitalize(h.group))],
     [
-      'Date', 'Day', 'Week', 'Phase', 'Plan', ...habits.map((h) => h.name),
+      'Date', 'Day', 'Week', 'Plan', ...habits.map((h) => h.name),
       'Applicable', 'Done', 'Needed', 'Brain done', 'Brain needed', 'Score', 'Result', 'Notes',
     ],
     ...scores.map((s) => [
       dateCell(s.date),
       s.weekday,
       s.week,
-      s.phase,
       s.plan === 'A' ? '' : s.plan,
       ...habits.map((h) => (s.entries[h.id] === 'DONE' ? 'x' : s.entries[h.id] === 'NA' ? '-' : '')),
       s.applicable,
@@ -457,7 +426,7 @@ export async function exportToExcel(): Promise<Buffer> {
     ]),
   ];
   const trackerSheet = XLSX.utils.aoa_to_sheet(trackerAoa);
-  trackerSheet['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, ...habits.map(() => ({ wch: 13 }))];
+  trackerSheet['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, ...habits.map(() => ({ wch: 13 }))];
   XLSX.utils.book_append_sheet(workbook, trackerSheet, 'Tracker');
 
   // Weekly (values only; the app recalculates this)
@@ -466,14 +435,13 @@ export async function exportToExcel(): Promise<Buffer> {
     [`Goal: ${weekly.goal} productive days. Habit columns show each habit's hit rate for the week.`],
     [],
     [
-      'Week', 'Starts', 'Ends', 'Phase', 'Productive', 'Plan C ok', 'Not yet', 'Goal met', 'Avg score', 'Weakest habit',
+      'Week', 'Starts', 'Ends', 'Productive', 'Plan C ok', 'Not yet', 'Goal met', 'Avg score', 'Weakest habit',
       ...weekly.habits.map((h) => h.name),
     ],
     ...weekly.weeks.map((w) => [
       w.week,
       dateCell(w.start),
       dateCell(w.end),
-      w.phase,
       w.productive,
       w.planCOk,
       w.notYet,
@@ -484,7 +452,7 @@ export async function exportToExcel(): Promise<Buffer> {
     ]),
   ];
   const weeklySheet = XLSX.utils.aoa_to_sheet(weeklyAoa);
-  weeklySheet['!cols'] = [{ wch: 7 }, { wch: 11 }, { wch: 11 }, { wch: 7 }, ...Array(6).fill({ wch: 12 }), { wch: 18 }];
+  weeklySheet['!cols'] = [{ wch: 7 }, { wch: 11 }, { wch: 11 }, ...Array(6).fill({ wch: 12 }), { wch: 18 }];
   XLSX.utils.book_append_sheet(workbook, weeklySheet, 'Weekly');
 
   // LeetCode log

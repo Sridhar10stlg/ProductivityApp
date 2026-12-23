@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   scoreDay, overallStreak, habitStreak, overallChain, habitChain, weekStats, weeklyGoalStreak,
-  weekOf, dateRange, addDays, phaseForWeek,
+  weekOf, dateRange, addDays,
   EngineContext, EngineHabit, DayRecord, EntryStatus, DayScore,
 } from './streaks.engine';
 
@@ -10,7 +10,7 @@ import {
 const START = '2027-01-04';
 
 const habit = (id: number, group: string, extra: Partial<EngineHabit> = {}): EngineHabit => ({
-  id, name: `h${id}`, group, startDate: null, points: 1, weekdays: null, weeklyTarget: null, ...extra,
+  id, name: `h${id}`, group, startDate: null, weekdays: null, weeklyTarget: null, ...extra,
 });
 
 // 4 anchors (1-4), 3 body (5-7), 2 brain (8-9)
@@ -22,7 +22,6 @@ const baseHabits = (): EngineHabit[] => [
 
 const ctxOf = (habits = baseHabits(), settings: Partial<EngineContext['settings']> = {}): EngineContext => ({
   settings: { startDate: START, productiveThreshold: 0.5, planCThreshold: 0.25, weeklyGoal: 5, bodyNeeded: 2, brainNeeded: 1, ...settings },
-  phases: [{ phase: 1, startsInWeek: 1, brainNeeded: 1 }, { phase: 2, startsInWeek: 5, brainNeeded: 2 }],
   habits,
 });
 
@@ -46,14 +45,6 @@ test('weeks count from the start date and change on Mondays when the plan starts
 test('dateRange is inclusive and crosses month ends', () => {
   assert.deepEqual(dateRange('2027-01-30', '2027-02-02'), ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02']);
   assert.equal(addDays('2028-02-28', 1), '2028-02-29');
-});
-
-test('phaseForWeek picks the latest phase that has started', () => {
-  const { phases } = ctxOf();
-  assert.equal(phaseForWeek(1, phases).phase, 1);
-  assert.equal(phaseForWeek(4, phases).phase, 1);
-  assert.equal(phaseForWeek(5, phases).phase, 2);
-  assert.equal(phaseForWeek(30, phases).phase, 2);
 });
 
 // ─── a day's result ───

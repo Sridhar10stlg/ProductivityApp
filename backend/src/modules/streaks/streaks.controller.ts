@@ -5,7 +5,6 @@ import {
   daysQuerySchema,
   dateParamSchema,
   reorderHabitsSchema,
-  replacePhasesSchema,
   saveDaySchema,
   updateHabitSchema,
   updateSettingsSchema,
@@ -24,12 +23,6 @@ export async function updateSettings(req: Request, res: Response) {
   const data = updateSettingsSchema.parse(req.body);
   const settings = await service.updateSettings(data);
   res.json({ success: true, data: settings });
-}
-
-export async function replacePhases(req: Request, res: Response) {
-  const data = replacePhasesSchema.parse(req.body);
-  const phases = await service.replacePhases(data);
-  res.json({ success: true, data: phases });
 }
 
 export async function createHabit(req: Request, res: Response) {

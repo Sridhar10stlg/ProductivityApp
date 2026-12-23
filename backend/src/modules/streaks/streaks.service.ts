@@ -5,7 +5,6 @@ import {
   DayScore,
   EngineContext,
   EngineHabit,
-  EnginePhase,
   EngineSettings,
   EntryStatus,
   addDays,
@@ -24,7 +23,6 @@ import {
 } from './streaks.engine';
 import {
   CreateHabitInput,
-  ReplacePhasesInput,
   SaveDayInput,
   UpdateHabitInput,
   UpdateSettingsInput,
@@ -38,40 +36,27 @@ export const todayString = () => dayjs().format('YYYY-MM-DD');
 
 // ─── Defaults (taken from the original habit tracker workbook) ───
 
-const DEFAULT_PHASES = [
-  { phase: 1, startsInWeek: 1, brainNeeded: 1, description: 'Wake and move: 12 habits' },
-  { phase: 2, startsInWeek: 3, brainNeeded: 2, description: 'Jog, DSA, stock/venture: 15 habits' },
-  { phase: 3, startsInWeek: 5, brainNeeded: 2, description: 'Workout, courses, no tea/coffee: 18 habits' },
-  { phase: 4, startsInWeek: 9, brainNeeded: 2, description: 'System design: all 19 habits' },
+const DEFAULT_HABITS: { name: string; group: string }[] = [
+  { name: 'Wake before 8', group: 'ANCHOR' },
+  { name: 'Plan the day', group: 'ANCHOR' },
+  { name: 'Breakfast', group: 'ANCHOR' },
+  { name: 'Office', group: 'ANCHOR' },
+  { name: 'Lunch', group: 'ANCHOR' },
+  { name: 'Not home before 6', group: 'ANCHOR' },
+  { name: 'Walking', group: 'ANCHOR' },
+  { name: 'German', group: 'ANCHOR' },
+  { name: 'No tea/coffee', group: 'ANCHOR' },
+  { name: 'Screen < 3 h', group: 'ANCHOR' },
+  { name: 'Stretching', group: 'BODY' },
+  { name: 'Jogging', group: 'BODY' },
+  { name: 'Workout 20 min', group: 'BODY' },
+  { name: 'Pushups x10', group: 'BODY' },
+  { name: 'Stock/venture', group: 'BRAIN' },
+  { name: 'Courses', group: 'BRAIN' },
+  { name: 'LeetCode (no AI)', group: 'BRAIN' },
+  { name: 'DSA', group: 'BRAIN' },
+  { name: 'System design', group: 'BRAIN' },
 ];
-
-const DEFAULT_HABITS: { name: string; group: string; activeFromPhase: number }[] = [
-  { name: 'Wake before 8', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Plan the day', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Breakfast', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Office', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Lunch', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Not home before 6', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Walking', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'German', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'No tea/coffee', group: 'ANCHOR', activeFromPhase: 3 },
-  { name: 'Screen < 3 h', group: 'ANCHOR', activeFromPhase: 1 },
-  { name: 'Stretching', group: 'BODY', activeFromPhase: 1 },
-  { name: 'Jogging', group: 'BODY', activeFromPhase: 2 },
-  { name: 'Workout 20 min', group: 'BODY', activeFromPhase: 3 },
-  { name: 'Pushups x10', group: 'BODY', activeFromPhase: 1 },
-  { name: 'Stock/venture', group: 'BRAIN', activeFromPhase: 2 },
-  { name: 'Courses', group: 'BRAIN', activeFromPhase: 3 },
-  { name: 'LeetCode (no AI)', group: 'BRAIN', activeFromPhase: 1 },
-  { name: 'DSA', group: 'BRAIN', activeFromPhase: 2 },
-  { name: 'System design', group: 'BRAIN', activeFromPhase: 4 },
-];
-
-const DEFAULT_POINTS: Record<string, number> = {
-  Office: 5, 'System design': 5, German: 4, Walking: 3, Jogging: 4, 'Workout 20 min': 4, 'LeetCode (no AI)': 4, DSA: 4,
-  Courses: 4, 'Wake before 8': 3, 'Not home before 6': 3, 'Screen < 3 h': 3, 'Stock/venture': 3, 'Plan the day': 2,
-  'No tea/coffee': 2, Stretching: 2, Breakfast: 1, Lunch: 1, Pushups: 1, 'Pushups x10': 1,
-};
 
 // weekdays are stored as "1,2,3,4,5" and used as number[] everywhere else.
 const parseWeekdays = (v: string | null): number[] | null => {
@@ -84,7 +69,7 @@ const formatWeekdays = (days: number[] | null | undefined): string | null =>
 
 let defaultsReady = false;
 
-// Creates the settings row, phases and habit list the first time the module is used.
+// Creates the settings row and habit list the first time the module is used.
 export async function ensureDefaults() {
   if (defaultsReady) return;
 
@@ -92,14 +77,10 @@ export async function ensureDefaults() {
   if (!settings) {
     await prisma.habitSettings.create({ data: { id: 1, startDate: todayString() } });
   }
-  if ((await prisma.habitPhase.count()) === 0) {
-    await prisma.habitPhase.createMany({ data: DEFAULT_PHASES });
-  }
   if ((await prisma.habit.count()) === 0) {
     await prisma.habit.createMany({
       data: DEFAULT_HABITS.map((h, i) => ({
         ...h,
-        points: DEFAULT_POINTS[h.name] ?? 1,
         weekdays: h.name === 'Office' ? '1,2,3,4,5' : null,
         sortOrder: i,
       })),
@@ -112,12 +93,11 @@ export async function ensureDefaults() {
 
 export async function getConfig() {
   await ensureDefaults();
-  const [settings, phases, habits] = await Promise.all([
+  const [settings, habits] = await Promise.all([
     prisma.habitSettings.findUniqueOrThrow({ where: { id: 1 } }),
-    prisma.habitPhase.findMany({ orderBy: { startsInWeek: 'asc' } }),
     prisma.habit.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
   ]);
-  return { settings, phases, habits: habits.map((h) => ({ ...h, weekdays: parseWeekdays(h.weekdays) })) };
+  return { settings, habits: habits.map((h) => ({ ...h, weekdays: parseWeekdays(h.weekdays) })) };
 }
 
 export async function updateSettings(data: UpdateSettingsInput) {
@@ -136,22 +116,6 @@ export async function updateSettings(data: UpdateSettingsInput) {
   return prisma.habitSettings.update({ where: { id: 1 }, data: updateData });
 }
 
-export async function replacePhases(data: ReplacePhasesInput) {
-  await ensureDefaults();
-  await prisma.$transaction([
-    prisma.habitPhase.deleteMany(),
-    prisma.habitPhase.createMany({
-      data: data.phases.map((p) => ({
-        phase: p.phase,
-        startsInWeek: p.startsInWeek,
-        brainNeeded: p.brainNeeded,
-        description: p.description ?? null,
-      })),
-    }),
-  ]);
-  return prisma.habitPhase.findMany({ orderBy: { startsInWeek: 'asc' } });
-}
-
 // Habit names are unique; say which one clashes instead of the generic "already exists"
 async function assertHabitNameFree(name: string, exceptId?: number) {
   const clash = await prisma.habit.findUnique({ where: { name } });
@@ -166,9 +130,7 @@ export async function createHabit(data: CreateHabitInput) {
     data: {
       name: data.name,
       group: data.group,
-      activeFromPhase: data.activeFromPhase ?? 1,
       startDate: data.startDate ?? null,
-      points: data.points ?? 1,
       weekdays: data.weeklyTarget ? null : formatWeekdays(data.weekdays),
       weeklyTarget: data.weeklyTarget ?? null,
       sortOrder: (last._max.sortOrder ?? -1) + 1,
@@ -181,9 +143,7 @@ export async function updateHabit(id: number, data: UpdateHabitInput) {
   const updateData: Record<string, unknown> = {};
   if (data.name !== undefined) updateData.name = data.name;
   if (data.group !== undefined) updateData.group = data.group;
-  if (data.activeFromPhase !== undefined) updateData.activeFromPhase = data.activeFromPhase;
   if (data.startDate !== undefined) updateData.startDate = data.startDate;
-  if (data.points !== undefined) updateData.points = data.points;
   if (data.weekdays !== undefined) updateData.weekdays = formatWeekdays(data.weekdays);
   if (data.weeklyTarget !== undefined) {
     updateData.weeklyTarget = data.weeklyTarget;
@@ -209,7 +169,7 @@ export async function deleteHabit(id: number) {
 // ─── Loading the engine context ─────────────────────────────
 
 async function loadContext(): Promise<EngineContext> {
-  const { settings, phases, habits } = await getConfig();
+  const { settings, habits } = await getConfig();
   const engineSettings: EngineSettings = {
     startDate: settings.startDate,
     productiveThreshold: settings.productiveThreshold,
@@ -218,11 +178,6 @@ async function loadContext(): Promise<EngineContext> {
     bodyNeeded: settings.bodyNeeded,
     brainNeeded: settings.brainNeeded,
   };
-  const enginePhases: EnginePhase[] = phases.map((p) => ({
-    phase: p.phase,
-    startsInWeek: p.startsInWeek,
-    brainNeeded: p.brainNeeded,
-  }));
   const engineHabits: EngineHabit[] = habits
     .filter((h) => !h.archived)
     .map((h) => ({
@@ -230,11 +185,10 @@ async function loadContext(): Promise<EngineContext> {
       name: h.name,
       group: h.group,
       startDate: h.startDate,
-      points: h.points,
       weekdays: h.weekdays,
       weeklyTarget: h.weeklyTarget,
     }));
-  return { settings: engineSettings, phases: enginePhases, habits: engineHabits };
+  return { settings: engineSettings, habits: engineHabits };
 }
 
 async function loadRecords(from?: string, to?: string): Promise<Map<string, DayRecord>> {
@@ -396,7 +350,7 @@ export async function getWeekly() {
 
   return {
     goal: ctx.settings.weeklyGoal,
-    habits: ctx.habits.map((h) => ({ id: h.id, name: h.name, group: h.group, startDate: h.startDate, points: h.points, weekdays: h.weekdays, weeklyTarget: h.weeklyTarget })),
+    habits: ctx.habits.map((h) => ({ id: h.id, name: h.name, group: h.group, startDate: h.startDate, weekdays: h.weekdays, weeklyTarget: h.weeklyTarget })),
     weeks,
   };
 }
@@ -424,7 +378,6 @@ export async function getHabitStats(id: number) {
     name: habit.name,
     group: habit.group,
     startDate: habit.startDate,
-    points: habit.points,
     weekdays: parseWeekdays(habit.weekdays),
     weeklyTarget: habit.weeklyTarget,
   };
@@ -447,7 +400,6 @@ export async function getHabitStats(id: number) {
       name: habit.name,
       group: habit.group,
       startDate: habit.startDate,
-      points: habit.points,
       weekdays: parseWeekdays(habit.weekdays),
       weeklyTarget: habit.weeklyTarget,
       archived: habit.archived,

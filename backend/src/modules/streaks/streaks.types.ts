@@ -15,31 +15,12 @@ export const updateSettingsSchema = z.object({
   gateMedium: z.number().int().min(0).optional(),
 });
 
-export const replacePhasesSchema = z
-  .object({
-    phases: z
-      .array(
-        z.object({
-          phase: z.number().int().min(1),
-          startsInWeek: z.number().int().min(1),
-          brainNeeded: z.number().int().min(0),
-          description: z.string().nullable().optional(),
-        })
-      )
-      .min(1, 'At least one phase is required'),
-  })
-  .refine((v) => new Set(v.phases.map((p) => p.phase)).size === v.phases.length, {
-    message: 'Phase numbers must be unique',
-  });
-
 export const habitGroupSchema = z.enum(['ANCHOR', 'BODY', 'BRAIN']);
 
 export const createHabitSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   group: habitGroupSchema,
-  activeFromPhase: z.number().int().min(1).optional(),
   startDate: ymd.nullable().optional(),
-  points: z.number().int().min(1).max(5).optional(),
   weekdays: z.array(z.number().int().min(0).max(6)).nullable().optional(),
   weeklyTarget: z.number().int().min(1).max(6).nullable().optional(),
 });
@@ -47,9 +28,7 @@ export const createHabitSchema = z.object({
 export const updateHabitSchema = z.object({
   name: z.string().trim().min(1).optional(),
   group: habitGroupSchema.optional(),
-  activeFromPhase: z.number().int().min(1).optional(),
   startDate: ymd.nullable().optional(),
-  points: z.number().int().min(1).max(5).optional(),
   weekdays: z.array(z.number().int().min(0).max(6)).nullable().optional(),
   weeklyTarget: z.number().int().min(1).max(6).nullable().optional(),
   archived: z.boolean().optional(),
@@ -90,7 +69,6 @@ export const createLeetCodeSchema = z.object(leetCodeBase);
 export const updateLeetCodeSchema = z.object(leetCodeBase).partial();
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
-export type ReplacePhasesInput = z.infer<typeof replacePhasesSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type SaveDayInput = z.infer<typeof saveDaySchema>;

@@ -7,7 +7,6 @@ const router = Router();
 // Configuration (editable from the Settings page)
 router.get('/config', asyncHandler(controller.getConfig));
 router.put('/settings', asyncHandler(controller.updateSettings));
-router.put('/phases', asyncHandler(controller.replacePhases));
 router.post('/habits', asyncHandler(controller.createHabit));
 router.put('/habits/order', asyncHandler(controller.reorderHabits)); // before /habits/:id
 router.get('/habits/:id/stats', asyncHandler(controller.habitStats));
