@@ -146,7 +146,7 @@ Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
   are legacy: kept in the database (and the Excel layout) but not used for scoring or shown in the app.
 - **Day well spent**: `HabitDay.wellSpent` is a manual mark (Today page switch, Tracker checkbox) that makes a day a
   good day whatever the points say (a trip, say). Result codes: `PRODUCTIVE` (shown as "Productive Day"), `WELL_SPENT`,
-  `PLAN_C_OK`, `NOT_YET`. The overall streak ("Productive streak") counts productive days, well spent and Plan C ok.
+  `PLAN_C_OK`, `NOT_YET`. The overall streak ("Productive streak") counts productive days, well spent and Plan C ok. The weekly-goal count (and its streak) counts the same three. A day where every entry is N/A and it is not marked well spent is **neutral** (`DayScore.neutral`): not logged, no result, and it neither extends nor breaks a streak (shown as N/A in the chain).
   The JSON importer can map a file habit (e.g. "Productive Day") to well-spent marks instead of a habit.
 - Archiving a habit (switch off) keeps its history but excludes it from scoring; deleting cascades.
 - **Full backup** (`streaksBackup.service.ts`): `GET /streaks/data/backup` is a lossless JSON of everything Streaks stores (every habit field, days, ticks, notes, well-spent marks, LeetCode); `POST /streaks/data/restore?confirm=replace` replaces all of it in one transaction after saving a `streaks-before-restore-*.json` snapshot in the backups folder. Excel and the other-app JSON are lossy by design.

@@ -173,12 +173,12 @@ export function StreaksTodayPage() {
               <Typography
                 variant="h4"
                 fontWeight={700}
-                color={week && week.productive >= week.goal ? 'success.main' : 'text.primary'}
+                color={week && week.productive + week.planCOk >= week.goal ? 'success.main' : 'text.primary'}
               >
-                {week ? week.productive : 0} / {week ? week.goal : '-'}
+                {week ? week.productive + week.planCOk : 0} / {week ? week.goal : '-'}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                productive days{week ? ` · ${week.daysLeft} day${week.daysLeft === 1 ? '' : 's'} left` : ''}
+                good days (productive, well spent or Plan C ok){week ? ` · ${week.daysLeft} day${week.daysLeft === 1 ? '' : 's'} left` : ''}
               </Typography>
             </CardContent>
           </Card>

@@ -73,13 +73,15 @@ export interface DayScore {
   brainNeeded: number;
   score: number | null;
   result: DayResult | null;
+  // Every habit was marked not applicable and nothing else was logged: the day has no result and neither helps nor breaks a streak
+  neutral: boolean;
   // Habits that are part of this day's total, and how many times each weekly-target habit is done
   // so far this week (this day included).
   inPlay: number[];
   weeklyDone: Record<number, number>;
 }
 
-export type ChainState = DayResult | 'MISSED' | 'OPEN';
+export type ChainState = DayResult | 'MISSED' | 'OPEN' | 'NA';
 export type HabitChainState = 'DONE' | 'NA' | 'MISSED' | 'OPEN' | 'INACTIVE';
 
 export interface WeekStats {
@@ -199,8 +201,10 @@ export function scoreDay(
   }
   const hasEntries = Object.keys(entries).length > 0;
   const wellSpent = record?.wellSpent === true;
+  // A day where every entry is "not applicable" (and it is not marked well spent) says nothing either way: it is neutral, not logged.
+  const neutral = hasEntries && !wellSpent && Object.values(entries).every((s) => s === 'NA');
   // A day marked well spent counts as logged even when no habit was ticked (a trip, say).
-  const logged = hasEntries || wellSpent;
+  const logged = (hasEntries || wellSpent) && !neutral;
 
   // Three checks per day. Anchor: a share of that day's Anchor habits. Body and Brain: a minimum number of
   // habits (never more than the group has available that day). "Not applicable" habits drop out; weekly-target
@@ -271,6 +275,7 @@ export function scoreDay(
     brainNeeded,
     score: hasEntries && applicable > 0 ? done / applicable : null,
     result,
+    neutral,
     inPlay: inPlayIds,
     weeklyDone,
   };
@@ -289,7 +294,7 @@ export function overallStreak(scores: DayScore[], today: string) {
     if (isGood(s.result)) {
       run++;
       best = Math.max(best, run);
-    } else if (s.date !== today) {
+    } else if (s.date !== today && !s.neutral) {
       run = 0;
     }
   }
@@ -343,6 +348,7 @@ export function overallChain(scores: DayScore[], today: string, length: number) 
   return scores.slice(-length).map((s) => {
     let state: ChainState;
     if (isGood(s.result)) state = s.result as DayResult;
+    else if (s.neutral) state = 'NA';
     else if (s.date === today) state = 'OPEN';
     else state = s.result ?? 'MISSED';
     return { date: s.date, state };
@@ -406,7 +412,7 @@ export function weekStats(week: number, scores: DayScore[], ctx: EngineContext):
     productive,
     planCOk,
     notYet,
-    goalMet: loggedCount === 0 ? null : productive >= ctx.settings.weeklyGoal,
+    goalMet: loggedCount === 0 ? null : productive + planCOk >= ctx.settings.weeklyGoal,
     avgScore,
     weakestHabit: weakest ? weakest.name : null,
     habitRates,
@@ -418,7 +424,7 @@ export function weeklyGoalStreak(weeks: WeekStats[], currentWeek: number, goal: 
   let best = 0;
   for (const w of weeks) {
     if (w.week > currentWeek) break;
-    if (w.productive >= goal) {
+    if (w.productive + (w.planCOk ?? 0) >= goal) {
       run++;
       best = Math.max(best, run);
     } else if (w.week !== currentWeek) {

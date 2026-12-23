@@ -100,10 +100,24 @@ test('a not-applicable habit drops out of what is required', () => {
   assert.equal(s.result, 'PRODUCTIVE');
 });
 
-test('a day where everything is not applicable is not productive', () => {
+test('a day where everything is not applicable is neutral: not logged, no result', () => {
   const s = score(record(START, [], {}, [1, 2, 3, 4, 5, 6, 7, 8, 9]));
   assert.equal(s.done, 0);
-  assert.notEqual(s.result, 'PRODUCTIVE');
+  assert.equal(s.neutral, true);
+  assert.equal(s.logged, false);
+  assert.equal(s.result, null);
+});
+
+test('all not applicable but marked well spent is a well spent day, not neutral', () => {
+  const s = score(record(START, [], { wellSpent: true }, [1, 2, 3, 4, 5, 6, 7, 8, 9]));
+  assert.equal(s.neutral, false);
+  assert.equal(s.result, 'WELL_SPENT');
+});
+
+test('a day with one habit done and the rest not applicable is not neutral', () => {
+  const s = score(record(START, [1], {}, [2, 3, 4, 5, 6, 7, 8, 9]));
+  assert.equal(s.neutral, false);
+  assert.equal(s.logged, true);
 });
 
 test('well spent marks a day good with nothing ticked, and counts as logged', () => {
@@ -276,7 +290,17 @@ test('weekStats: nothing logged gives goalMet null; Plan C ok days are counted a
   const w = weekStats(1, weekScores(ctx, 1, [{ offset: 0, done: [1], extra: { plan: 'C' } }]), ctx);
   assert.equal(w.planCOk, 1);
   assert.equal(w.productive, 0);
-  assert.equal(w.goalMet, false);
+  assert.equal(w.goalMet, false); // 1 of 5
+});
+
+test('Plan C ok days count toward the weekly goal', () => {
+  const ctx = ctxOf(undefined, { weeklyGoal: 3 });
+  const w = weekStats(1, weekScores(ctx, 1, [
+    { offset: 0, done: GOOD }, { offset: 1, done: GOOD }, { offset: 2, done: [1], extra: { plan: 'C' } },
+  ]), ctx);
+  assert.equal(w.productive, 2);
+  assert.equal(w.planCOk, 1);
+  assert.equal(w.goalMet, true);
 });
 
 test('weekStats names the weakest habit and ignores days with nothing ticked in rates', () => {
@@ -295,4 +319,20 @@ test('weekly goal streak: weeks meeting the goal in a row, the current week neve
   const weeks = [mk(1, 5), mk(2, 5), mk(3, 2), mk(4, 5), mk(5, 1)];
   assert.deepEqual(weeklyGoalStreak(weeks, 5, 5), { current: 1, best: 2 }); // week 5 is open: keeps run from week 4
   assert.deepEqual(weeklyGoalStreak(weeks, 6, 5), { current: 0, best: 2 });
+});
+
+test('weekly goal streak counts Plan C ok days like good days', () => {
+  const mk = (week: number, productive: number, planCOk: number) => ({ week, productive, planCOk } as never);
+  const weeks = [mk(1, 3, 1), mk(2, 3, 2), mk(3, 4, 1)];
+  assert.deepEqual(weeklyGoalStreak(weeks, 4, 5), { current: 2, best: 2 }); // week 1 has 4 of 5 and breaks nothing yet; weeks 2 and 3 make 5
+});
+
+test('a neutral (all not applicable) past day neither extends nor breaks the overall streak, and shows as NA in the chain', () => {
+  const ctx = ctxOf();
+  const scores = [0, 1, 2].map((i) => {
+    const date = addDays(START, i);
+    return scoreDay(date, i === 1 ? record(date, [], {}, [1, 2, 3, 4, 5, 6, 7, 8, 9]) : record(date, GOOD), ctx);
+  });
+  assert.deepEqual(overallStreak(scores, addDays(START, 3)), { current: 2, best: 2 });
+  assert.deepEqual(overallChain(scores, addDays(START, 3), 3).map((c) => c.state), ['PRODUCTIVE', 'NA', 'PRODUCTIVE']);
 });

@@ -14,7 +14,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 | Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No transfers or balances, no recurring transactions, currency is fixed to INR | Summaries are summed in JavaScript (fine for now); dates are `DateTime`, not day strings |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
-| Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | All-N/A day counts as productive, weekly-goal streak ignores Plan C days (both waiting for a decision) |
+| Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases are unused (removal decided, migration pending) |
 | IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Medication is yes/no, import skips an existing day whole | Insights test many tags with little data (wording to decide) |
 | Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | Dependency upgrades (`xlsx`, `zod`, `react-router`) | Server is local-only by design (no login) |
 
@@ -161,7 +161,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
 2. *Phases (S-M):* `CLAUDE.md` says phases are editable in Settings, but there is no phase screen and the save
    function is never called (checked). Phases do not affect scoring. Either add the editor or remove phases,
    `Habit.points` and `activeFromPhase` for good (needs a migration), and make the docs match.
-3. *Rule loopholes (S):* a day where every habit is N/A becomes a Productive Day; the weekly-goal streak counts
+3. **DONE (2026-12-23, your decisions).** Weekly goal and its streak now count Plan C ok days; an all-N/A day is neutral. *Rule loopholes (S):* a day where every habit is N/A becomes a Productive Day; the weekly-goal streak counts
    Productive and Well spent but not Plan C ok, while the overall streak counts all three, so the two numbers on the
    Today page can disagree.
 4. **DONE (2026-12-22, `GET /streaks/data/backup`, `POST /streaks/data/restore?confirm=replace`, buttons in Settings).** *Lossless backup (M):* the Excel export drops well-spent marks, weekday schedules, weekly targets, start dates,

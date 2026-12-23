@@ -179,3 +179,10 @@ Run these any time; they need no browser:
 1. `/todos`, open the import/export dialog. The file picker accepts only Excel, JSON and CSV, and the text says "Supports Excel (.xlsx), JSON, CSV".
 2. Choose a `.pdf` anyway (rename one if needed): the import is refused with "PDF import has been removed...". Nothing is imported.
 3. Excel, CSV and JSON import and export work as before (re-import your own export: everything is skipped as already present).
+
+## Y. Streaks: Plan C counts for the weekly goal; an all-N/A day is neutral
+1. Weekly goal 5 (Settings). In one week make 3 Productive days and 2 days on Plan C that meet the Plan C share (Today page: switch the day to Plan C, tick enough Anchor habits). The **This week** card on Today shows 5 / 5 in green, and the Weekly page shows the week as "Met". Before, it showed 3 / 5.
+2. The "weekly goal streak" number on Today and the Weekly page agrees with the overall streak: a week made of good days of any kind (productive, well spent, Plan C ok) counts.
+3. Pick a past day and mark every habit **N/A** (tap until each shows not applicable), without ticking anything and without "Day well spent". The day has no result ("Not logged") and the streak chain shows it as grey "Not applicable". The overall streak neither grows nor resets across that day.
+4. Mark the same day "Day well spent": it becomes a Well spent day (counts as good).
+5. A day with one habit done and the rest N/A still scores normally.

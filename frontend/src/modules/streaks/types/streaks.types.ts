@@ -62,6 +62,7 @@ export interface DayScore {
   brainNeeded: number;
   score: number | null;
   result: DayResult | null;
+  neutral: boolean; // every habit marked not applicable: no result, neither helps nor breaks a streak
   inPlay: number[]; // habit ids that are part of this day's total
   weeklyDone: Record<number, number>; // weekly-target habits: times done so far this week
 }
@@ -73,7 +74,7 @@ export interface SaveDayData {
   entries?: Record<number, EntryStatus | null>;
 }
 
-export type ChainState = DayResult | 'MISSED' | 'OPEN';
+export type ChainState = DayResult | 'MISSED' | 'OPEN' | 'NA';
 export type HabitChainState = EntryStatus | 'MISSED' | 'OPEN' | 'INACTIVE';
 
 export interface StreakCounts {
