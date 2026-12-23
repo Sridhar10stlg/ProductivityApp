@@ -195,3 +195,9 @@ Run these any time; they need no browser:
 4. Settings > Import / Export: **Export to Excel**: the Tracker sheet has no Phase column and Settings has no phase table. Import that file back (with "Also import the start date...") and nothing changes. Importing your original `sridhar_habit_tracker.xlsx` still works (its phase columns are ignored).
 5. Restore an older full backup (made before today): it restores fine.
 If anything looks wrong, close the app and copy your backup file back over `dev.db`.
+
+## AA. IBS: trigger insights show how reliable they are
+1. Open **IBS > Trends** with a range of a few weeks. In the trigger insights, a tag needs at least **6 days** with it and 6 days without it before it gets a verdict; below that it says "Not enough data".
+2. A tag with a verdict but fewer than **10 days** on either side carries a "Low confidence" chip. With 10 or more on both sides there is no chip.
+3. When more than one tag was tested, a note says how many tags were tested at once, so a single "possible link" can be a coincidence.
+4. Open **IBS > Doctor report** for the same range: linked tags with few days read "..., low confidence".

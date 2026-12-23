@@ -34,7 +34,8 @@ export const RED_FLAG_MIN_DAYS = 3; // red flag on this many of the last 14 days
 export const TREND_MIN_MOVEMENTS = 8; // per period, to say anything about a trend
 export const TREND_MIN_CHANGE = 15; // percentage points
 
-export const INSIGHT_MIN_DAYS = 4; // exposure days and comparison days, each
+export const INSIGHT_MIN_DAYS = 6; // exposure days and comparison days, each (raised from 4: with about 20 tags tested at once, small samples throw up links by chance)
+export const INSIGHT_SOLID_DAYS = 10; // both sides at least this many days to call a verdict solid; fewer is low confidence
 export const INSIGHT_MIN_GAP = 20; // percentage points
 
 // ─── Date helpers (calendar maths on "YYYY-MM-DD", independent of timezone) ──
@@ -330,11 +331,15 @@ export interface TriggerInsight {
   otherRate: number | null;
   gapPts: number | null; // exposure rate minus the rate on other days
   label: InsightLabel;
+  // How much to trust the verdict: 'low' when either side has fewer than INSIGHT_SOLID_DAYS days, null when there is no verdict
+  confidence: 'low' | 'solid' | null;
 }
 
 export interface InsightsResult {
   excluded: { total: number; byReason: Record<string, number> };
   daysConsidered: number;
+  // Tags that were tested (every tag with a meal in range): the more there are, the likelier one looks linked by chance
+  tagsTested: number;
   triggers: TriggerInsight[];
 }
 
@@ -422,7 +427,8 @@ export function triggerInsights(
     if (exposureDays >= INSIGHT_MIN_DAYS && otherDays >= INSIGHT_MIN_DAYS && gapPts !== null) {
       label = gapPts >= INSIGHT_MIN_GAP ? 'possible_link' : 'no_clear_link';
     }
-    triggers.push({ trigger, exposureDays, exposureBad, exposureRate, otherDays, otherBad, otherRate, gapPts, label });
+    const confidence = label === 'not_enough_data' ? null : exposureDays >= INSIGHT_SOLID_DAYS && otherDays >= INSIGHT_SOLID_DAYS ? 'solid' : 'low';
+    triggers.push({ trigger, exposureDays, exposureBad, exposureRate, otherDays, otherBad, otherRate, gapPts, label, confidence });
   }
 
   const order: Record<InsightLabel, number> = { possible_link: 0, no_clear_link: 1, not_enough_data: 2 };
@@ -431,6 +437,7 @@ export function triggerInsights(
   return {
     excluded: { total: excluded.size, byReason: excludedByReason },
     daysConsidered: scored.size,
+    tagsTested: exposureByTrigger.size,
     triggers,
   };
 }

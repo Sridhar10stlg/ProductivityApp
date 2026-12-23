@@ -185,11 +185,13 @@ export interface TriggerInsight {
   otherRate: number | null;
   gapPts: number | null;
   label: InsightLabel;
+  confidence: 'low' | 'solid' | null; // low: fewer than 10 days on either side
 }
 
 export interface Insights {
   excluded: { total: number; byReason: Record<string, number> };
   daysConsidered: number;
+  tagsTested: number; // tags with at least one meal in range
   triggers: TriggerInsight[];
 }
 

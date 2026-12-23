@@ -246,7 +246,7 @@ export function IbsReportPage() {
               </Typography>
               <Stack direction="row" gap={1} flexWrap="wrap">
                 {possible.map((t) => (
-                  <Chip key={t.trigger} size="small" variant="outlined" label={`${t.trigger}: ${t.exposureRate}% vs ${t.otherRate}% (${t.exposureDays} days)`} />
+                  <Chip key={t.trigger} size="small" variant="outlined" label={`${t.trigger}: ${t.exposureRate}% vs ${t.otherRate}% (${t.exposureDays} days${t.confidence === 'low' ? ', low confidence' : ''})`} />
                 ))}
               </Stack>
             </Section>

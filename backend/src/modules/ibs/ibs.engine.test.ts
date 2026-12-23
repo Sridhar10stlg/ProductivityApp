@@ -196,20 +196,42 @@ const BAD = { urgency: 3, blood: true };
 // One movement every day; the days in `badDates` are severe, all others perfectly healthy.
 const movementsFor = (badDates: string[]) => dateRange(FROM, TO).map((d) => mv(d, badDates.includes(d) ? 7 : 4, badDates.includes(d) ? BAD : {}));
 const mealsOn = (dates: string[]) => dates.map((date) => ({ date, triggers: ['Spicy'] }));
-const EXPOSED = ['2027-01-03', '2027-01-07', '2027-01-11', '2027-01-15'];
+const EXPOSED = ['2027-01-03', '2027-01-07', '2027-01-11', '2027-01-15', '2027-01-19', '2027-01-23'];
 
 test('a trigger always followed by a bad day, with clean comparison days that are fine, is a possible link', () => {
   const r = triggerInsights([], movementsFor(EXPOSED), mealsOn(EXPOSED), FROM, TO);
   const t = r.triggers[0];
   assert.equal(t.trigger, 'Spicy');
-  assert.equal(t.exposureDays, 4);
-  assert.equal(t.exposureBad, 4);
-  // 28 days less 4 exposure days less the 8 days next to them
-  assert.equal(t.otherDays, 16);
+  assert.equal(t.exposureDays, 6);
+  assert.equal(t.exposureBad, 6);
+  // 28 days less 6 exposure days less the 12 days next to them
+  assert.equal(t.otherDays, 10);
   assert.equal(t.otherBad, 0);
   assert.equal(t.gapPts, 100);
   assert.equal(t.label, 'possible_link');
+  assert.equal(t.confidence, 'low', 'only 6 exposure days: a hint, not a finding');
   assert.equal(r.daysConsidered, 28);
+  assert.equal(r.tagsTested, 1);
+});
+
+test('a verdict from 10+ days on both sides is solid; fewer than 10 is low confidence', () => {
+  const from = '2027-01-01';
+  const to = '2027-03-31';
+  const days = dateRange(from, to);
+  const exposed = days.filter((_, i) => i % 5 === 2); // every 5th day: 18 exposure days, 36 clean days
+  const moves = days.map((d) => mv(d, exposed.includes(d) ? 7 : 4, exposed.includes(d) ? BAD : {}));
+  const r = triggerInsights([], moves, exposed.map((date) => ({ date, triggers: ['Spicy'] })), from, to);
+  assert.equal(r.triggers[0].exposureDays, 18);
+  assert.ok(r.triggers[0].otherDays >= 10);
+  assert.equal(r.triggers[0].label, 'possible_link');
+  assert.equal(r.triggers[0].confidence, 'solid');
+});
+
+test('five exposure days is not enough data (the minimum is 6) and has no confidence', () => {
+  const five = EXPOSED.slice(0, 5);
+  const r = triggerInsights([], movementsFor(five), mealsOn(five), FROM, TO);
+  assert.equal(r.triggers[0].label, 'not_enough_data');
+  assert.equal(r.triggers[0].confidence, null);
 });
 
 test('when comparison days are just as bad there is no clear link', () => {
@@ -218,7 +240,7 @@ test('when comparison days are just as bad there is no clear link', () => {
   assert.equal(r.triggers[0].label, 'no_clear_link');
 });
 
-test('fewer than 4 exposure days is not enough data', () => {
+test('fewer than 6 exposure days is not enough data', () => {
   const two = EXPOSED.slice(0, 2);
   const r = triggerInsights([], movementsFor(two), mealsOn(two), FROM, TO);
   assert.equal(r.triggers[0].label, 'not_enough_data');
@@ -232,7 +254,7 @@ test('days with a non-IBS sick reason are excluded, with the reason counted; IBS
   const r = triggerInsights(days, movementsFor([]), mealsOn([...EXPOSED, '2027-01-20']), FROM, TO);
   assert.deepEqual(r.excluded, { total: 1, byReason: { COLD_FEVER: 1 } });
   assert.equal(r.daysConsidered, 27);
-  assert.equal(r.triggers[0].exposureDays, 4); // the meal on the excluded day does not count
+  assert.equal(r.triggers[0].exposureDays, 6); // the meal on the excluded day does not count
 });
 
 // ─── automatic food habits ───

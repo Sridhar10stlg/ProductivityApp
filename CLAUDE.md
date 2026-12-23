@@ -170,7 +170,7 @@ Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary 
   Bristol stats, trend note and trigger insights. Weights and thresholds are constants at the top of that file.
 - The manual status (GOOD/OKAY/FLARE/SICK + `sickReason`) and the computed score are both always shown; neither
   overrides the other. Trigger insights exclude every day whose `sickReason` is set and is not `IBS_FLARE`, and compare
-  exposure days only with "clean" days (no exposure the day before, that day or the day after).
+  exposure days only with "clean" days (no exposure the day before, that day or the day after). A verdict needs `INSIGHT_MIN_DAYS` (6) days on each side; each insight carries `confidence` (`low` under `INSIGHT_SOLID_DAYS` = 10 on a side) and the result carries `tagsTested`, which the UI uses for a chance note.
 - The 7 Bristol types live once, in `ibs.bristol.ts`, served at `GET /api/v1/ibs/reference`; the frontend loads them
   and adds only colour and glyph (`ibsStyle.tsx`). Transit times there are rounded approximate averages.
 - Dates are `"YYYY-MM-DD"` and times `"HH:mm"` strings. Default trigger tags are created lazily by `ensureDefaults()`.

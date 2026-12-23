@@ -242,7 +242,12 @@ function InsightsTable({ insights }: { insights: Insights }) {
                   <TableCell align="right">{t.exposureRate === null ? '-' : `${t.exposureRate}%`} <Typography component="span" variant="caption" color="text.secondary">({t.exposureBad} of {t.exposureDays} days)</Typography></TableCell>
                   <TableCell align="right">{t.otherRate === null ? '-' : `${t.otherRate}%`} <Typography component="span" variant="caption" color="text.secondary">({t.otherBad} of {t.otherDays} days)</Typography></TableCell>
                   <TableCell align="right">{t.gapPts === null ? '-' : `${t.gapPts > 0 ? '+' : ''}${t.gapPts} pts`}</TableCell>
-                  <TableCell><Chip size="small" color={INSIGHT_LABEL[t.label].color} label={INSIGHT_LABEL[t.label].text} /></TableCell>
+                  <TableCell>
+                    <Chip size="small" color={INSIGHT_LABEL[t.label].color} label={INSIGHT_LABEL[t.label].text} />
+                    {t.confidence === 'low' && (
+                      <Chip size="small" variant="outlined" label="Low confidence" sx={{ ml: 0.5 }} title="Fewer than 10 days on one side: treat this as a hint only" />
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -251,8 +256,15 @@ function InsightsTable({ insights }: { insights: Insights }) {
       )}
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
         This shows an association in your own log, not proof. A day counts as rough if the gut score on that day or the next was rough or
-        severe. Clean days have no exposure the day before, that day or the day after. A verdict needs at least 4 days on each side.
+        severe. Clean days have no exposure the day before, that day or the day after. A verdict needs at least 6 days on each side, and
+        with fewer than 10 it is marked low confidence.
       </Typography>
+      {insights.tagsTested > 1 && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }} data-testid="insight-chance-note">
+          {insights.tagsTested} tags were tested at once, so by chance alone a few can look linked. Worth discussing with a doctor or testing
+          on purpose (leave the food out for a couple of weeks), not a finding.
+        </Typography>
+      )}
     </Box>
   );
 }
