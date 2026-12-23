@@ -495,3 +495,11 @@ test('finance: the Excel export follows the same filters as the Transactions pag
     assert.equal((await fetch(`${BASE}/data/export?${bad}`)).status, 400, bad);
   }
 });
+
+test('to-do import: a PDF is refused with a clear message (PDF import was retired)', async () => {
+  const form = new FormData();
+  form.append('file', new Blob(['%PDF-1.4 fake']), 'To Do task list.pdf');
+  const res = await fetch(`${BASE}/tasks/data/import`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /PDF import has been removed/);
+});

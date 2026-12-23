@@ -174,3 +174,8 @@ Run these any time; they need no browser:
 2. `cd backend && npm run smoke` should end with `pass 17`, `fail 0` (starts the server on a throw-away database and walks To-Do, Worklog, Finance, Streaks, IBS and production-mode serving).
 3. `cd backend && npx tsc --noEmit` and `cd frontend && npx tsc --noEmit` print nothing.
 4. The same four run on GitHub for every push (Actions tab, workflow "CI").
+
+## X. To-Do: PDF import retired
+1. `/todos`, open the import/export dialog. The file picker accepts only Excel, JSON and CSV, and the text says "Supports Excel (.xlsx), JSON, CSV".
+2. Choose a `.pdf` anyway (rename one if needed): the import is refused with "PDF import has been removed...". Nothing is imported.
+3. Excel, CSV and JSON import and export work as before (re-import your own export: everything is skipped as already present).

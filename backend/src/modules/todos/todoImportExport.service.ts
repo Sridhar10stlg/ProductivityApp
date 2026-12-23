@@ -120,174 +120,6 @@ interface ImportResult {
   warnings: string[];
 }
 
-// ─── PDF Parsing (Microsoft To Do print format) ─────
-// Text structure from pdf-parse v1:
-//   "K\n<task title>" = active task
-//   "O\n<task title>" = completed task (in Completed section)
-//   "ÿ\n<subtask title>" = completed subtask
-//   "þ\n<subtask title>" = incomplete subtask
-//   "Խ" = important star
-//   "X of Y" = subtask count (skip)
-//   "∙" = separator dot (skip)
-//   Date lines: "Fri, 13Feb" or "Mon, 8Sep, 2025"
-
-function parseMsToDoText(text: string): ParsedTask[] {
-  const tasks: ParsedTask[] = [];
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-
-  let currentTask: ParsedTask | null = null;
-  let inCompleted = false;
-  let expectTaskTitle = false;
-  let expectSubtaskTitle: 'completed' | 'incomplete' | null = null;
-  let lastMultiLinePart: string | null = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    // Skip page headers: "Tasks" alone or with date
-    if (line === 'Tasks') continue;
-    if (/^\d{1,2}\s+\w+\s+\d{4}$/.test(line)) continue; // "15 February 2026"
-
-    // Skip page footers
-    if (line.startsWith('Printed with Microsoft To Do')) continue;
-    if (/^\d+\/\d+$/.test(line)) continue;
-
-    // Detect "Completed" section header
-    if (line === 'Completed') {
-      if (currentTask) { tasks.push(currentTask); currentTask = null; }
-      inCompleted = true;
-      continue;
-    }
-
-    // If we're expecting a subtask title from previous ÿ or þ marker
-    if (expectSubtaskTitle) {
-      if (currentTask && line.length > 0) {
-        currentTask.subtasks.push({
-          title: line,
-          completed: expectSubtaskTitle === 'completed',
-          subtasks: [],
-        });
-      }
-      expectSubtaskTitle = null;
-      continue;
-    }
-
-    // If we're expecting a task title from previous K or O marker
-    if (expectTaskTitle) {
-      // The next non-metadata line is the task title
-      if (currentTask) { tasks.push(currentTask); }
-      currentTask = {
-        title: line,
-        completed: inCompleted,
-        important: false,
-        dueDate: null,
-        subtasks: [],
-      };
-      expectTaskTitle = false;
-      lastMultiLinePart = line;
-      continue;
-    }
-
-    // Task markers: K = active circle, O = completed circle
-    if (line === 'K') {
-      expectTaskTitle = true;
-      continue;
-    }
-    if (line === 'O') {
-      expectTaskTitle = true;
-      continue;
-    }
-
-    // Subtask markers
-    if (line === 'ÿ') { expectSubtaskTitle = 'completed'; continue; }
-    if (line === 'þ') { expectSubtaskTitle = 'incomplete'; continue; }
-
-    // Important marker
-    if (line === 'Խ' || line === '★') {
-      if (currentTask) currentTask.important = true;
-      continue;
-    }
-
-    // Skip metadata
-    if (line === 'Note') continue;
-    if (line === '∙') continue;
-    if (/^\d+\s+of\s+\d+$/.test(line)) continue;
-
-    // Date lines: "Fri, 13Feb" or "Mon, 8Sep, 2025" or "Thu, 12Feb"
-    // Also handles "Sun, 1Feb" "Sat, 24Jan" "Wed, 28Jan" etc.
-    const dateMatch = line.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s*\d{1,2}\s*\w+/i);
-    if (dateMatch) {
-      if (currentTask) {
-        currentTask.dueDate = parseDueDateStr(line);
-      }
-      continue;
-    }
-
-    // Multi-line task title continuation (e.g., title wrapping across lines)
-    // If the previous line set a task and this line doesn't match any pattern,
-    // it might be a continuation of the title
-    if (currentTask && lastMultiLinePart && !line.match(/^[KO]$/) && line.length > 0) {
-      // Check if this looks like continuation (not a marker, not a date, etc.)
-      // Only if there's no clear pattern match
-      const looksLikeContinuation = !line.match(/^(ÿ|þ|Խ|★|∙|Note|Completed|Tasks)$/) &&
-        !line.match(/^\d+\s+of\s+\d+$/) &&
-        !line.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),/i) &&
-        !line.match(/^\d{1,2}\s+\w+\s+\d{4}$/) &&
-        !line.startsWith('Printed with');
-
-      if (looksLikeContinuation) {
-        // Append to current task title
-        currentTask.title += ' ' + line;
-        lastMultiLinePart = null; // Only allow one continuation
-        continue;
-      }
-    }
-
-    lastMultiLinePart = null;
-  }
-
-  // Push last task
-  if (currentTask) {
-    tasks.push(currentTask);
-  }
-
-  return tasks;
-}
-
-function parseDueDateStr(dateStr: string): string | null {
-  const cleaned = dateStr.replace(/[☼🔄Խ★]/g, '').trim();
-
-  const formats = [
-    'ddd, D MMM, YYYY', 'ddd, D MMM YYYY', 'ddd, D MMM',
-    'ddd, DD MMM, YYYY', 'ddd, DD MMM YYYY', 'ddd, DD MMM',
-    'D MMM, YYYY', 'D MMM YYYY', 'D MMM',
-  ];
-
-  // Try as-is
-  for (const fmt of formats) {
-    const parsed = dayjs(cleaned, fmt);
-    if (parsed.isValid()) {
-      if (!cleaned.match(/\d{4}/)) return parsed.year(2025).format('YYYY-MM-DD');
-      return parsed.format('YYYY-MM-DD');
-    }
-  }
-
-  // PDF text often has no space between day and month: "13Feb" -> "13 Feb"
-  const fixed = cleaned.replace(
-    /(\d{1,2})(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/gi,
-    '$1 $2',
-  );
-  for (const fmt of formats) {
-    const parsed = dayjs(fixed, fmt);
-    if (parsed.isValid()) {
-      if (!fixed.match(/\d{4}/)) return parsed.year(2025).format('YYYY-MM-DD');
-      return parsed.format('YYYY-MM-DD');
-    }
-  }
-
-  return null;
-}
-
 // ─── Excel Parsing ──────────────────────────────────
 
 function parseExcelTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
@@ -377,7 +209,7 @@ function parseCsvTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
 
 export async function importTasks(
   buffer: Buffer,
-  format: 'pdf' | 'xlsx' | 'json' | 'csv',
+  format: 'xlsx' | 'json' | 'csv',
   listId?: number,
   listName?: string,
 ): Promise<ImportResult> {
@@ -385,13 +217,6 @@ export async function importTasks(
   const issues = newIssues();
 
   switch (format) {
-    case 'pdf': {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const pdfParse = require('pdf-parse') as (buf: Buffer) => Promise<{ text: string }>;
-      const pdfData = await pdfParse(buffer);
-      parsed = parseMsToDoText(pdfData.text);
-      break;
-    }
     case 'xlsx':
       parsed = parseExcelTasks(buffer, issues);
       break;

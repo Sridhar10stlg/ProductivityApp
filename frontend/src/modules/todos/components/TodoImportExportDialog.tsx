@@ -122,7 +122,6 @@ export function TodoImportExportDialog({ open, onClose }: Props) {
   };
 
   const getFileTypeLabel = (name: string) => {
-    if (name.endsWith('.pdf')) return 'PDF';
     if (name.endsWith('.xlsx') || name.endsWith('.xls')) return 'Excel';
     if (name.endsWith('.json')) return 'JSON';
     if (name.endsWith('.csv')) return 'CSV';
@@ -177,7 +176,7 @@ export function TodoImportExportDialog({ open, onClose }: Props) {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".pdf,.xlsx,.xls,.json,.csv"
+                accept=".xlsx,.xls,.json,.csv"
                 onChange={handleFileChange}
                 style={{ display: 'none' }}
               />
@@ -194,7 +193,7 @@ export function TodoImportExportDialog({ open, onClose }: Props) {
                     Click to select a file
                   </Typography>
                   <Typography variant="caption" color="text.disabled">
-                    Supports PDF, Excel (.xlsx), JSON, CSV
+                    Supports Excel (.xlsx), JSON, CSV
                   </Typography>
                 </>
               )}

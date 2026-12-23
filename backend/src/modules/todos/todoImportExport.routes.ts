@@ -8,7 +8,6 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (_req, file, cb) => {
     const allowed = [
-      'application/pdf',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/vnd.ms-excel',
       'application/json',
@@ -18,7 +17,6 @@ const upload = multer({
     const ext = file.originalname.toLowerCase();
     if (
       allowed.includes(file.mimetype) ||
-      ext.endsWith('.pdf') ||
       ext.endsWith('.xlsx') ||
       ext.endsWith('.xls') ||
       ext.endsWith('.json') ||
@@ -26,7 +24,7 @@ const upload = multer({
     ) {
       cb(null, true);
     } else {
-      cb(HttpError.badRequest('Supported formats: PDF, Excel (.xlsx), JSON, CSV'));
+      cb(HttpError.badRequest('Supported formats: Excel (.xlsx), JSON, CSV'));
     }
   },
 });

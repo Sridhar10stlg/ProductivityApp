@@ -185,11 +185,8 @@ Pages: Today, Calendar, Trends, Doctor report (`/ibs/report`, printable summary 
 - JSON import/export (`ibsImportExport.service.ts`) is idempotent: count-based duplicate detection, existing days kept.
 
 ### Import / Export
-All five modules support import and export via `multer` + `xlsx`. The To-Do importer also
-parses **PDF exports of Microsoft To-Do's print view** (`todoImportExport.service.ts`) by
-decoding its glyph markers — `K` = active task, `O` = completed, `þ`/`ÿ` = subtasks,
-`Խ` = important. It is tightly coupled to that exact PDF layout and is brittle by nature;
-`To Do task list.pdf` at the repo root is the reference file it was built against.
+All five modules support import and export via `multer` + `xlsx`. The To-Do importer reads Excel, CSV and JSON (the PDF importer for
+Microsoft To-Do print exports was retired on 2026-12-23; a `.pdf` upload is refused with a clear message).
 
 ## API Routes (mounted in `backend/src/server.ts`)
 | Base path | Module |

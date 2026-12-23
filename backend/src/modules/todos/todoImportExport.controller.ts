@@ -9,10 +9,10 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
     }
 
     const originalName = req.file.originalname.toLowerCase();
-    let format: 'pdf' | 'xlsx' | 'json' | 'csv';
+    let format: 'xlsx' | 'json' | 'csv';
 
     if (originalName.endsWith('.pdf')) {
-      format = 'pdf';
+      return res.status(400).json({ success: false, error: 'PDF import has been removed. Export your list from Microsoft To Do to Excel or CSV, or use this app\'s own JSON, Excel or CSV export.' });
     } else if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls')) {
       format = 'xlsx';
     } else if (originalName.endsWith('.json')) {
@@ -20,7 +20,7 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
     } else if (originalName.endsWith('.csv')) {
       format = 'csv';
     } else {
-      return res.status(400).json({ success: false, error: 'Unsupported file format. Use PDF, Excel, JSON, or CSV.' });
+      return res.status(400).json({ success: false, error: 'Unsupported file format. Use Excel, JSON, or CSV.' });
     }
 
     const listId = req.body.listId ? parseInt(req.body.listId, 10) : undefined;
