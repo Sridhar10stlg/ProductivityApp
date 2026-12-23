@@ -2,6 +2,7 @@ import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import { HttpError } from '../../shared/utils/httpError';
+import { toDay } from '../../shared/utils/dateText';
 
 dayjs.extend(isoWeek);
 
@@ -23,7 +24,7 @@ export async function createBudget(data: {
       categoryId: data.categoryId,
       amount: data.amount,
       period: data.period,
-      startDate: new Date(data.startDate),
+      startDate: toDay(data.startDate),
     },
     include: { category: true },
   });
@@ -37,7 +38,7 @@ export async function updateBudget(
   if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
   if (data.amount !== undefined) updateData.amount = data.amount;
   if (data.period !== undefined) updateData.period = data.period;
-  if (data.startDate !== undefined) updateData.startDate = new Date(data.startDate);
+  if (data.startDate !== undefined) updateData.startDate = toDay(data.startDate);
 
   return prisma.budget.update({
     where: { id },
@@ -53,18 +54,18 @@ export async function deleteBudget(id: number) {
 function getPeriodRange(period: string, referenceDate: dayjs.Dayjs) {
   switch (period) {
     case 'WEEKLY': {
-      const start = referenceDate.startOf('isoWeek').toDate();
-      const end = referenceDate.endOf('isoWeek').toDate();
+      const start = referenceDate.startOf('isoWeek').format('YYYY-MM-DD');
+      const end = referenceDate.endOf('isoWeek').format('YYYY-MM-DD');
       return { start, end };
     }
     case 'MONTHLY': {
-      const start = referenceDate.startOf('month').toDate();
-      const end = referenceDate.endOf('month').toDate();
+      const start = referenceDate.startOf('month').format('YYYY-MM-DD');
+      const end = referenceDate.endOf('month').format('YYYY-MM-DD');
       return { start, end };
     }
     case 'YEARLY': {
-      const start = referenceDate.startOf('year').toDate();
-      const end = referenceDate.endOf('year').toDate();
+      const start = referenceDate.startOf('year').format('YYYY-MM-DD');
+      const end = referenceDate.endOf('year').format('YYYY-MM-DD');
       return { start, end };
     }
     default:
@@ -107,12 +108,12 @@ export async function getBudgetSummary(accountIds?: string) {
       categoryIcon: budget.category.icon,
       budgetAmount: budget.amount,
       period: budget.period,
-      startDate: budget.startDate.toISOString(),
+      startDate: budget.startDate,
       spent: spentAmount,
       remaining: budget.amount - spentAmount,
       percentage: budget.amount > 0 ? Math.round((spentAmount / budget.amount) * 100) : 0,
-      periodStart: start.toISOString(),
-      periodEnd: end.toISOString(),
+      periodStart: start,
+      periodEnd: end,
     });
   }
 

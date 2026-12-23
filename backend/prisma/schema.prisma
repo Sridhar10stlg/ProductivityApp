@@ -27,7 +27,7 @@ model Budget {
   category   Category @relation(fields: [categoryId], references: [id])
   amount     Float
   period     String // "WEEKLY", "MONTHLY", "YEARLY"
-  startDate  DateTime
+  startDate  String // "YYYY-MM-DD"
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -59,7 +59,7 @@ model Transaction {
   type        String // "EXPENSE", "INCOME" or "TRANSFER" (money moved from accountId to toAccountId; not income or expense)
   amount      Float
   description String?
-  date        DateTime
+  date        String   // "YYYY-MM-DD"
   categoryId  Int
   category    Category @relation(fields: [categoryId], references: [id])
   accountId   Int
@@ -104,8 +104,8 @@ model Task {
   completedAt   DateTime?
   important     Boolean   @default(false)
   myDay         Boolean   @default(false)
-  myDayDate     DateTime?
-  dueDate       DateTime?
+  myDayDate     String? // "YYYY-MM-DD": the day it was added to My Day
+  dueDate       String? // "YYYY-MM-DD"
   priority      String    @default("NONE") // NONE, LOW, MEDIUM, HIGH
   sortOrder     Int       @default(0)
   // Repeat rule. Completing a repeating task creates the next occurrence as a new Task (see recurrence.ts).
@@ -135,7 +135,7 @@ model Task {
 
 model WorklogEntry {
   id                     Int      @id @default(autoincrement())
-  date                   DateTime
+  date                   String // "YYYY-MM-DD"
   natureOfWork           String?
   account                String?
   projectWork            String?

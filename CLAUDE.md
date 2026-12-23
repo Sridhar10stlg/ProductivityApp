@@ -215,6 +215,7 @@ Note the ordering constraint (`/ibs/data` likewise before `/ibs`): `/tasks/data`
 mounted **before** `/tasks`, `/worklog` and `/streaks`, or the `/:id` routes will swallow them.
 
 ## Conventions
+- **Dates are "YYYY-MM-DD" text in every module** (Finance `Transaction.date` / `Budget.startDate`, To-Do `dueDate` / `myDayDate`, Worklog `date`, Streaks, IBS), never `DateTime`; only `createdAt`, `updatedAt` and `completedAt` are instants. Use `toDay()` / `todayDay()` from `shared/utils/dateText.ts` for anything coming in (it also accepts an ISO time and turns it into the local day), compare ranges as strings (`gte` / `lte`), and `getMonthRange` / `getYearRange` (`dateUtils.ts`) return day strings. Responses carry the plain day, so the frontend must not `new Date()` them for arithmetic; `dayjs('2026-12-23')` is fine. The migration converted old instants with a fixed India offset (UTC+5:30).
 - Backend API responses use shape: `{ success: boolean, data?: T, error?: string }`
 - Frontend RTK Query slices use `transformResponse` to unwrap the `data` field
 - Cache invalidation via RTK Query tags — finance: `['Transaction', 'Category', 'Summary',

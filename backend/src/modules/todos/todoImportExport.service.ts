@@ -7,7 +7,7 @@ import dayjs from 'dayjs';
 import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { HttpError } from '../../shared/utils/httpError';
-import { isRealYmd } from '../../shared/utils/dateText';
+import { isRealYmd, toDay } from '../../shared/utils/dateText';
 
 dayjs.extend(customParseFormat);
 
@@ -256,7 +256,7 @@ export async function importTasks(
 
   // Skip a task that is already in the list: same title and same due day. Counted, so two identical tasks in the file are only
   // skipped as often as the list already holds them. The same title on a different day is a different task (a monthly "Pay rent").
-  const dayOf = (d: Date | string | null | undefined) => (d ? dayjs(d).format('YYYY-MM-DD') : '');
+  const dayOf = (d: Date | string | null | undefined) => (d ? toDay(d) : '');
   const existingTasks = await prisma.task.findMany({ where: { listId: targetListId, level: 0 }, select: { title: true, dueDate: true } });
   const keyOf = (title: string, due: Date | string | null | undefined) => `${normText(title)}|${dayOf(due)}`;
   const { fresh: newTasks, duplicates: tasksSkipped } = splitNewAndDuplicate(
@@ -279,7 +279,7 @@ export async function importTasks(
         completed: t.completed,
         completedAt: t.completed ? new Date() : null,
         important: t.important ?? false,
-        dueDate: t.dueDate ? new Date(t.dueDate) : null,
+        dueDate: t.dueDate ? toDay(t.dueDate) : null,
         priority: t.priority ?? 'NONE',
         repeatUnit: level === 0 ? t.repeatUnit ?? null : null,
         repeatEvery: level === 0 ? t.repeatEvery ?? 1 : 1,
@@ -381,7 +381,7 @@ function toRow(task: ExportItem) {
     'Completed': task.completed ? 'Yes' : 'No',
     'Important': task.important ? 'Yes' : 'No',
     'Priority': task.priority,
-    'Due Date': task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : '',
+    'Due Date': task.dueDate ?? '',
     'Repeat Unit': task.repeatUnit || '',
     'Repeat Every': task.repeatUnit ? task.repeatEvery : '',
     'Repeat Days': task.repeatDays || '',
@@ -418,7 +418,7 @@ export async function exportToJson(listId?: number): Promise<string> {
       completed: task.completed,
       important: task.important,
       priority: task.priority,
-      dueDate: task.dueDate ? dayjs(task.dueDate).format('YYYY-MM-DD') : null,
+      dueDate: task.dueDate ?? null,
       ...(task.level === 0 ? { repeatUnit: task.repeatUnit, repeatEvery: task.repeatEvery, repeatDays: task.repeatDays } : {}),
       list: task.list?.name || '',
       note: task.note,

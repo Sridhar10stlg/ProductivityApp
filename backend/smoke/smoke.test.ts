@@ -679,3 +679,42 @@ test('finance: currency setting (default INR, validated, used by the Excel expor
   assert.equal((await get('/transactions/search?q=zzzznothing')).data.total, 0);
   await put('/finance-settings', { currency: 'INR' });
 });
+
+test('dates: Finance, To-Do and Worklog use plain "YYYY-MM-DD" days, and an ISO time from an older client is accepted', async () => {
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  // Finance
+  const cat = await post('/categories', { name: 'Day cat', type: 'EXPENSE' });
+  const acc = await post('/accounts', { name: 'Day account' });
+  const t1 = await post('/transactions', { type: 'EXPENSE', amount: 5, categoryId: cat.data.id, accountId: acc.data.id, date: '2027-06-30' });
+  const t2 = await post('/transactions', { type: 'EXPENSE', amount: 6, categoryId: cat.data.id, accountId: acc.data.id, date: '2027-07-01T00:00:00.000Z' });
+  assert.equal(t1.data.date, '2027-06-30');
+  assert.match(t2.data.date, ymd);
+  // inclusive month and range edges
+  const june = (await get(`/transactions?year=2027&month=6&accountId=${acc.data.id}`)).data;
+  assert.deepEqual(june.map((t: { date: string }) => t.date), ['2027-06-30'], 'the 30th is in June, the 1st is not');
+  const edge = (await get(`/transactions/search?startDate=2027-06-30&endDate=2027-06-30&accountIds=${acc.data.id}`)).data;
+  assert.equal(edge.total, 1, 'a one-day range includes that day');
+  const bud = await post('/budgets', { categoryId: cat.data.id, amount: 100, period: 'MONTHLY', startDate: '2027-06-01T00:00:00.000Z' });
+  assert.match(bud.data.startDate, ymd);
+  const summary = (await get('/budgets/summary')).data.find((b: { id: number }) => b.id === bud.data.id);
+  assert.match(summary.periodStart, ymd);
+  assert.match(summary.periodEnd, ymd);
+
+  // To-Do: due date, My Day
+  const task = await post('/tasks', { title: 'dated task', dueDate: '2027-08-15', myDay: true });
+  assert.equal(task.data.dueDate, '2027-08-15');
+  assert.equal(task.data.myDayDate, today(), 'My Day remembers the day it was added');
+  assert.ok((await get('/tasks?view=myday')).data.some((t: { id: number }) => t.id === task.data.id));
+  assert.equal((await put(`/tasks/${task.data.id}`, { dueDate: '2027-09-01T10:00:00.000Z' })).data.dueDate, '2027-09-01');
+  assert.equal((await put(`/tasks/${task.data.id}`, { dueDate: null })).data.dueDate, null);
+  // completing it logs a worklog row dated today
+  await put(`/tasks/${task.data.id}`, { completed: true });
+  const log = (await get(`/worklog?from=${today()}&to=${today()}`)).data;
+  assert.ok(log.some((e: { sourceId: number; date: string }) => e.sourceId === task.data.id && e.date === today()));
+
+  // Worklog: a manual row, range filter on days
+  const w = await post('/worklog', { date: '2027-04-10T08:30:00.000Z', importantTasksFeatures: 'day-string row' });
+  assert.equal(w.data.date, '2027-04-10');
+  assert.equal((await get('/worklog?from=2027-04-10&to=2027-04-10')).data.filter((e: { id: number }) => e.id === w.data.id).length, 1);
+  assert.equal((await get('/worklog?from=2027-04-11&to=2027-04-30')).data.filter((e: { id: number }) => e.id === w.data.id).length, 0);
+});

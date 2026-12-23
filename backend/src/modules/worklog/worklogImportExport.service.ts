@@ -1,5 +1,6 @@
 import { splitNewAndDuplicate, normText } from '../../shared/utils/dedupe';
 import * as XLSX from 'xlsx';
+import { toDay } from '../../shared/utils/dateText';
 import dayjs from 'dayjs';
 import { HttpError } from '../../shared/utils/httpError';
 
@@ -38,8 +39,8 @@ async function getExportData(f: ExportFilter = {}) {
   const where: Record<string, unknown> = {};
   if (f.from || f.to) {
     where.date = {
-      ...(f.from ? { gte: dayjs(f.from).startOf('day').toDate() } : {}),
-      ...(f.to ? { lte: dayjs(f.to).endOf('day').toDate() } : {}),
+      ...(f.from ? { gte: toDay(f.from) } : {}),
+      ...(f.to ? { lte: toDay(f.to) } : {}),
     };
   }
   if (f.priority) where.priority = f.priority;
@@ -61,7 +62,7 @@ async function getExportData(f: ExportFilter = {}) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function entriesToRows(entries: any[]) {
   return entries.map((e) => ({
-    'Date': dayjs(e.date).format('YYYY-MM-DD'),
+    'Date': e.date,
     'Nature of Work': e.natureOfWork || '',
     'Account': e.account || '',
     'Project / Work': e.projectWork || '',
@@ -202,13 +203,13 @@ export async function importWorklog(
 
   // Skip entries already in the worklog (same date and all text fields), so re-importing is safe.
   // Compared by calendar day: a row that came from a completed task carries a time of day, an imported row does not.
-  const dayOf = (d: Date | string) => dayjs(d).format('YYYY-MM-DD');
+  const dayOf = (d: Date | string) => toDay(d);
   const dated = parsed.map((e) => ({ ...e, time: dayOf(e.date) }));
-  const times = parsed.map((e) => new Date(e.date).getTime()).filter((t) => !Number.isNaN(t));
-  const existing = times.length
+  const days = parsed.map((e) => dayOf(e.date)).sort();
+  const existing = days.length
     ? await db.worklogEntry.findMany({
         where: {
-          date: { gte: dayjs(Math.min(...times)).startOf('day').toDate(), lte: dayjs(Math.max(...times)).endOf('day').toDate() },
+          date: { gte: days[0], lte: days[days.length - 1] },
         },
       })
     : [];
@@ -246,7 +247,7 @@ export async function importWorklog(
     fresh.map((entry) =>
       db.worklogEntry.create({
         data: {
-          date: new Date(entry.date),
+          date: toDay(entry.date),
           natureOfWork: entry.natureOfWork,
           account: entry.account,
           projectWork: entry.projectWork,

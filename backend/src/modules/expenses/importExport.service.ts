@@ -162,10 +162,12 @@ function parseExcelRows(buffer: Buffer): ExcelRow[] {
 
 const DATE_FORMATS = ['DD/MMM/YYYY', 'DD-MMM-YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY', 'DD-MM-YYYY', 'MM/DD/YYYY'];
 
-function parseDate(dateStr: string): Date {
+// A day as "YYYY-MM-DD", or null when the text is not a date
+function parseDate(dateStr: string): string | null {
   const parsed = dayjs(dateStr, DATE_FORMATS, true);
-  if (parsed.isValid()) return parsed.toDate();
-  return new Date(dateStr);
+  if (parsed.isValid()) return parsed.format('YYYY-MM-DD');
+  const loose = dayjs(new Date(dateStr));
+  return loose.isValid() ? loose.format('YYYY-MM-DD') : null;
 }
 
 type ParsedRow = ReturnType<typeof parseExcelRows>[number];
@@ -182,11 +184,11 @@ export async function importFromExcel(buffer: Buffer) {
   }
 
   // Rows that can be imported: a positive amount and a readable date. The rest are counted as skipped.
-  const usable: { row: ParsedRow; date: Date }[] = [];
+  const usable: { row: ParsedRow; date: string }[] = [];
   let skipped = 0;
   for (const row of rows) {
     const date = parseDate(row.date);
-    if (rowAmount(row) <= 0 || Number.isNaN(date.getTime())) {
+    if (rowAmount(row) <= 0 || !date) {
       skipped++;
       continue;
     }
@@ -241,13 +243,13 @@ export async function importFromExcel(buffer: Buffer) {
       let duplicates = 0;
       let toInsert = transactionsToCreate;
       if (transactionsToCreate.length > 0) {
-        const times = transactionsToCreate.map((t) => t.date.getTime());
+        const days = transactionsToCreate.map((t) => t.date).sort();
         const existing = await tx.transaction.findMany({
-          where: { date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) } },
+          where: { date: { gte: days[0], lte: days[days.length - 1] } },
           select: { type: true, amount: true, description: true, date: true, categoryId: true, accountId: true },
         });
         const keyOf = (t: NewTransaction) =>
-          [t.type, t.date.getTime(), t.amount.toFixed(2), t.accountId, t.categoryId, normText(t.description)].join('|');
+          [t.type, t.date, t.amount.toFixed(2), t.accountId, t.categoryId, normText(t.description)].join('|');
         const split = splitNewAndDuplicate(transactionsToCreate, existing.map(keyOf), keyOf);
         toInsert = split.fresh;
         duplicates = split.duplicates;

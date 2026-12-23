@@ -1,5 +1,5 @@
 import prisma from '../../shared/db/prisma';
-import dayjs from 'dayjs';
+import { toDay } from '../../shared/utils/dateText';
 import { CreateWorklogInput, UpdateWorklogInput, WorklogQuery } from './worklog.types';
 
 export async function getWorklogs(query: WorklogQuery) {
@@ -7,8 +7,8 @@ export async function getWorklogs(query: WorklogQuery) {
 
   if (query.from || query.to) {
     where.date = {
-      ...(query.from ? { gte: dayjs(query.from).startOf('day').toDate() } : {}),
-      ...(query.to ? { lte: dayjs(query.to).endOf('day').toDate() } : {}),
+      ...(query.from ? { gte: toDay(query.from) } : {}),
+      ...(query.to ? { lte: toDay(query.to) } : {}),
     };
   }
 
@@ -36,7 +36,7 @@ export async function getWorklogById(id: number) {
 export async function createWorklog(data: CreateWorklogInput) {
   return prisma.worklogEntry.create({
     data: {
-      date: new Date(data.date),
+      date: toDay(data.date),
       natureOfWork: data.natureOfWork ?? null,
       account: data.account ?? null,
       projectWork: data.projectWork ?? null,
@@ -55,7 +55,7 @@ export async function createWorklog(data: CreateWorklogInput) {
 export async function updateWorklog(id: number, data: UpdateWorklogInput) {
   const updateData: Record<string, unknown> = {};
 
-  if (data.date !== undefined) updateData.date = new Date(data.date);
+  if (data.date !== undefined) updateData.date = toDay(data.date);
   if (data.natureOfWork !== undefined) updateData.natureOfWork = data.natureOfWork;
   if (data.account !== undefined) updateData.account = data.account;
   if (data.projectWork !== undefined) updateData.projectWork = data.projectWork;
@@ -82,7 +82,7 @@ export async function createWorklogFromTask(params: {
 }) {
   return prisma.worklogEntry.create({
     data: {
-      date: params.completedAt,
+      date: toDay(params.completedAt),
       importantTasksFeatures: params.taskTitle,
       priority: params.priority,
       sourceType: 'TASK',
@@ -100,7 +100,7 @@ export async function createWorklogFromSubTask(params: {
 }) {
   return prisma.worklogEntry.create({
     data: {
-      date: params.completedAt,
+      date: toDay(params.completedAt),
       importantTasksFeatures: params.subTaskTitle,
       projectWork: params.parentTaskTitle,
       priority: params.priority,
@@ -120,7 +120,7 @@ export async function createWorklogFromStep(params: {
 }) {
   return prisma.worklogEntry.create({
     data: {
-      date: params.completedAt,
+      date: toDay(params.completedAt),
       importantTasksFeatures: params.stepTitle,
       projectWork: `${params.parentTaskTitle} > ${params.subTaskTitle}`,
       priority: params.priority,

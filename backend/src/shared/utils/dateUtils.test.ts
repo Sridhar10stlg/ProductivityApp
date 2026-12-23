@@ -1,46 +1,37 @@
-import { test, mock, afterEach } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import dayjs from 'dayjs';
 import { getMonthRange, getYearRange } from './dateUtils';
 
-afterEach(() => mock.timers.reset());
-
-// The helpers start from "now", so the awkward case is a run on the 29th-31st: setting a shorter month must not roll over
-const clocks = ['2026-01-31T12:00:00', '2026-03-31T23:59:00', '2026-05-30T08:00:00', '2028-02-29T10:00:00', '2026-12-31T23:30:00', '2026-12-22T09:00:00'];
-
-for (const clock of clocks) {
-  test(`month ranges are exact when the clock reads ${clock}`, () => {
-    mock.timers.enable({ apis: ['Date'], now: new Date(clock) });
-    for (const year of [2026, 2027, 2028]) {
-      for (let month = 1; month <= 12; month++) {
-        const { start, end } = getMonthRange(year, month);
-        const first = dayjs(new Date(year, month - 1, 1));
-        assert.equal(dayjs(start).format('YYYY-MM-DD HH:mm:ss.SSS'), first.format('YYYY-MM-DD') + ' 00:00:00.000', `${year}-${month} start`);
-        assert.equal(dayjs(end).format('YYYY-MM-DD HH:mm:ss.SSS'), first.endOf('month').format('YYYY-MM-DD') + ' 23:59:59.999', `${year}-${month} end`);
-      }
-    }
-  });
-
-  test(`year ranges are exact when the clock reads ${clock}`, () => {
-    mock.timers.enable({ apis: ['Date'], now: new Date(clock) });
-    for (const year of [2024, 2026, 2027, 2100]) {
-      const { start, end } = getYearRange(year);
-      assert.equal(dayjs(start).format('YYYY-MM-DD HH:mm:ss.SSS'), `${year}-01-01 00:00:00.000`);
-      assert.equal(dayjs(end).format('YYYY-MM-DD HH:mm:ss.SSS'), `${year}-12-31 23:59:59.999`);
-    }
-  });
-}
-
-test('February has 29 days in a leap year and 28 otherwise', () => {
-  assert.equal(dayjs(getMonthRange(2028, 2).end).date(), 29);
-  assert.equal(dayjs(getMonthRange(2026, 2).end).date(), 28);
-  assert.equal(dayjs(getMonthRange(2100, 2).end).date(), 28, '2100 is not a leap year');
+// Days are "YYYY-MM-DD" text, so the ranges are plain strings and independent of the clock and the time zone
+test('month ranges run from the first to the last day', () => {
+  const days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  for (let month = 1; month <= 12; month++) {
+    const { start, end } = getMonthRange(2027, month);
+    const mm = String(month).padStart(2, '0');
+    assert.equal(start, `2027-${mm}-01`);
+    assert.equal(end, `2027-${mm}-${days[month - 1]}`);
+  }
 });
 
-test('a transaction on the last millisecond of a month is inside that month and not the next', () => {
-  const lastMoment = new Date(2026, 0, 31, 23, 59, 59, 999);
+test('February has 29 days in a leap year and 28 otherwise', () => {
+  assert.equal(getMonthRange(2028, 2).end, '2028-02-29');
+  assert.equal(getMonthRange(2026, 2).end, '2026-02-28');
+  assert.equal(getMonthRange(2100, 2).end, '2100-02-28', '2100 is not a leap year');
+  assert.equal(getMonthRange(2000, 2).end, '2000-02-29', '2000 is a leap year');
+});
+
+test('year ranges run from 1 January to 31 December', () => {
+  for (const year of [2024, 2026, 2027, 2100]) {
+    assert.deepEqual(getYearRange(year), { start: `${year}-01-01`, end: `${year}-12-31` });
+  }
+});
+
+test('a transaction on the last day of a month is inside that month and not the next', () => {
+  const inRange = (day: string, r: { start: string; end: string }) => day >= r.start && day <= r.end;
   const jan = getMonthRange(2026, 1);
   const feb = getMonthRange(2026, 2);
-  assert.ok(lastMoment >= jan.start && lastMoment <= jan.end);
-  assert.ok(!(lastMoment >= feb.start && lastMoment <= feb.end));
+  assert.ok(inRange('2026-01-31', jan));
+  assert.ok(!inRange('2026-01-31', feb));
+  assert.ok(inRange('2026-02-01', feb));
+  assert.ok(!inRange('2026-02-01', jan));
 });

@@ -59,13 +59,13 @@ export function ExpenseDashboard() {
     accountIds,
   });
   const { data: weekTransactions = [], isLoading: weekLoading } = useGetTransactionsQuery(
-    { startDate: weekStart.toISOString(), endDate: weekEnd.toISOString(), accountIds },
+    { startDate: weekStart.format('YYYY-MM-DD'), endDate: weekEnd.format('YYYY-MM-DD'), accountIds },
     { skip: periodMode !== 'week' }
   );
   // Today's expense is today's, whatever month is on screen
   const { data: todayTransactions = [] } = useGetTransactionsQuery({
-    startDate: now.startOf('day').toISOString(),
-    endDate: now.endOf('day').toISOString(),
+    startDate: now.format('YYYY-MM-DD'),
+    endDate: now.format('YYYY-MM-DD'),
     type: 'EXPENSE',
     accountIds,
   });

@@ -249,3 +249,15 @@ After `npm install` in `backend` (it downloads SheetJS from cdn.sheetjs.com, so 
 2. Habit tracker: Streaks > Settings > import your `Sridhar_Habit_Tracker.xlsx`: the same habits and history as before. Export to Excel and import that file again: nothing changes.
 3. Finance: import your Money Tracker Excel (a second import adds nothing, "already exist"), and export to Excel: it opens in Excel with the same columns as before.
 4. To-Do, Worklog and IBS: export to Excel and CSV and open the files; import the Excel and CSV files back into To-Do and Worklog: no duplicates, dates intact.
+
+## AG. Dates stored as plain days (Finance, To-Do, Worklog)
+**Before you test, apply the migration to your real database. It rewrites four tables (transactions, budgets, tasks, worklog)**: stop `npm run dev`, copy `dev.db` somewhere safe (for example `dev-before-dates.db`), then in `backend` run `npx prisma migrate deploy` and `npx prisma generate`, and start `npm run dev` again. If anything looks wrong, close the app and copy the backup back over `dev.db`.
+1. **Finance > Dashboard / Analytics**: pick each month you have data for. Totals (expense, income, net) are exactly what you saw before the migration. Do a quick check on a month you remember.
+2. **Transactions**: the newest and oldest transactions show the same dates as before, and the month and year pickers still list the same months. Filter by a date range whose last day has a transaction: it is included.
+3. **Calendar**: a transaction on the last day of a month appears on that day, not on the next month.
+4. Add a transaction with the date input, edit its date, and reload: the date stays.
+5. **Budgets**: each budget shows the same period and spent amount as before.
+6. **To-Do**: tasks keep their due dates (compare a few with the screen before). **Planned** shows the same tasks. Add a task to **My Day**: it shows there today. A task you added to My Day on an earlier day does not (as before).
+7. Complete a repeating task: the next one is due on the right day and a Worklog row for today appears.
+8. **Worklog**: all rows keep their dates; add a row, change its date, filter a date range, and export: the Date column holds `YYYY-MM-DD`.
+9. Export to Excel and import it again (Finance, To-Do, Worklog): nothing is duplicated and dates are unchanged.

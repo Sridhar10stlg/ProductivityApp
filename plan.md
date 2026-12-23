@@ -11,9 +11,9 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No recurring transactions | Summaries are summed in JavaScript (fine for now); dates are `DateTime`, not day strings |
+| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No recurring transactions | Summaries are summed in JavaScript (fine for now) |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
-| Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | Dates are `DateTime` |
+| Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | |
 | Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases removed (migration written, not yet applied to the real database) |
 | IBS Tracker (`/ibs`) | 5 pages (Today, Calendar, Trends, Doctor report, Settings), score, Bristol, triggers, auto habits, Excel/CSV/JSON export | Import skips an existing day whole | Insights test many tags with little data (wording to decide) |
 | Shared / platform | Responsive app shell, RTK Query slices, Prisma migrations, OneDrive sync, dated backups, `npm run build` + `npm start`, 96 unit tests + 17-step smoke test + CI | | Server is local-only by design (no login) |
@@ -22,7 +22,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 ## 2. Cross-cutting work (do first: it touches every module)
 
-**Progress (updated 2026-12-22):** items 1 to 5, 7 (tests), 8 (run without dev tools) and 9 are done; 6 (dates as day strings) is still open. Details of what was done are under each item.
+**Progress (updated 2026-12-23):** all nine items are done. Details of what was done are under each item.
 
 1. **DONE. Bind the server to `127.0.0.1` (S, checked).** `server.ts` calls `app.listen(PORT)` with no host, so any device on
    the network can read and change everything, and there is no login. Now `HOST` defaults to `127.0.0.1`, CORS origin comes from
@@ -42,9 +42,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 5. **PARTLY DONE. Dependencies (S).** `npm audit` reports vulnerabilities in the backend (checked), most likely the `xlsx` package,
    which is no longer published to npm. `npm audit fix` is done (Express, multer, body-parser and others updated; critical and
    high issues in the server are gone). **Done 2026-12-23:** `zod` 4 (both packages), `react-router-dom` 7, `vite` 7 + `@vitejs/plugin-react` 5 (frontend audit is clean). `xlsx` replaced by SheetJS 0.20.3 from the vendor tarball (same API, both advisories fixed; `exceljs` was tried first and brings its own high advisories). Parsing of your two real workbooks is byte-identical to before. Backend and frontend audits report 0 vulnerabilities. **Dependencies: done.**
-6. **Dates (S-M).** Dates are stored as UTC midnight and read back in local time. This is correct in India but would
-   shift by a day west of UTC. Pick one rule (store and compare as `YYYY-MM-DD` day strings, as Streaks and IBS already
-   do) and use it in Finance, To-Do and Worklog.
+6. ~~**Dates (S-M).** Dates are stored as UTC midnight and read back in local time...~~ **Done 2026-12-23** (migration `dates_as_day_strings`): `Transaction.date`, `Budget.startDate`, `Task.dueDate`, `Task.myDayDate` and `WorklogEntry.date` are `"YYYY-MM-DD"` text, like Streaks and IBS. Your old values were converted to the India-time calendar day (tested on a copy: all 689 + 238 + 6 + 4 rows matched, monthly totals identical).
 7. **A minimum of automated checks (M).** There are no tests. Worth adding: unit tests for the pure functions
    (`recurrence.ts`, `streaks.engine.ts`, `ibs.engine.ts`, the Finance date ranges), one smoke script that runs the
    server on a temporary database and walks create, complete, spawn, reopen, import and export, and a GitHub Action

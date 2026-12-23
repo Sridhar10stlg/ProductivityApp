@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
+import { toDay, todayDay } from '../../shared/utils/dateText';
 import { CreateTaskInput, UpdateTaskInput, TaskQuery, CreateSubTaskInput, UpdateSubTaskInput } from './task.types';
 import { RepeatRule, RepeatUnit, nextDueDate, parseRepeatDays } from './recurrence';
 import { createWorklogFromTask, createWorklogFromSubTask, createWorklogFromStep } from '../worklog/worklog.service';
@@ -37,11 +38,8 @@ function present(task: TaskTree) {
   return { ...rest, ancestors };
 }
 
-function todayRange() {
-  const start = dayjs().startOf('day').toDate();
-  const end = dayjs().endOf('day').toDate();
-  return { start, end };
-}
+// Due dates and the My Day mark are "YYYY-MM-DD" days (see dateText.ts)
+
 
 // ─── Ticket ids ─────────────────────────────────────
 
@@ -84,11 +82,10 @@ export async function getTaskByKey(key: string) {
 export async function getTasks(query: TaskQuery) {
   if (query.q) return searchTasks(query.q);
   const where: Record<string, unknown> = {};
-  const { start, end } = todayRange();
 
   if (query.view === 'myday') {
     where.myDay = true;
-    where.myDayDate = { gte: start, lte: end };
+    where.myDayDate = todayDay();
   } else if (query.view === 'important') {
     where.important = true;
   } else if (query.view === 'planned') {
@@ -127,7 +124,6 @@ export async function getTaskById(id: number) {
 
 // ─── Creating ───────────────────────────────────────
 
-const dateOnly = (d: Date | null | undefined) => (d ? dayjs(d).format('YYYY-MM-DD') : null);
 
 // The stored repeat columns for a rule: days only apply to a weekly repeat, and "no repeat" resets the rest.
 function repeatColumns(unit: RepeatUnit | null, every: number | undefined, days: string | null | undefined) {
@@ -154,12 +150,12 @@ export async function createTask(data: CreateTaskInput) {
       data: {
         title: data.title,
         note: data.note,
-        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+        dueDate: data.dueDate ? toDay(data.dueDate) : undefined,
         priority: data.priority || 'NONE',
         listId,
         important: data.important || false,
         myDay: data.myDay || false,
-        myDayDate: data.myDay ? new Date() : undefined,
+        myDayDate: data.myDay ? todayDay() : undefined,
         parentId: parent?.id ?? null,
         level: parent ? parent.level + 1 : 0,
         ticketKey,
@@ -186,7 +182,7 @@ async function copyChildren(tx: Tx, fromId: number, toId: number, listId: number
         important: k.important,
         priority: k.priority,
         sortOrder: k.sortOrder,
-        dueDate: k.dueDate ? dayjs(k.dueDate).add(shiftDays, 'day').toDate() : null,
+        dueDate: k.dueDate ? dayjs(k.dueDate).add(shiftDays, 'day').format('YYYY-MM-DD') : null,
         listId,
         parentId: toId,
         level,
@@ -223,18 +219,18 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
 
   if (data.myDay !== undefined) {
     updateData.myDay = data.myDay;
-    updateData.myDayDate = data.myDay ? new Date() : null;
+    updateData.myDayDate = data.myDay ? todayDay() : null;
   }
 
   if (data.dueDate !== undefined) {
-    updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
+    updateData.dueDate = data.dueDate ? toDay(data.dueDate) : null;
   }
 
   // Repeat rule: work out the rule the task will have after this update, and check it makes sense.
   const touchesRepeat = data.repeatUnit !== undefined || data.repeatEvery !== undefined || data.repeatDays !== undefined;
   const unitAfter = (data.repeatUnit !== undefined ? data.repeatUnit : (existing.repeatUnit as RepeatUnit | null)) ?? null;
   if (existing.level > 0 && unitAfter) throw HttpError.badRequest('Only a top-level task can repeat');
-  const dueAfter = data.dueDate !== undefined ? (data.dueDate ? data.dueDate : null) : existing.dueDate;
+  const dueAfter = data.dueDate !== undefined ? (data.dueDate ? toDay(data.dueDate) : null) : existing.dueDate;
   if (unitAfter && !dueAfter) throw HttpError.badRequest('A repeating task needs a due date. Remove the repeat first to clear the due date.');
   if (touchesRepeat) {
     Object.assign(
@@ -277,7 +273,7 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
 
     let nextId: number | null = null;
     if (wantsNext && !spawnedStillThere && rule && dueAfter) {
-      const due = dateOnly(dueAfter instanceof Date ? dueAfter : new Date(dueAfter)) as string;
+      const due = dueAfter;
       const nextDue = nextDueDate(rule, due, dayjs().format('YYYY-MM-DD'));
       const listAfter = ((updateData.listId as number | null | undefined) !== undefined ? (updateData.listId as number | null) : existing.listId);
       const next = await tx.task.create({
@@ -288,7 +284,7 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
           important: (updateData.important as boolean | undefined) ?? existing.important,
           priority: (updateData.priority as string | undefined) ?? existing.priority,
           sortOrder: existing.sortOrder,
-          dueDate: new Date(nextDue),
+          dueDate: nextDue,
           repeatUnit: rule.unit,
           repeatEvery: rule.every,
           repeatDays: rule.days ? rule.days.join(',') : null,
@@ -386,10 +382,10 @@ export async function deleteSubTask(id: number) {
 // ─── Stats ──────────────────────────────────────────
 
 export async function getStats() {
-  const { start, end } = todayRange();
+  const today = todayDay();
 
   const [myDayCount, importantCount, plannedCount, allCount, lists] = await Promise.all([
-    prisma.task.count({ where: { myDay: true, myDayDate: { gte: start, lte: end }, completed: false } }),
+    prisma.task.count({ where: { myDay: true, myDayDate: today, completed: false } }),
     prisma.task.count({ where: { important: true, completed: false } }),
     prisma.task.count({ where: { dueDate: { not: null }, completed: false } }),
     prisma.task.count({ where: { completed: false } }),

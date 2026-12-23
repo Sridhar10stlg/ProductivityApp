@@ -7,6 +7,7 @@ import { CreateTransactionInput, UpdateTransactionInput, TransactionQuery, Trans
 export type TransactionFilter = Omit<TransactionSearchQuery, 'page' | 'pageSize'>;
 import { HttpError } from '../../shared/utils/httpError';
 import { getMonthRange, getYearRange } from '../../shared/utils/dateUtils';
+import { toDay } from '../../shared/utils/dateText';
 
 // Income and expense are the only types that count in totals and summaries; a transfer just moves money between accounts
 const COUNTED_TYPES = { in: ['EXPENSE', 'INCOME'] };
@@ -49,8 +50,8 @@ export async function getAllTransactions(query: TransactionQuery) {
     where.date = { gte: start, lte: end };
   } else if (query.startDate || query.endDate) {
     where.date = {
-      ...(query.startDate && { gte: new Date(query.startDate) }),
-      ...(query.endDate && { lte: new Date(query.endDate) }),
+      ...(query.startDate && { gte: toDay(query.startDate) }),
+      ...(query.endDate && { lte: toDay(query.endDate) }),
     };
   }
 
@@ -71,8 +72,8 @@ export async function buildTransactionWhere(query: TransactionFilter): Promise<P
 
   if (query.startDate || query.endDate) {
     where.date = {
-      ...(query.startDate && { gte: dayjs(query.startDate).startOf('day').toDate() }),
-      ...(query.endDate && { lte: dayjs(query.endDate).endOf('day').toDate() }),
+      ...(query.startDate && { gte: toDay(query.startDate) }),
+      ...(query.endDate && { lte: toDay(query.endDate) }),
     };
   }
   if (query.type) where.type = query.type;
@@ -180,7 +181,7 @@ export async function createTransaction(data: CreateTransactionInput) {
       type: data.type,
       amount: data.amount,
       description: data.description,
-      date: new Date(data.date),
+      date: toDay(data.date),
       categoryId: isTransfer ? await transferCategoryId() : data.categoryId!,
       accountId: data.accountId,
       toAccountId: isTransfer ? data.toAccountId : null,
@@ -215,7 +216,7 @@ export async function updateTransaction(id: number, data: UpdateTransactionInput
   if (data.type !== undefined) updateData.type = data.type;
   if (data.amount !== undefined) updateData.amount = data.amount;
   if (data.description !== undefined) updateData.description = data.description;
-  if (data.date !== undefined) updateData.date = new Date(data.date);
+  if (data.date !== undefined) updateData.date = toDay(data.date);
   if (data.accountId !== undefined) updateData.accountId = data.accountId;
 
   return prisma.transaction.update({
@@ -349,8 +350,8 @@ export async function getYearlySummary(year: number, accountId?: number, account
 }
 
 export async function getCategorySummary(year: number, month?: number, type?: string, accountId?: number, accountIds?: string) {
-  let start: Date;
-  let end: Date;
+  let start: string;
+  let end: string;
 
   if (month) {
     const range = getMonthRange(year, month);
