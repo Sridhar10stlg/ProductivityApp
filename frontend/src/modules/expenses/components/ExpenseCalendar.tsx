@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Box, Typography, Paper } from '@mui/material';
 import dayjs from 'dayjs';
 import type { DailyTotal } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -20,6 +21,7 @@ export function ExpenseCalendar({
   selectedDate,
   onDayClick,
 }: ExpenseCalendarProps) {
+  const { fmt } = useCurrency();
   const cells = useMemo(() => {
     const firstDay = dayjs(`${year}-${String(month).padStart(2, '0')}-01`);
     const daysInMonth = firstDay.daysInMonth();
@@ -128,12 +130,12 @@ export function ExpenseCalendar({
               </Typography>
               {cell.expense > 0 && (
                 <Typography variant="caption" display="block" color="error.main" fontWeight={600}>
-                  -₹{cell.expense.toFixed(0)}
+                  -{fmt(cell.expense, 0)}
                 </Typography>
               )}
               {cell.income > 0 && (
                 <Typography variant="caption" display="block" color="success.main" fontWeight={600}>
-                  +₹{cell.income.toFixed(0)}
+                  +{fmt(cell.income, 0)}
                 </Typography>
               )}
             </Paper>

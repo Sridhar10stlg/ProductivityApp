@@ -34,6 +34,14 @@ model Budget {
   @@index([categoryId])
 }
 
+// Single row (id 1): the currency every amount in Finance is shown and exported in. Amounts themselves carry no currency.
+model FinanceSettings {
+  id        Int      @id @default(1)
+  currency  String   @default("INR")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Account {
   id             Int           @id @default(autoincrement())
   name           String        @unique

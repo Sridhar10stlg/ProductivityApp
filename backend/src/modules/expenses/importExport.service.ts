@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { HttpError } from '../../shared/utils/httpError';
 import { buildTransactionWhere, TransactionFilter } from './transaction.service';
+import { getCurrencyCode } from './financeSettings.service';
 import { TransactionExportQuery } from './transaction.types';
 
 dayjs.extend(customParseFormat);
@@ -286,14 +287,15 @@ export async function exportToExcel(query: TransactionExportQuery) {
     orderBy: [{ date: 'asc' }, { id: 'asc' }],
   });
 
+  const currency = await getCurrencyCode();
   const excelData = transactions.map((t) => ({
     Date: dayjs(t.date).format('DD/MMM/YYYY'),
     Category: t.category.name,
     Remark: t.description || '',
     'Amount out': t.type === 'EXPENSE' ? -t.amount : null,
-    CCY: 'INR',
+    CCY: currency,
     'Amount in': t.type === 'INCOME' ? t.amount : null,
-    'CCY ': 'INR',
+    'CCY ': currency,
     Wallet: t.account.name,
   }));
 

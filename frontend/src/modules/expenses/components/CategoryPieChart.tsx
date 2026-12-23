@@ -1,6 +1,7 @@
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from 'recharts';
 import { Box, Typography } from '@mui/material';
 import type { CategoryBreakdownItem } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 interface CategoryPieChartProps {
   data: CategoryBreakdownItem[];
@@ -8,6 +9,7 @@ interface CategoryPieChartProps {
 }
 
 export function CategoryPieChart({ data, title }: CategoryPieChartProps) {
+  const { fmt } = useCurrency();
   if (data.length === 0) {
     return (
       <Box sx={{ textAlign: 'center', py: 4 }}>
@@ -45,7 +47,7 @@ export function CategoryPieChart({ data, title }: CategoryPieChartProps) {
               return (
                 <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5, boxShadow: 2 }}>
                   <Typography variant="body2" fontWeight={700}>{item.categoryName}</Typography>
-                  <Typography variant="body2">₹{item.total.toFixed(2)}</Typography>
+                  <Typography variant="body2">{fmt(item.total)}</Typography>
                   <Typography variant="caption" color="text.secondary">{item.percentage}%</Typography>
                 </Box>
               );

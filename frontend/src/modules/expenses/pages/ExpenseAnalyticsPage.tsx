@@ -26,10 +26,12 @@ import {
   useGetCategorySummaryQuery,
 } from '../store/expenseApi';
 import type { TransactionType } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 const ALL_MONTHS = 0;
 
 export function ExpenseAnalyticsPage() {
+  const { fmt } = useCurrency();
   const [year, setYear] = useState(dayjs().year());
   const [month, setMonth] = useState(ALL_MONTHS);
   const [categoryType, setCategoryType] = useState<TransactionType>('EXPENSE');
@@ -101,17 +103,17 @@ export function ExpenseAnalyticsPage() {
         {periodSummary && (
           <Box sx={{ display: 'flex', gap: 2 }}>
             <Typography variant="body1" color="error.main" fontWeight={600}>
-              Expense: ₹{periodSummary.totalExpense.toFixed(2)}
+              Expense: {fmt(periodSummary.totalExpense)}
             </Typography>
             <Typography variant="body1" color="success.main" fontWeight={600}>
-              Income: ₹{periodSummary.totalIncome.toFixed(2)}
+              Income: {fmt(periodSummary.totalIncome)}
             </Typography>
             <Typography
               variant="body1"
               fontWeight={700}
               color={periodSummary.net >= 0 ? 'success.main' : 'error.main'}
             >
-              Net: ₹{periodSummary.net.toFixed(2)}
+              Net: {fmt(periodSummary.net)}
             </Typography>
           </Box>
         )}
@@ -183,7 +185,7 @@ export function ExpenseAnalyticsPage() {
                           {cat.categoryName}
                         </Box>
                       </TableCell>
-                      <TableCell align="right">₹{cat.total.toFixed(2)}</TableCell>
+                      <TableCell align="right">{fmt(cat.total)}</TableCell>
                       <TableCell align="right">{cat.percentage}%</TableCell>
                     </TableRow>
                   ))}

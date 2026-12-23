@@ -18,6 +18,7 @@ import dayjs from 'dayjs';
 import { useDeleteTransactionMutation } from '../store/expenseApi';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import type { Transaction } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -28,6 +29,7 @@ interface TransactionListProps {
 }
 
 export function ExpenseList({ transactions, onEdit, showDate = true, selection }: TransactionListProps) {
+  const { fmt } = useCurrency();
   const [deleteTransaction] = useDeleteTransactionMutation();
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
 
@@ -87,7 +89,7 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
                       fontWeight={600}
                       color={isTransfer ? 'text.primary' : isExpense ? 'error.main' : 'success.main'}
                     >
-                      {isTransfer ? '' : isExpense ? '-' : '+'}₹{tx.amount.toFixed(2)}
+                      {isTransfer ? '' : isExpense ? '-' : '+'}{fmt(tx.amount)}
                     </Typography>
                     <Chip
                       label={isTransfer ? 'Transfer' : tx.category.name}
@@ -122,7 +124,7 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete Transaction"
-        message={`Are you sure you want to delete this ₹${deleteTarget?.amount.toFixed(2)} ${deleteTarget?.type.toLowerCase()}?`}
+        message={`Are you sure you want to delete this ${fmt(deleteTarget?.amount ?? 0)} ${deleteTarget?.type.toLowerCase()}?`}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />

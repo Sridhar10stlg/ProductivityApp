@@ -25,7 +25,7 @@ interface ApiResponse<T> {
 export const transactionApi = createApi({
   reducerPath: 'transactionApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api/v1' }),
-  tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget'],
+  tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget', 'FinanceSettings'],
   endpoints: (builder) => ({
     // Transactions CRUD
     getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionKind; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
@@ -113,6 +113,19 @@ export const transactionApi = createApi({
       invalidatesTags: ['Category'],
     }),
 
+    // Currency used to show and export every amount
+    getFinanceSettings: builder.query<{ currency: string; currencies: string[] }, void>({
+      query: () => '/finance-settings',
+      transformResponse: (response: ApiResponse<{ currency: string; currencies: string[] }>) => response.data,
+      providesTags: ['FinanceSettings'],
+    }),
+
+    updateFinanceSettings: builder.mutation<{ currency: string; currencies: string[] }, { currency: string }>({
+      query: (body) => ({ url: '/finance-settings', method: 'PUT', body }),
+      transformResponse: (response: ApiResponse<{ currency: string; currencies: string[] }>) => response.data,
+      invalidatesTags: ['FinanceSettings'],
+    }),
+
     // Accounts
     getAccounts: builder.query<Account[], void>({
       query: () => '/accounts',
@@ -198,6 +211,8 @@ export const {
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
   useGetAccountsQuery,
+  useGetFinanceSettingsQuery,
+  useUpdateFinanceSettingsMutation,
   useCreateAccountMutation,
   useUpdateAccountMutation,
   useDeleteAccountMutation,

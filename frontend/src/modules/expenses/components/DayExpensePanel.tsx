@@ -8,12 +8,14 @@ import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import type { Transaction } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 interface DayExpensePanelProps {
   date: string;
 }
 
 export function DayExpensePanel({ date }: DayExpensePanelProps) {
+  const { fmt } = useCurrency();
   const [formOpen, setFormOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
@@ -54,17 +56,17 @@ export function DayExpensePanel({ date }: DayExpensePanelProps) {
           </Typography>
           <Box sx={{ display: 'flex', gap: 2 }}>
             <Typography variant="body2" color="error.main" fontWeight={500}>
-              Expense: ₹{dayExpense.toFixed(2)}
+              Expense: {fmt(dayExpense)}
             </Typography>
             <Typography variant="body2" color="success.main" fontWeight={500}>
-              Income: ₹{dayIncome.toFixed(2)}
+              Income: {fmt(dayIncome)}
             </Typography>
             <Typography
               variant="body2"
               fontWeight={600}
               color={dayNet >= 0 ? 'success.main' : 'error.main'}
             >
-              Net: {dayNet >= 0 ? '+' : ''}₹{dayNet.toFixed(2)}
+              Net: {dayNet >= 0 ? '+' : ''}{fmt(dayNet)}
             </Typography>
           </Box>
         </Box>

@@ -31,6 +31,7 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { AccountFilter } from '../components/AccountFilter';
 import { useGetCategoriesQuery, useSearchTransactionsQuery, useDeleteTransactionsMutation } from '../store/expenseApi';
 import type { Transaction, TransactionKind } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 type TypeFilter = 'ALL' | TransactionKind;
 
@@ -47,6 +48,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 const toNumber = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? undefined : Number(s));
 
 export function TransactionsPage() {
+  const { fmt, symbol } = useCurrency();
   const [search, setSearch] = useState('');
   const [type, setType] = useState<TypeFilter>('ALL');
   const [categoryId, setCategoryId] = useState<number | ''>('');
@@ -138,7 +140,7 @@ export function TransactionsPage() {
 
   if (isLoading) return <LoadingSpinner />;
 
-  const money = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const money = fmt;
 
   return (
     <Box>
@@ -217,7 +219,7 @@ export function TransactionsPage() {
         <TextField
           size="small"
           type="number"
-          label="Min ₹"
+          label={`Min ${symbol}`}
           value={minAmount}
           onChange={(e) => setMinAmount(e.target.value)}
           sx={{ width: 110 }}
@@ -226,7 +228,7 @@ export function TransactionsPage() {
         <TextField
           size="small"
           type="number"
-          label="Max ₹"
+          label={`Max ${symbol}`}
           value={maxAmount}
           onChange={(e) => setMaxAmount(e.target.value)}
           sx={{ width: 110 }}

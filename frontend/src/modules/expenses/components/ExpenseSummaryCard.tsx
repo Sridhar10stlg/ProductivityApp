@@ -1,5 +1,6 @@
 import { Card, CardContent, Typography, Box } from '@mui/material';
 import React from 'react';
+import { useCurrency } from '../hooks/useCurrency';
 
 interface ExpenseSummaryCardProps {
   title: string;
@@ -9,6 +10,7 @@ interface ExpenseSummaryCardProps {
 }
 
 export function ExpenseSummaryCard({ title, amount, icon, color = '#1976d2' }: ExpenseSummaryCardProps) {
+  const { fmt } = useCurrency();
   return (
     <Card>
       <CardContent>
@@ -32,7 +34,7 @@ export function ExpenseSummaryCard({ title, amount, icon, color = '#1976d2' }: E
               {title}
             </Typography>
             <Typography variant="h5" fontWeight={700}>
-              ₹{amount.toFixed(2)}
+              {fmt(amount)}
             </Typography>
           </Box>
         </Box>

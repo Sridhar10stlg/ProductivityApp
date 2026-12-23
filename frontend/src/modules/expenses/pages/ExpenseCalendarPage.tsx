@@ -10,8 +10,10 @@ import { DayExpensePanel } from '../components/DayExpensePanel';
 import { AccountFilter } from '../components/AccountFilter';
 import { useCalendarNavigation } from '../hooks/useCalendarNavigation';
 import { useGetDailyTotalsQuery, useGetMonthlySummaryQuery } from '../store/expenseApi';
+import { useCurrency } from '../hooks/useCurrency';
 
 export function ExpenseCalendarPage() {
+  const { fmt } = useCurrency();
   const { year, month, currentDate, goToPrevMonth, goToNextMonth, goToToday } =
     useCalendarNavigation();
   const [selectedDate, setSelectedDate] = useState<string | null>(
@@ -59,17 +61,17 @@ export function ExpenseCalendarPage() {
         </Box>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
           <Typography variant="body2" color="error.main" fontWeight={600}>
-            Expense: ₹{(monthlySummary?.totalExpense ?? 0).toFixed(2)}
+            Expense: {fmt((monthlySummary?.totalExpense ?? 0))}
           </Typography>
           <Typography variant="body2" color="success.main" fontWeight={600}>
-            Income: ₹{(monthlySummary?.totalIncome ?? 0).toFixed(2)}
+            Income: {fmt((monthlySummary?.totalIncome ?? 0))}
           </Typography>
           <Typography
             variant="body1"
             fontWeight={700}
             color={(monthlySummary?.net ?? 0) >= 0 ? 'success.main' : 'error.main'}
           >
-            Net: ₹{(monthlySummary?.net ?? 0).toFixed(2)}
+            Net: {fmt((monthlySummary?.net ?? 0))}
           </Typography>
         </Box>
       </Box>

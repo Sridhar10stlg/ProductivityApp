@@ -9,6 +9,7 @@ import { categoryRoutes } from './modules/expenses/category.routes';
 import { accountRoutes } from './modules/expenses/account.routes';
 import { importExportRoutes } from './modules/expenses/importExport.routes';
 import { budgetRoutes } from './modules/expenses/budget.routes';
+import { financeSettingsRoutes } from './modules/expenses/financeSettings.routes';
 import { taskListRoutes } from './modules/todos/taskList.routes';
 import { taskRoutes } from './modules/todos/task.routes';
 import { todoImportExportRoutes } from './modules/todos/todoImportExport.routes';
@@ -34,6 +35,7 @@ app.use('/api/v1/transactions', transactionRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/accounts', accountRoutes);
 app.use('/api/v1/budgets', budgetRoutes);
+app.use('/api/v1/finance-settings', financeSettingsRoutes);
 app.use('/api/v1/data', importExportRoutes);
 
 // API Routes — To-Do

@@ -5,6 +5,8 @@ import {
   Card,
   Chip,
   IconButton,
+  MenuItem,
+  TextField,
   List,
   ListItem,
   ListItemIcon,
@@ -28,12 +30,18 @@ import {
   useDeleteCategoryMutation,
   useGetAccountsQuery,
   useGetCategoriesQuery,
+  useGetFinanceSettingsQuery,
+  useUpdateFinanceSettingsMutation,
 } from '../store/expenseApi';
 import type { Account, Category, TransactionType } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 type TabKey = 'EXPENSE' | 'INCOME' | 'ACCOUNTS';
 
 export function ManageFinancePage() {
+  const { data: currencySettings } = useGetFinanceSettingsQuery();
+  const [updateCurrency] = useUpdateFinanceSettingsMutation();
+  const { fmt } = useCurrency();
   const [tab, setTab] = useState<TabKey>('EXPENSE');
 
   const [categoryDialog, setCategoryDialog] = useState<{ open: boolean; category: Category | null }>({
@@ -73,6 +81,25 @@ export function ManageFinancePage() {
   return (
     <Box>
       <PageHeader title="Categories & Accounts" subtitle="Rename, recolour or remove the lists you pick from" />
+
+      <Card sx={{ mb: 2, p: 2, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        <TextField
+          select
+          size="small"
+          label="Currency"
+          value={currencySettings?.currency ?? 'INR'}
+          onChange={(e) => updateCurrency({ currency: e.target.value })}
+          sx={{ minWidth: 200 }}
+          inputProps={{ 'data-testid': 'currency-select' }}
+        >
+          {(currencySettings?.currencies ?? ['INR']).map((c) => (
+            <MenuItem key={c} value={c}>{c} ({new Intl.NumberFormat('en-US', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value})</MenuItem>
+          ))}
+        </TextField>
+        <Typography variant="body2" color="text.secondary">
+          Used to show and export every amount. Existing amounts are not converted: change it only if they were already in that currency.
+        </Typography>
+      </Card>
 
       <Tabs value={tab} onChange={(_, v: TabKey) => setTab(v)} sx={{ mb: 2 }}>
         <Tab value="EXPENSE" label={`Expense categories (${categories.filter((c) => c.type === 'EXPENSE').length})`} />
@@ -125,7 +152,7 @@ export function ManageFinancePage() {
                     }
                   >
                     <ListItemIcon sx={{ color: a.color || 'text.secondary' }}>{getIcon(a.icon)}</ListItemIcon>
-                    <ListItemText primary={a.name} secondary={`Balance ₹${(a.balance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} secondaryTypographyProps={{ 'data-testid': `balance-${a.name}` } as object} />
+                    <ListItemText primary={a.name} secondary={`Balance ${fmt(a.balance ?? 0)}`} secondaryTypographyProps={{ 'data-testid': `balance-${a.name}` } as object} />
                     <Chip size="small" label={usageLabel(count, 'transaction')} sx={{ mr: 8 }} />
                   </ListItem>
                 );

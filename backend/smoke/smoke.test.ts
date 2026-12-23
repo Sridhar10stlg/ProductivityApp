@@ -660,3 +660,22 @@ test('ibs: medication log (doses per day, names, import/export, Excel)', async (
   const dayRow = XLSX.utils.sheet_to_json<{ Medication: string }>(wb.Sheets.Days)[0];
   assert.match(dayRow.Medication, /Buscopan 10 mg/);
 });
+
+test('finance: currency setting (default INR, validated, used by the Excel export)', async () => {
+  const XLSX = await import('xlsx');
+  const s0 = (await get('/finance-settings')).data;
+  assert.equal(s0.currency, 'INR');
+  assert.ok(s0.currencies.includes('USD'));
+  assert.equal((await put('/finance-settings', { currency: 'XXX' })).status, 400);
+  assert.equal((await put('/finance-settings', {})).status, 400);
+  assert.equal((await put('/finance-settings', { currency: 'USD' })).data.currency, 'USD');
+  assert.equal((await get('/finance-settings')).data.currency, 'USD');
+  const xl = await fetch(`${BASE}/data/export?startDate=2027-03-10&endDate=2027-03-10`);
+  const wb = XLSX.read(Buffer.from(await xl.arrayBuffer()), { type: 'buffer' });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]]);
+  assert.ok(rows.length > 0);
+  assert.equal(rows[0].CCY, 'USD');
+  // a text search that is not a number never matches by amount, and "$12" searches the amount 12
+  assert.equal((await get('/transactions/search?q=zzzznothing')).data.total, 0);
+  await put('/finance-settings', { currency: 'INR' });
+});

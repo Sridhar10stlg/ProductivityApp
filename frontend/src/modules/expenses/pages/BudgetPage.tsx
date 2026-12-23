@@ -36,6 +36,7 @@ import {
   useDeleteBudgetMutation,
 } from '../store/expenseApi';
 import type { Budget, BudgetSummaryItem } from '../types/expense.types';
+import { useCurrency } from '../hooks/useCurrency';
 
 const PERIOD_LABELS: Record<string, string> = {
   WEEKLY: 'Weekly',
@@ -96,6 +97,7 @@ function formatPeriodRange(item: BudgetSummaryItem): string {
 }
 
 export function BudgetPage() {
+  const { fmt } = useCurrency();
   const [formOpen, setFormOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BudgetSummaryItem | null>(null);
@@ -259,7 +261,7 @@ export function BudgetPage() {
               <CardContent sx={{ textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">Total Budgeted</Typography>
                 <Typography variant="h5" fontWeight={700} color="primary.main">
-                  ₹{totalBudget.toFixed(2)}
+                  {fmt(totalBudget)}
                 </Typography>
               </CardContent>
             </Card>
@@ -269,7 +271,7 @@ export function BudgetPage() {
               <CardContent sx={{ textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">Total Spent</Typography>
                 <Typography variant="h5" fontWeight={700} color="error.main">
-                  ₹{totalSpent.toFixed(2)}
+                  {fmt(totalSpent)}
                 </Typography>
               </CardContent>
             </Card>
@@ -352,7 +354,7 @@ export function BudgetPage() {
 
                     <Box sx={{ mt: 1, mb: 0.5, display: 'flex', justifyContent: 'space-between' }}>
                       <Typography variant="body2" fontWeight={600}>
-                        ₹{item.spent.toFixed(2)} <Typography component="span" variant="body2" color="text.secondary">/ ₹{item.budgetAmount.toFixed(2)}</Typography>
+                        {fmt(item.spent)} <Typography component="span" variant="body2" color="text.secondary">/ {fmt(item.budgetAmount)}</Typography>
                       </Typography>
                       <Typography
                         variant="body2"
@@ -384,8 +386,8 @@ export function BudgetPage() {
                       sx={{ mt: 0.5, display: 'block' }}
                     >
                       {isOver
-                        ? `Over by ₹${Math.abs(item.remaining).toFixed(2)}`
-                        : `₹${item.remaining.toFixed(2)} remaining`}
+                        ? `Over by ${fmt(Math.abs(item.remaining))}`
+                        : `${fmt(item.remaining)} remaining`}
                     </Typography>
                   </CardContent>
                 </Card>
@@ -415,7 +417,7 @@ export function BudgetPage() {
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete Budget"
-        message={`Remove the ₹${deleteTarget?.budgetAmount.toFixed(2)} ${PERIOD_LABELS[deleteTarget?.period || '']} budget for ${deleteTarget?.categoryName}?`}
+        message={`Remove the ${fmt(deleteTarget?.budgetAmount ?? 0)} ${PERIOD_LABELS[deleteTarget?.period || '']} budget for ${deleteTarget?.categoryName}?`}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />

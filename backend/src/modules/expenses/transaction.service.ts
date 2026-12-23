@@ -114,7 +114,7 @@ export async function buildTransactionWhere(query: TransactionFilter): Promise<P
           { account: { name: { contains: query.q } } },
         ];
     const or: Prisma.TransactionWhereInput[] = [...textMatches];
-    const asNumber = Number(query.q.replace(/^₹/, '').replace(/,/g, ''));
+    const asNumber = Number(query.q.replace(/^\p{Sc}/u, '').replace(/,/g, ''));
     if (query.q !== '' && Number.isFinite(asNumber)) or.push({ amount: asNumber });
     where.OR = or;
   }

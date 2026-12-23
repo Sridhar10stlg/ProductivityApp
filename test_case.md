@@ -225,3 +225,12 @@ If anything looks wrong, close the app and copy your backup file back over `dev.
 6. **IBS > Doctor report**: "Medication, fever and vomiting" has a table of medicines with the number of doses and the doses used.
 7. **Settings > Export**: the Excel file has a **Medication** sheet, and the Days sheet's Medication column lists "Name dose". Export JSON, then import it again: it reports 0 medication doses added and the day's doses are not doubled.
 8. Days where you only used the old yes/no switch still show "Took medication" and in the report's table say no names were logged.
+
+## AD. Finance: currency setting
+**Before you test, apply the migration to your real database** (it only adds a table): stop `npm run dev`, back up `dev.db`, then in `backend` run `npx prisma migrate deploy` and `npx prisma generate`, and start `npm run dev` again.
+1. **Finance > Categories & Accounts**: at the top is a **Currency** box showing INR (₹). Nothing looks different yet: all amounts still show ₹.
+2. Change it to **USD ($)**. Open Dashboard, Transactions, Calendar, Analytics, Budgets and Categories & Accounts (account balances): every amount, chart axis and tooltip now shows $ and no ₹ is left. The numbers themselves did not change (nothing is converted).
+3. Transactions page: the "Min" and "Max" amount boxes use the new symbol. Searching "$12" (or "₹12") finds amount 12.
+4. Choose **JPY**: amounts show ¥ without decimals. Choose **EUR** or **GBP**: they show € or £ with two decimals.
+5. Export to Excel: the CCY columns hold the chosen code (for example USD).
+6. Reload the page: the choice is kept. Set it back to INR when done.
