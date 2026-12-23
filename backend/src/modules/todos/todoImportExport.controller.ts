@@ -11,9 +11,7 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
     const originalName = req.file.originalname.toLowerCase();
     let format: 'xlsx' | 'json' | 'csv';
 
-    if (originalName.endsWith('.pdf')) {
-      return res.status(400).json({ success: false, error: 'PDF import has been removed. Export your list from Microsoft To Do to Excel or CSV, or use this app\'s own JSON, Excel or CSV export.' });
-    } else if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls')) {
+    if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls')) {
       format = 'xlsx';
     } else if (originalName.endsWith('.json')) {
       format = 'json';

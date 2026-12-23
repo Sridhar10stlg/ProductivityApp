@@ -7,6 +7,10 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (_req, file, cb) => {
+    if (file.originalname.toLowerCase().endsWith('.pdf')) {
+      cb(HttpError.badRequest("PDF import has been removed. Export your list from Microsoft To Do to Excel or CSV, or use this app's own JSON, Excel or CSV export."));
+      return;
+    }
     const allowed = [
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/vnd.ms-excel',
