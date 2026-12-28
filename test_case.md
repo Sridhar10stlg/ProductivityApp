@@ -261,3 +261,11 @@ After `npm install` in `backend` (it downloads SheetJS from cdn.sheetjs.com, so 
 7. Complete a repeating task: the next one is due on the right day and a Worklog row for today appears.
 8. **Worklog**: all rows keep their dates; add a row, change its date, filter a date range, and export: the Date column holds `YYYY-MM-DD`.
 9. Export to Excel and import it again (Finance, To-Do, Worklog): nothing is duplicated and dates are unchanged.
+
+## AH. Streaks: ticks show instantly
+No migration, frontend only. To see the effect plainly, open the browser dev tools (F12) > Network > set throttling to "Slow 3G" (or stop `npm run dev`'s backend after the page has loaded for step 4).
+1. **Streaks > Today**: tap a habit. It turns to the green tick at once, before the request finishes. The "Today" counts, the streak and the chip catch up a moment later.
+2. Tap the same habit twice quickly: it goes done, then N/A (it used to send "done" twice when the first save had not come back).
+3. **Streaks > Tracker**: click a cell in the monthly grid: same, it changes at once.
+4. Stop the backend, then tap a habit: it flips, then goes back to its old state when the save fails, and the red "Could not save" message appears. Start the backend again and reload: your data is as it was.
+5. Reload after a few ticks: everything you ticked is still there (it was really saved).

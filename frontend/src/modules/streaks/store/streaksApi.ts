@@ -75,6 +75,33 @@ export const streaksApi = createApi({
     saveDay: builder.mutation<DayScore, { date: string; data: SaveDayData }>({
       query: ({ date, data }) => ({ url: `/days/${date}`, method: 'PUT', body: data }),
       transformResponse: (response: ApiResponse<DayScore>) => response.data,
+      // Optimistic: the tick shows at once in every cached range that holds this day; the scores and
+      // streaks catch up when the server answers. A failed save puts everything back.
+      async onQueryStarted({ date, data }, { dispatch, getState, queryFulfilled }) {
+        const patches = streaksApi.util
+          .selectCachedArgsForQuery(getState() as never, 'getDays')
+          .filter((a) => a.from <= date && date <= a.to)
+          .map((args) =>
+            dispatch(
+              streaksApi.util.updateQueryData('getDays', args, (list) => {
+                const day = list.find((d) => d.date === date);
+                if (!day) return;
+                if (data.plan !== undefined) day.plan = data.plan;
+                if (data.notes !== undefined) day.notes = data.notes;
+                if (data.wellSpent !== undefined) day.wellSpent = data.wellSpent;
+                for (const [key, status] of Object.entries(data.entries ?? {})) {
+                  if (status === null) delete day.entries[Number(key)];
+                  else day.entries[Number(key)] = status;
+                }
+              })
+            )
+          );
+        try {
+          await queryFulfilled;
+        } catch {
+          patches.forEach((p) => p.undo());
+        }
+      },
       invalidatesTags: ['StreakDay'],
     }),
 

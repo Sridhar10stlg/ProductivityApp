@@ -165,8 +165,7 @@ with stats; Excel import/export; JSON import with a mapping preview.
    archived habits, Body/Brain minimums, LeetCode gates and the redo flag, and stops at 365 days. Add a full JSON backup
    or make the Excel export complete.
 5. ~~*Trend charts (M):* productive days over time, a heatmap and a weekly trend.~~ **Done 2026-12-22:** `/streaks/trends` (day heatmap, productive days per week with the goal line, weekly average completion; 8/16/26 weeks; frontend only).
-6. *Speed (M):* every tick refetches summary, weekly and days and rescoring starts from day one. Add optimistic updates
-   and narrow the recompute.
+6. **DONE (2026-12-28).** *Speed (M):* a tick now shows at once (optimistic update of the cached days, rolled back if the save fails), and a quick second tap no longer reads stale state. Measured on a copy of your data: the server answers in 10-70 ms (summary 42 ms, save 68 ms), so narrowing the recompute was left alone; the lag was waiting for the save plus three refetches.
 7. **DONE (2026-12-22).** *LeetCode search, filters and pattern/difficulty stats (S-M):* By-pattern table (`leetcode.stats.ts`, 6 unit tests; names merged ignoring case and spaces), search, difficulty, pattern and redo-pending filters.
 8. **DONE (2026-12-22).** *Smaller:* duplicate habit names answer 409 with the name in the message, bad and unknown ids answer 400 and 404 (checked in the smoke test; `saveDay` was already one transaction); habits reorder by drag instead of arrows.
 
