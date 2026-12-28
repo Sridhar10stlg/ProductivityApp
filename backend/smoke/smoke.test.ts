@@ -936,3 +936,37 @@ test('workbook: dropdown lists, status and achievements, search, dashboard, task
   assert.equal((await del(`/worklog/options/${zeta.id}`)).status, 200);
   assert.equal((await get('/worklog/search?q=wbrow')).data.total, 2);
 });
+
+test('to-do export and import carry the Workbook details (JSON and Excel), and learn the dropdown lists', async () => {
+  const list = (await post('/lists', { name: 'WlCarry' })).data;
+  const parent = (await post('/tasks', { title: 'Carry parent', listId: list.id, wlNature: 'Carry nature', wlAccount: 'Carry account', wlProject: 'Carry project', wlTools: 'Tableau, SQL' })).data;
+  await post('/tasks', { title: 'Carry child', listId: list.id, parentId: parent.id });
+
+  const upload = async (body: BlobPart, type: string, name: string, listName: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([body], { type }), name);
+    form.append('listName', listName);
+    const res = await fetch(`${BASE}/tasks/data/import`, { method: 'POST', body: form });
+    assert.equal(res.status, 200);
+  };
+  const find = async (listName: string) => {
+    const lists = (await get('/lists')).data as { id: number; name: string }[];
+    const l = lists.find((x) => x.name === listName)!;
+    return ((await get(`/tasks?view=all&listId=${l.id}`)).data as any[]).find((t) => t.title === 'Carry parent');
+  };
+
+  const json = await (await fetch(`${BASE}/tasks/data/export?format=json&listId=${list.id}`)).text();
+  assert.ok(json.includes('"wlNature": "Carry nature"'));
+  await upload(json, 'application/json', 'wl.json', 'WlFromJson');
+  const a = await find('WlFromJson');
+  assert.deepEqual([a.wlNature, a.wlAccount, a.wlProject, a.wlTools], ['Carry nature', 'Carry account', 'Carry project', 'Tableau, SQL']);
+
+  const xlsx = Buffer.from(await (await fetch(`${BASE}/tasks/data/export?format=xlsx&listId=${list.id}`)).arrayBuffer());
+  await upload(xlsx, 'application/octet-stream', 'wl.xlsx', 'WlFromXlsx');
+  const b = await find('WlFromXlsx');
+  assert.deepEqual([b.wlNature, b.wlAccount, b.wlProject, b.wlTools], ['Carry nature', 'Carry account', 'Carry project', 'Tableau, SQL']);
+
+  // the imported values are on the dropdown lists
+  const opts = (await get('/worklog/options')).data;
+  assert.ok(JSON.stringify(opts).includes('Carry project'));
+});

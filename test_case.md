@@ -317,3 +317,10 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 1. Open **Workbook**. A cell (Task, Remarks, Attachments) with more than 10 words shows its first 10 words followed by a purple **...read more**. Cells with 10 words or fewer show no link.
 2. Click **...read more**: that cell shows its full text and a **Show less** link appears under it. Click it: back to 10 words. Only that cell changes.
 3. Click the text itself (not the link): the cell opens for editing with the full text, as before.
+
+## AM. To-Do export and import keep the Workbook details
+
+1. In **To-Do**, open a task, fill **Workbook details** (Nature, Account, Project, Tools) and add a sub-task.
+2. Use the list's export (Excel). The file has the columns Nature of Work, Account, Project / Work and Tools filled for that task. Export JSON too: the task has `wlNature`, `wlAccount`, `wlProject`, `wlTools`.
+3. Import either file into a new list (give it a new name). Open the imported task: the Workbook details are there.
+4. Type a brand-new account in the file before importing: after the import it is on the **Lists** page.

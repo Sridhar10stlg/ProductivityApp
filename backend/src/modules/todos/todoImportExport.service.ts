@@ -4,6 +4,7 @@ import prisma from '../../shared/db/prisma';
 import { nextTicketKey } from './task.service';
 import { defaultPrefix } from './taskList.service';
 import dayjs from 'dayjs';
+import { learnOptions } from '../worklog/worklogOptions.service';
 import { REPEAT_UNITS, RepeatUnit, parseRepeatDays } from './recurrence';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { HttpError } from '../../shared/utils/httpError';
@@ -25,6 +26,11 @@ interface ParsedTask {
   repeatUnit?: RepeatUnit | null;
   repeatEvery?: number;
   repeatDays?: string | null;
+  // Workbook details the item carries (see the Worklog module)
+  wlNature?: string | null;
+  wlAccount?: string | null;
+  wlProject?: string | null;
+  wlTools?: string | null;
   ticket?: string; // Excel/CSV only: this row's ticket id in the file, so other rows can name it as their parent
   parentTicket?: string;
 }
@@ -75,6 +81,18 @@ function readRepeat(unit: unknown, every: unknown, days: unknown, dueDate: strin
   const n = Math.min(99, Math.max(1, parseInt(String(every ?? '1'), 10) || 1));
   return { repeatUnit: u, repeatEvery: n, repeatDays: u === 'WEEKLY' ? parseRepeatDays(days ? String(days) : null)?.join(',') ?? null : null };
 }
+
+// Workbook details from a file row (blank means none)
+const clean = (v: unknown) => { const t = String(v ?? '').trim().replace(/\s+/g, ' '); return t ? t : null; };
+function readWorkbook(get: (...keys: string[]) => unknown) {
+  return {
+    wlNature: clean(get('Nature of Work', 'wlNature', 'natureOfWork')),
+    wlAccount: clean(get('Account', 'wlAccount', 'account')),
+    wlProject: clean(get('Project / Work', 'Project', 'wlProject', 'projectWork')),
+    wlTools: clean(get('Tools', 'Tools / Technology / Skills', 'wlTools', 'toolsTechSkills')),
+  };
+}
+const fromRow = (row: Record<string, unknown>) => (...keys: string[]) => keys.map((k) => row[k]).find((v) => v !== undefined && v !== '');
 
 // Things in the file that could not be used as written. They are counted and reported back instead of failing the import.
 interface ImportIssues {
@@ -141,6 +159,7 @@ function parseExcelTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
       ticket: row['Ticket'] ? String(row['Ticket']) : undefined,
       parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
+      ...readWorkbook(fromRow(row)),
     };
   }).filter((t) => t.title.trim().length > 0), issues);
 }
@@ -162,6 +181,7 @@ function parseJsonItem(item: Record<string, unknown>, level: number, issues: Imp
     priority: readPriority(item.priority),
     subtasks: (kids as Record<string, unknown>[]).map((k) => parseJsonItem(k, level + 1, issues)).filter((t) => t.title.trim().length > 0),
     ...(level === 0 ? readRepeat(item.repeatUnit, item.repeatEvery, item.repeatDays, dueDate) : {}),
+    ...readWorkbook(fromRow(item)),
   };
 }
 
@@ -201,6 +221,7 @@ function parseCsvTasks(buffer: Buffer, issues: ImportIssues): ParsedTask[] {
       ticket: row['Ticket'] ? String(row['Ticket']) : undefined,
       parentTicket: row['Parent'] ? String(row['Parent']) : undefined,
       ...readRepeat(row['Repeat Unit'], row['Repeat Every'], row['Repeat Days'], dueDate),
+      ...readWorkbook(fromRow(row)),
     };
   }).filter((t) => t.title.trim().length > 0), issues);
 }
@@ -284,6 +305,10 @@ export async function importTasks(
         repeatUnit: level === 0 ? t.repeatUnit ?? null : null,
         repeatEvery: level === 0 ? t.repeatEvery ?? 1 : 1,
         repeatDays: level === 0 ? t.repeatDays ?? null : null,
+        wlNature: t.wlNature ?? null,
+        wlAccount: t.wlAccount ?? null,
+        wlProject: t.wlProject ?? null,
+        wlTools: t.wlTools ?? null,
         sortOrder,
         listId: targetListId,
         parentId,
@@ -291,6 +316,7 @@ export async function importTasks(
         ticketKey: await nextTicketKey(tx, targetListId),
       },
     });
+    await learnOptions(tx, { natureOfWork: t.wlNature, account: t.wlAccount, projectWork: t.wlProject });
     if (level >= 2) issues.tooDeep += t.subtasks.length;
     if (level < 2) {
       for (const [i, child] of t.subtasks.entries()) await createTree(tx, child, created.id, level + 1, i);
@@ -385,6 +411,10 @@ function toRow(task: ExportItem) {
     'Repeat Unit': task.repeatUnit || '',
     'Repeat Every': task.repeatUnit ? task.repeatEvery : '',
     'Repeat Days': task.repeatDays || '',
+    'Nature of Work': task.wlNature || '',
+    'Account': task.wlAccount || '',
+    'Project / Work': task.wlProject || '',
+    'Tools': task.wlTools || '',
     'List': task.list?.name || '',
     'Note': task.note || '',
     'Created': dayjs(task.createdAt).format('YYYY-MM-DD HH:mm'),
@@ -398,7 +428,7 @@ export async function exportToExcel(listId?: number): Promise<Buffer> {
   const sheet = XLSX.utils.json_to_sheet(tasks.map(toRow));
   sheet['!cols'] = [
     { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 50 }, { wch: 10 }, { wch: 10 }, { wch: 8 },
-    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 30 }, { wch: 18 },
+    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 30 }, { wch: 18 },
   ];
   XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks');
 
@@ -420,6 +450,10 @@ export async function exportToJson(listId?: number): Promise<string> {
       priority: task.priority,
       dueDate: task.dueDate ?? null,
       ...(task.level === 0 ? { repeatUnit: task.repeatUnit, repeatEvery: task.repeatEvery, repeatDays: task.repeatDays } : {}),
+      wlNature: task.wlNature,
+      wlAccount: task.wlAccount,
+      wlProject: task.wlProject,
+      wlTools: task.wlTools,
       list: task.list?.name || '',
       note: task.note,
       ...(task.level === 0 ? { subtasks: below } : task.level === 1 ? { steps: below } : {}),
