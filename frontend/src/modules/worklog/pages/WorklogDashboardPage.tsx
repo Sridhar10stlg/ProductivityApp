@@ -178,7 +178,7 @@ function EntryLine({ e }: { e: WorklogEntry }) {
       </Box>
       {e.account && <Chip size="small" label={e.account} variant="outlined" />}
       {e.status && <Chip size="small" label={e.status} color={statusColor(e.status)} variant="outlined" />}
-      {e.achievement && <EmojiEventsIcon fontSize="small" sx={{ color: '#2e7d32' }} />}
+      {e.achievement && <EmojiEventsIcon fontSize="small" sx={{ color: '#b8860b' }} />}
     </Stack>
   );
 }
@@ -225,7 +225,7 @@ export function WorklogDashboardPage() {
           <Kpi testId="kpi-projects" label="Projects" value={t.projects} hint={`${t.accounts} ${t.accounts === 1 ? 'account' : 'accounts'}`} icon={<FolderSpecialIcon />} from="#00897b" to="#26a69a" />
           <Kpi testId="kpi-accounts" label="Accounts" value={t.accounts} hint="with entries in view" icon={<BusinessIcon />} from="#1976d2" to="#42a5f5" />
           <Kpi testId="kpi-days" label="Active days" value={t.activeDays} hint={t.busiestDay ? `busiest ${dayjs(t.busiestDay.date).format('D MMM')} (${t.busiestDay.count})` : undefined} icon={<EventAvailableIcon />} from="#f57c00" to="#ffb74d" />
-          <Kpi testId="kpi-achievements" label="Achievements" value={t.achievements} hint="green rows" icon={<EmojiEventsIcon />} from="#2e7d32" to="#66bb6a" />
+          <Kpi testId="kpi-achievements" label="Achievements" value={t.achievements} hint="gold rows" icon={<EmojiEventsIcon />} from="#b8860b" to="#f5b700" />
           <Kpi testId="kpi-incomplete" label="Need details" value={t.incomplete} hint={t.noDate ? `${t.noDate} without a date` : 'missing nature, account, project or status'} icon={<WarningAmberIcon />} from="#c2185b" to="#f06292" />
         </Box>
 
@@ -309,15 +309,15 @@ export function WorklogDashboardPage() {
         </Box>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2.5 }}>
-          <Panel title="Recent achievements" subtitle="Green rows, newest first" testId="panel-achievements">
+          <Panel title="Recent achievements" subtitle="Gold rows, newest first" testId="panel-achievements">
             {data.recentAchievements.length === 0 ? (
               <Typography variant="body2" color="text.disabled">No achievements in this view. Click the trophy on a Workbook row to mark one.</Typography>
             ) : (
               <Stack gap={1}>
                 {data.recentAchievements.map((e) => (
-                  <Paper key={e.id} elevation={0} sx={{ p: 1.25, borderRadius: 2, background: 'linear-gradient(90deg, #e8f5e9, #f1f8e9)', border: '1px solid #c8e6c9' }} data-testid="achievement-card">
+                  <Paper key={e.id} elevation={0} sx={{ p: 1.25, borderRadius: 2, background: 'linear-gradient(90deg, #fff8e1, #fffde7)', border: '1px solid #ffe49a' }} data-testid="achievement-card">
                     <Stack direction="row" gap={1} alignItems="center">
-                      <EmojiEventsIcon sx={{ color: '#2e7d32' }} />
+                      <EmojiEventsIcon sx={{ color: '#b8860b' }} />
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" fontWeight={700} noWrap>{e.importantTasksFeatures || e.projectWork || '(no text)'}</Typography>
                         <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
@@ -327,7 +327,7 @@ export function WorklogDashboardPage() {
                     </Stack>
                   </Paper>
                 ))}
-                <Typography component={RouterLink} to="/worklog/achievements" variant="body2" sx={{ color: '#2e7d32', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                <Typography component={RouterLink} to="/worklog/achievements" variant="body2" sx={{ color: '#b8860b', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
                   All achievements <OpenInNewIcon sx={{ fontSize: 14 }} />
                 </Typography>
               </Stack>

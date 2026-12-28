@@ -8,9 +8,9 @@ import { WorklogPageHeader } from '../components/WorklogPageHeader';
 import { useGetWorklogsQuery, useUpdateWorklogMutation } from '../store/worklogApi';
 import type { WorklogEntry } from '../types/worklog.types';
 
-const GREEN = '#2e7d32';
+const GOLD = '#b8860b';
 
-// The green rows of the Workbook as a timeline, newest first, grouped by month
+// The gold rows of the Workbook as a timeline, newest first, grouped by month
 export function WorklogAchievementsPage() {
   const { data = [], isLoading, isError } = useGetWorklogsQuery({});
   const [updateWorklog] = useUpdateWorklogMutation();
@@ -55,8 +55,8 @@ export function WorklogAchievementsPage() {
             {groups.map(([month, rows]) => (
               <Box key={month || 'none'} data-testid="achievement-group">
                 <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 1 }}>
-                  <Typography fontWeight={800} sx={{ color: GREEN }}>{month ? dayjs(`${month}-01`).format('MMMM YYYY') : 'No date'}</Typography>
-                  <Chip size="small" label={rows.length} sx={{ bgcolor: '#c8e6c9', color: GREEN, fontWeight: 700 }} />
+                  <Typography fontWeight={800} sx={{ color: GOLD }}>{month ? dayjs(`${month}-01`).format('MMMM YYYY') : 'No date'}</Typography>
+                  <Chip size="small" label={rows.length} sx={{ bgcolor: '#ffe49a', color: GOLD, fontWeight: 700 }} />
                 </Stack>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 1.5 }}>
                   {rows.map((e) => (
@@ -64,10 +64,10 @@ export function WorklogAchievementsPage() {
                       key={e.id}
                       elevation={0}
                       data-testid="achievement-item"
-                      sx={{ p: 1.75, borderRadius: 3, background: 'linear-gradient(135deg, #e8f5e9, #f9fbe7)', border: '1px solid #c8e6c9', position: 'relative' }}
+                      sx={{ p: 1.75, borderRadius: 3, background: 'linear-gradient(135deg, #fff8e1, #fffde7)', border: '1px solid #ffe49a', position: 'relative' }}
                     >
                       <Stack direction="row" gap={1.25} alignItems="flex-start">
-                        <Box sx={{ width: 38, height: 38, borderRadius: '50%', bgcolor: '#66bb6a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Box sx={{ width: 38, height: 38, borderRadius: '50%', bgcolor: '#f5b700', color: '#5d4300', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           <EmojiEventsIcon fontSize="small" />
                         </Box>
                         <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -86,7 +86,7 @@ export function WorklogAchievementsPage() {
                             <IconButton size="small" component={RouterLink} to={`/worklog?entry=${e.id}`} aria-label="Open in the Workbook"><OpenInNewIcon fontSize="small" /></IconButton>
                           </Tooltip>
                           <Tooltip title="Unmark as an achievement">
-                            <IconButton size="small" aria-label="Unmark achievement" data-testid="unmark" onClick={() => updateWorklog({ id: e.id, data: { achievement: false } })} sx={{ color: GREEN }}>
+                            <IconButton size="small" aria-label="Unmark achievement" data-testid="unmark" onClick={() => updateWorklog({ id: e.id, data: { achievement: false } })} sx={{ color: GOLD }}>
                               <EmojiEventsIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
