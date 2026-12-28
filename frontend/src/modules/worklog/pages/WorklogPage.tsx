@@ -27,6 +27,7 @@ import {
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import WrapTextIcon from '@mui/icons-material/WrapText';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
@@ -283,7 +284,7 @@ function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: Edi
         {field === 'status' && row.status ? (
           <Chip label={row.status} size="small" color={statusColor(row.status)} variant="outlined" sx={{ fontSize: '0.7rem', height: 22 }} />
         ) : value ? (
-          <Typography variant="body2" sx={{ fontSize: '0.8rem', wordBreak: 'break-word' }}>{value}</Typography>
+          <Typography className="wl-text" title={value} variant="body2" sx={{ fontSize: '0.8rem', wordBreak: 'break-word', minWidth: 0 }}>{value}</Typography>
         ) : (
           emptyText
         )}
@@ -298,7 +299,7 @@ function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: Edi
       );
     }
     return (
-      <Box sx={{ cursor: 'pointer', minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: 0.4, alignItems: 'center' }} onClick={() => onStartEdit(row.id, field)}>
+      <Box className="wl-chips" title={value} sx={{ cursor: 'pointer', minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: 0.4, alignItems: 'center' }} onClick={() => onStartEdit(row.id, field)}>
         {value ? value.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).map((t, i) => <Chip key={`${t}-${i}`} label={t} size="small" sx={{ height: 20, fontSize: '0.7rem' }} />) : emptyText}
       </Box>
     );
@@ -354,6 +355,8 @@ function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: Edi
 
   return (
     <Typography
+      className="wl-text"
+      title={value}
       variant="body2"
       onClick={() => onStartEdit(row.id, field)}
       sx={{
@@ -555,6 +558,8 @@ export function WorklogPage() {
   const [pendingDelete, setPendingDelete] = useState<WorklogEntry | null>(null);
   const [flashId, setFlashId] = useState<number | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE); // rows drawn so far; the grid draws a page at a time to stay fast
+  const [wrap, setWrap] = useState(() => localStorage.getItem('worklog.wrap') === 'true'); // long text on several lines, or one line per row
+  const toggleWrap = () => setWrap((w) => { localStorage.setItem('worklog.wrap', String(!w)); return !w; });
 
   // A search started on another page of this module arrives as ?q=
   useEffect(() => { setSearch(urlQuery); }, [urlQuery]);
@@ -675,6 +680,19 @@ export function WorklogPage() {
         search={{ value: search, onChange: setSearch }}
         actions={
           <>
+            <Tooltip title={wrap ? 'Wrap text is on: long text shows on several lines. Click for one line per row.' : 'Wrap text is off: one line per row. Click to show long text in full.'}>
+              <Button
+                variant={wrap ? 'contained' : 'outlined'}
+                startIcon={<WrapTextIcon />}
+                onClick={toggleWrap}
+                size="small"
+                data-testid="wrap-toggle"
+                aria-pressed={wrap}
+                sx={wrap ? { bgcolor: '#7b1fa2', '&:hover': { bgcolor: '#6a1b9a' } } : outlined}
+              >
+                Wrap text
+              </Button>
+            </Tooltip>
             <Button variant="outlined" startIcon={<FileUploadIcon />} onClick={() => setImportExportOpen(true)} size="small" sx={outlined}>
               Import / Export
             </Button>
@@ -795,7 +813,16 @@ export function WorklogPage() {
       <TableContainer
         component={Paper}
         elevation={0}
-        sx={{ flexGrow: 1, overflow: 'auto', borderRadius: 0 }}
+        data-wrap={wrap ? 'true' : 'false'}
+        data-testid="worklog-grid"
+        sx={{
+          flexGrow: 1,
+          overflow: 'auto',
+          borderRadius: 0,
+          // Wrap text off: one line per row, cut with "…" (the full text shows on hover and when the cell is edited)
+          '&[data-wrap="false"] .wl-text': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          '&[data-wrap="false"] .wl-chips': { flexWrap: 'nowrap', overflow: 'hidden' },
+        }}
       >
         <Table size="small" stickyHeader>
           <TableHead>

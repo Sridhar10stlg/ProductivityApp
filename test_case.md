@@ -311,3 +311,10 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 13. Tick another task and press **Skip details**: it completes and the Workbook row shows the warning icon (and counts under **Incomplete**). Tick one more and tick "Don't ask again" in the window: later ticks do not ask. **Lists > When a task is completed** turns it back on.
 14. A repeating task with details filled: complete it; the next occurrence already has the same details in its panel.
 15. **Export** (Workbook > Import / Export > Export > Excel): the file has a "Workbook" sheet (with Status, Month, Week, Achievement) and a "Lists" sheet; importing it into the app again adds nothing.
+
+## AL. Workbook: Wrap text
+
+1. Open **Workbook**. Next to **Import / Export** there is a **Wrap text** button (outlined = off). Rows with long Task/Remarks text show on one line, cut with "…". Hover a cell: the full text appears.
+2. Click **Wrap text** (it turns purple): long text now shows on several lines, rows grow to fit.
+3. Click it again: back to one line per row. Reload the page: the choice is remembered.
+4. With wrap off, click a long Remarks cell: it opens for editing and you can read and change the whole text.
