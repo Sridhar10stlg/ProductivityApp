@@ -311,3 +311,9 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 13. Tick another task and press **Skip details**: it completes and the Workbook row shows the warning icon (and counts under **Incomplete**). Tick one more and tick "Don't ask again" in the window: later ticks do not ask. **Lists > When a task is completed** turns it back on.
 14. A repeating task with details filled: complete it; the next occurrence already has the same details in its panel.
 15. **Export** (Workbook > Import / Export > Export > Excel): the file has a "Workbook" sheet (with Status, Month, Week, Achievement) and a "Lists" sheet; importing it into the app again adds nothing.
+
+## AL. Workbook: "...read more" on long text
+
+1. Open **Workbook**. A cell (Task, Remarks, Attachments) whose text is longer than 10 lines shows the first 10 lines and a purple **...read more** link under it. Shorter cells show no link.
+2. Click **...read more**: the cell expands to the full text and the link becomes **Show less**. Click it: back to 10 lines. Only that cell changes.
+3. Click the text itself (not the link): the cell opens for editing with the full text, as before.

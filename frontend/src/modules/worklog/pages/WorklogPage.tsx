@@ -1,6 +1,7 @@
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  Link,
   Box,
   Table,
   TableBody,
@@ -352,26 +353,63 @@ function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: Edi
     );
   }
 
+  return <ReadMoreText value={value} onEdit={() => onStartEdit(row.id, field)} />;
+}
+
+const CLAMP_LINES = 10; // text longer than this is cut with "Read more"
+
+// Long text shows its first lines and a "Read more" link, like a chat message; click the text to edit it
+function ReadMoreText({ value, onEdit }: { value: string; onEdit: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || expanded) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, expanded]);
+
   return (
-    <Typography
-      variant="body2"
-      onClick={() => onStartEdit(row.id, field)}
-      sx={{
-        cursor: 'pointer',
-        fontSize: '0.8rem',
-        color: value ? 'text.primary' : 'text.disabled',
-        fontStyle: value ? 'normal' : 'italic',
-        whiteSpace: 'pre-wrap',
-        wordBreak: 'break-word',
-        minHeight: 20,
-        '&:hover': { bgcolor: 'rgba(0,0,0,0.04)', borderRadius: 0.5 },
-        px: 0.5,
-        py: 0.25,
-        borderRadius: 0.5,
-      }}
-    >
-      {value || 'Click to edit'}
-    </Typography>
+    <Box>
+      <Typography
+        ref={ref}
+        variant="body2"
+        onClick={onEdit}
+        sx={{
+          cursor: 'pointer',
+          fontSize: '0.8rem',
+          color: value ? 'text.primary' : 'text.disabled',
+          fontStyle: value ? 'normal' : 'italic',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+          minHeight: 20,
+          '&:hover': { bgcolor: 'rgba(0,0,0,0.04)', borderRadius: 0.5 },
+          px: 0.5,
+          py: 0.25,
+          borderRadius: 0.5,
+          ...(expanded ? {} : { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: CLAMP_LINES, overflow: 'hidden' }),
+        }}
+      >
+        {value || 'Click to edit'}
+      </Typography>
+      {(overflows || expanded) && (
+        <Link
+          component="button"
+          type="button"
+          underline="hover"
+          data-testid={expanded ? 'show-less' : 'read-more'}
+          onClick={(e: React.MouseEvent) => { e.stopPropagation(); setExpanded((x) => !x); }}
+          sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#7b1fa2', px: 0.5 }}
+        >
+          {expanded ? 'Show less' : '...read more'}
+        </Link>
+      )}
+    </Box>
   );
 }
 
