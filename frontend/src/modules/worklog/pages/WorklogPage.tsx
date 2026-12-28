@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Link,
@@ -356,28 +356,28 @@ function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: Edi
   return <ReadMoreText value={value} onEdit={() => onStartEdit(row.id, field)} />;
 }
 
-const CLAMP_LINES = 10; // text longer than this is cut with "Read more"
+const CLAMP_WORDS = 10; // text longer than this is cut with "...read more"
 
-// Long text shows its first lines and a "Read more" link, like a chat message; click the text to edit it
+// Cuts text after the first n words, keeping the line breaks of those words. Returns null when it is short enough.
+function firstWords(text: string, n: number): string | null {
+  const re = /\S+/g;
+  let count = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (++count > n) return text.slice(0, m.index).trimEnd();
+  }
+  return null;
+}
+
+// Long text shows its first words and a "...read more" link, like a chat message; click the text to edit it
 function ReadMoreText({ value, onEdit }: { value: string; onEdit: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || expanded) return;
-    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [value, expanded]);
+  const short = useMemo(() => firstWords(value, CLAMP_WORDS), [value]);
+  const shown = short !== null && !expanded ? `${short} ` : value;
 
   return (
     <Box>
       <Typography
-        ref={ref}
         variant="body2"
         onClick={onEdit}
         sx={{
@@ -392,21 +392,32 @@ function ReadMoreText({ value, onEdit }: { value: string; onEdit: () => void }) 
           px: 0.5,
           py: 0.25,
           borderRadius: 0.5,
-          ...(expanded ? {} : { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: CLAMP_LINES, overflow: 'hidden' }),
         }}
       >
-        {value || 'Click to edit'}
+        {value ? shown : 'Click to edit'}
+        {short !== null && !expanded && (
+          <Link
+            component="button"
+            type="button"
+            underline="hover"
+            data-testid="read-more"
+            onClick={(e: React.MouseEvent) => { e.stopPropagation(); setExpanded(true); }}
+            sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#7b1fa2', verticalAlign: 'baseline' }}
+          >
+            ...read more
+          </Link>
+        )}
       </Typography>
-      {(overflows || expanded) && (
+      {short !== null && expanded && (
         <Link
           component="button"
           type="button"
           underline="hover"
-          data-testid={expanded ? 'show-less' : 'read-more'}
-          onClick={(e: React.MouseEvent) => { e.stopPropagation(); setExpanded((x) => !x); }}
+          data-testid="show-less"
+          onClick={(e: React.MouseEvent) => { e.stopPropagation(); setExpanded(false); }}
           sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#7b1fa2', px: 0.5 }}
         >
-          {expanded ? 'Show less' : '...read more'}
+          Show less
         </Link>
       )}
     </Box>

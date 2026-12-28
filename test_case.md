@@ -314,6 +314,6 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 
 ## AL. Workbook: "...read more" on long text
 
-1. Open **Workbook**. A cell (Task, Remarks, Attachments) whose text is longer than 10 lines shows the first 10 lines and a purple **...read more** link under it. Shorter cells show no link.
-2. Click **...read more**: the cell expands to the full text and the link becomes **Show less**. Click it: back to 10 lines. Only that cell changes.
+1. Open **Workbook**. A cell (Task, Remarks, Attachments) with more than 10 words shows its first 10 words followed by a purple **...read more**. Cells with 10 words or fewer show no link.
+2. Click **...read more**: that cell shows its full text and a **Show less** link appears under it. Click it: back to 10 words. Only that cell changes.
 3. Click the text itself (not the link): the cell opens for editing with the full text, as before.
