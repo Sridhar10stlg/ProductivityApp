@@ -187,7 +187,7 @@ highlighting; food-habits checklist with automatic rules and by-hand overrides; 
 5. ~~*Doctor-visit report (M):* a printable page for a date range with stats, red-flag days, medication and notes.~~ **Done:** `/ibs/report` (frontend only, composed from the existing days/bristol/summary/insights endpoints; print styles hide the app chrome). Medication log added 2026-12-23 (`IbsMedication`: name, dose, time per dose; the report lists medicines and doses).
 6. **DONE (2026-12-22, `GET /ibs/data/export-sheet`, Settings page).** *Excel/CSV export, optionally for a date range (M):* Excel has Days (with the computed gut score), Movements and Meals sheets; CSV is the Days table.
 7. *Medication log with name, dose and time; optionally sleep, stress and water (M).*
-8. *Merge-style import with a preview (M):* today an existing day is skipped whole.
+8. **DONE (2026-12-28).** *Merge-style import with a preview (M):* Settings > Backup > Preview import shows a dry run (`POST /ibs/data/import?preview=true`, the real import rolled back, so the counts are exact). An existing day gets its empty fields filled from the file (status, reason, bloating, pain, notes; fever, vomiting and medication switched on when the file says yes); values you already have are never overwritten and are listed as conflicts. Movements, meals and doses are still matched by the duplicate check.
 9. *Reminders (L):* needs a scheduler, which this local-only app does not have. Probably leave out.
 
 ## 4. Suggested order

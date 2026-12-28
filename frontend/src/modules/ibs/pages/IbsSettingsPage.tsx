@@ -7,6 +7,10 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   List,
   ListItem,
@@ -81,6 +85,7 @@ export function IbsSettingsPage() {
 
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<IbsImportResult | null>(null);
+  const [previewResult, setPreviewResult] = useState<IbsImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -142,12 +147,23 @@ export function IbsSettingsPage() {
     ]);
   };
 
+  // Step 1: a dry run that saves nothing and shows what the import would do. Step 2 (confirmImport) saves it.
   const runImport = async () => {
     if (!file) return;
     setResult(null);
     setImportError(null);
     try {
-      setResult(await importIbs(file).unwrap());
+      setPreviewResult(await importIbs({ file, preview: true }).unwrap());
+    } catch (e) {
+      setImportError(errorText(e, 'Could not read the file'));
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!file) return;
+    setPreviewResult(null);
+    try {
+      setResult(await importIbs({ file }).unwrap());
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
     } catch (e) {
@@ -346,7 +362,7 @@ export function IbsSettingsPage() {
                   disabled={!file || importing}
                   startIcon={importing ? <CircularProgress size={16} color="inherit" /> : undefined}
                 >
-                  Import
+                  Preview import
                 </Button>
                 <Button variant="outlined" startIcon={<FileDownloadIcon />} component="a" href="/api/v1/ibs/data/export">
                   Export to JSON
@@ -369,12 +385,14 @@ export function IbsSettingsPage() {
               {sheetBad && <Alert severity="warning" sx={{ mt: 1 }}>From must be on or before To.</Alert>}
               {result && (
                 <Alert severity="success" sx={{ mt: 2 }}>
-                  Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.medicationsAdded} medication doses, {result.daysAdded} days and {result.habitChecksAdded} habit ticks
+                  Added {result.movementsAdded} movements, {result.mealsAdded} meals, {result.medicationsAdded} medication doses, {result.daysAdded} new days and {result.habitChecksAdded} habit ticks
+                  {result.daysMerged > 0 ? `, and filled in empty fields on ${result.daysMerged} existing days` : ''}
                   {result.triggersCreated > 0 ? `, and ${result.triggersCreated} new trigger tags` : ''}.
                   {result.movementsDuplicate + result.mealsDuplicate + result.medicationsDuplicate > 0
                     ? ` ${result.movementsDuplicate + result.mealsDuplicate + result.medicationsDuplicate} entries already existed.`
                     : ''}
-                  {result.daysSkipped > 0 ? ` ${result.daysSkipped} days already existed and were left as they were.` : ''}
+                  {result.daysSkipped > 0 ? ` ${result.daysSkipped} existing days had nothing to fill in.` : ''}
+                  {result.conflictsTotal > 0 ? ` ${result.conflictsTotal} values differed from yours and your versions were kept.` : ''}
                 </Alert>
               )}
               {importError && <Alert severity="error" sx={{ mt: 2 }}>{importError}</Alert>}
@@ -405,6 +423,46 @@ export function IbsSettingsPage() {
         </Box>
       </Box>
 
+      <Dialog open={!!previewResult} onClose={() => setPreviewResult(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Import preview</DialogTitle>
+        <DialogContent>
+          {previewResult && (
+            <Box data-testid="import-preview">
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Nothing has been saved yet. Importing will:
+              </Typography>
+              <Typography component="ul" variant="body2" sx={{ pl: 3, my: 0 }}>
+                <li>add {previewResult.daysAdded} new days, {previewResult.movementsAdded} movements, {previewResult.mealsAdded} meals, {previewResult.medicationsAdded} medication doses and {previewResult.habitChecksAdded} habit ticks</li>
+                <li>fill in empty fields on {previewResult.daysMerged} existing days (status, bloating, pain, notes, flags)</li>
+                <li>leave {previewResult.daysSkipped} existing days as they are (nothing to fill in)</li>
+                {previewResult.triggersCreated + previewResult.habitsCreated > 0 && (
+                  <li>create {previewResult.triggersCreated} trigger tags and {previewResult.habitsCreated} food habits</li>
+                )}
+                <li>skip {previewResult.movementsDuplicate + previewResult.mealsDuplicate + previewResult.medicationsDuplicate} entries you already have</li>
+              </Typography>
+              {previewResult.conflictsTotal > 0 && (
+                <Alert severity="info" sx={{ mt: 2 }}>
+                  {previewResult.conflictsTotal} values differ from what you have. Yours are kept:
+                  <Box component="ul" sx={{ pl: 2, my: 0.5 }}>
+                    {previewResult.conflicts.map((c, i) => (
+                      <li key={i}>
+                        {c.date} {c.field}: yours "{c.existing}", file "{c.incoming}"
+                      </li>
+                    ))}
+                  </Box>
+                  {previewResult.conflictsTotal > previewResult.conflicts.length && `...and ${previewResult.conflictsTotal - previewResult.conflicts.length} more.`}
+                </Alert>
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPreviewResult(null)}>Cancel</Button>
+          <Button variant="contained" onClick={confirmImport} disabled={importing} data-testid="import-confirm">
+            Import
+          </Button>
+        </DialogActions>
+      </Dialog>
       <ConfirmDialog
         open={!!deleteHabitTarget}
         title="Delete food habit"

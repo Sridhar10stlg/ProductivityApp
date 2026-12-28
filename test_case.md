@@ -269,3 +269,12 @@ No migration, frontend only. To see the effect plainly, open the browser dev too
 3. **Streaks > Tracker**: click a cell in the monthly grid: same, it changes at once.
 4. Stop the backend, then tap a habit: it flips, then goes back to its old state when the save fails, and the red "Could not save" message appears. Start the backend again and reload: your data is as it was.
 5. Reload after a few ticks: everything you ticked is still there (it was really saved).
+
+## AI. IBS import: merge with a preview
+No migration. Make a small file `merge.json` (Notepad is fine), using a date you already logged, for example 2026-12-20, where you set a status but no bloating:
+`{"days":[{"date":"2026-12-20","status":"SICK","bloating":6}],"movements":[],"meals":[]}`
+1. **IBS > Settings > Backup**: Choose JSON file > `merge.json` > **Preview import**. A dialog says what would happen and "Nothing has been saved yet": 0 new days, "fill in empty fields on 1 existing days", and a blue note listing "status: yours ..., file SICK" if your day already had a different status.
+2. Press **Cancel**, then open that day in IBS > Calendar: nothing changed.
+3. Preview again and press **Import**: the green message says it filled in empty fields on 1 existing day. The day now shows bloating 6, and your own status is still there.
+4. Preview the same file again: "leave 1 existing days as they are", no fill-ins.
+5. Export to JSON, then preview that same export: nothing new is added, every entry is "already have", and no values differ.

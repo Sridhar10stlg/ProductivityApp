@@ -174,14 +174,15 @@ export const ibsApi = createApi({
     }),
 
     // ─── Import ───
-    importIbs: builder.mutation<IbsImportResult, File>({
-      query: (file) => {
+    // preview: true runs the import and rolls it back, so the counts are exactly what a real import would do
+    importIbs: builder.mutation<IbsImportResult, { file: File; preview?: boolean }>({
+      query: ({ file, preview }) => {
         const body = new FormData();
         body.append('file', file);
-        return { url: '/data/import', method: 'POST', body };
+        return { url: '/data/import', method: 'POST', body, params: preview ? { preview: 'true' } : undefined };
       },
       transformResponse: unwrap<IbsImportResult>,
-      invalidatesTags: ['IbsDay', 'IbsTrigger', 'IbsHabit'],
+      invalidatesTags: (_r, _e, arg) => (arg.preview ? [] : ['IbsDay', 'IbsTrigger', 'IbsHabit']),
     }),
   }),
 });

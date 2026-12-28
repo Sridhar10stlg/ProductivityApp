@@ -221,12 +221,23 @@ export interface Insights {
   triggers: TriggerInsight[];
 }
 
+export interface IbsImportConflict {
+  date: string;
+  field: string;
+  existing: string;
+  incoming: string;
+}
+
 export interface IbsImportResult {
   triggersCreated: number;
   habitsCreated: number;
   habitChecksAdded: number;
   daysAdded: number;
+  daysMerged: number;
   daysSkipped: number;
+  conflicts: IbsImportConflict[];
+  conflictsTotal: number;
+  preview: boolean;
   movementsAdded: number;
   movementsDuplicate: number;
   mealsAdded: number;

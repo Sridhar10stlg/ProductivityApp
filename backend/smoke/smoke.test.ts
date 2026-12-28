@@ -718,3 +718,51 @@ test('dates: Finance, To-Do and Worklog use plain "YYYY-MM-DD" days, and an ISO 
   assert.equal((await get('/worklog?from=2027-04-10&to=2027-04-10')).data.filter((e: { id: number }) => e.id === w.data.id).length, 1);
   assert.equal((await get('/worklog?from=2027-04-11&to=2027-04-30')).data.filter((e: { id: number }) => e.id === w.data.id).length, 0);
 });
+
+test('ibs: import merges into an existing day, previews first, and never overwrites what is already there', async () => {
+  const d = '2027-09-10';
+  // An existing day with a status and a note but no bloating, pain or fever
+  await put(`/ibs/days/${d}`, { status: 'GOOD', notes: 'mine' });
+  const file = {
+    days: [{ date: d, status: 'SICK', notes: 'theirs', bloating: 6, painMax: 4, fever: true }],
+    movements: [{ date: d, time: '09:00', bristol: 4 }],
+    meals: [],
+  };
+  const send = async (query: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([JSON.stringify(file)]), 'ibs.json');
+    const res = await fetch(`${BASE}/ibs/data/import${query}`, { method: 'POST', body: form });
+    assert.equal(res.status, 200, await res.clone().text());
+    return (await res.json()).data;
+  };
+
+  // Preview: reports the merge and saves nothing
+  const prev = await send('?preview=true');
+  assert.equal(prev.preview, true);
+  assert.equal(prev.daysMerged, 1);
+  assert.equal(prev.movementsAdded, 1);
+  assert.deepEqual(prev.conflicts.map((c: { field: string }) => c.field).sort(), ['notes', 'status']);
+  let day = (await get(`/ibs/days/${d}`)).data;
+  assert.equal(day.bloating, null, 'preview must not change anything');
+  assert.equal(day.movements.length, 0);
+
+  // Real import: empty fields filled, existing values kept
+  const real = await send('');
+  assert.equal(real.preview, false);
+  assert.equal(real.daysMerged, 1);
+  assert.equal(real.conflictsTotal, 2);
+  day = (await get(`/ibs/days/${d}`)).data;
+  assert.equal(day.status, 'GOOD', 'your status is kept');
+  assert.equal(day.notes, 'mine', 'your note is kept');
+  assert.equal(day.bloating, 6);
+  assert.equal(day.painMax, 4);
+  assert.equal(day.fever, true);
+  assert.equal(day.movements.length, 1);
+
+  // Again: nothing left to fill, the movement is a duplicate
+  const twice = await send('');
+  assert.equal(twice.daysMerged, 0);
+  assert.equal(twice.daysSkipped, 1);
+  assert.equal(twice.movementsAdded, 0);
+  assert.equal((await get(`/ibs/days/${d}`)).data.movements.length, 1);
+});

@@ -5,8 +5,8 @@ import { ensureDefaults } from './ibs.service';
 import { importFileSchema } from './ibs.types';
 import { HttpError } from '../../shared/utils/httpError';
 
-// JSON backup of the whole IBS log. Importing the same file again adds nothing: movements and meals are
-// matched with the shared count-based duplicate check, and a day that already exists is left as it is.
+// JSON backup of the whole IBS log. Importing the same file again adds nothing: movements, meals and doses are
+// matched with the shared count-based duplicate check, and an existing day only has its empty fields filled in (merge).
 
 export async function exportJson() {
   await ensureDefaults();
@@ -65,7 +65,11 @@ export interface IbsImportResult {
   habitsCreated: number;
   habitChecksAdded: number;
   daysAdded: number;
-  daysSkipped: number;
+  daysMerged: number; // existing days that got empty fields filled from the file
+  daysSkipped: number; // existing days with nothing to fill
+  conflicts: ImportConflict[]; // both sides have a different value: the existing one is kept
+  conflictsTotal: number;
+  preview: boolean; // true when nothing was saved
   movementsAdded: number;
   movementsDuplicate: number;
   mealsAdded: number;
@@ -74,7 +78,19 @@ export interface IbsImportResult {
   medicationsDuplicate: number;
 }
 
-export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
+export interface ImportConflict {
+  date: string;
+  field: string;
+  existing: string;
+  incoming: string;
+}
+const MAX_CONFLICTS_LISTED = 50;
+
+// Thrown inside the transaction of a preview so that everything it did is rolled back.
+class PreviewDone extends Error {}
+
+// preview = true runs the whole import and rolls it back, so the counts are exactly what a real import would do.
+export async function importJson(buffer: Buffer, preview = false): Promise<IbsImportResult> {
   let raw: unknown;
   try {
     raw = JSON.parse(buffer.toString('utf-8').replace(/^﻿/, ''));
@@ -94,7 +110,11 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
     habitsCreated: 0,
     habitChecksAdded: 0,
     daysAdded: 0,
+    daysMerged: 0,
     daysSkipped: 0,
+    conflicts: [],
+    conflictsTotal: 0,
+    preview,
     movementsAdded: 0,
     movementsDuplicate: 0,
     mealsAdded: 0,
@@ -103,6 +123,7 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
     medicationsDuplicate: 0,
   };
 
+  try {
   await prisma.$transaction(
     async (tx) => {
       // 1. Triggers: create the missing ones (including names that only appear on meals)
@@ -145,28 +166,54 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
         result.habitChecksAdded = fresh.length;
       }
 
-      // 2. Days: a day that already exists is left as it is
-      const existingDays = new Set((await tx.ibsDay.findMany({ select: { date: true } })).map((d) => d.date));
+      // 2. Days: a new day is created. An existing day is merged: a field that is empty there is filled from
+      //    the file, a yes/no flag the file says yes to is switched on, and a field both sides have with a
+      //    different value stays as it is (listed as a conflict). Nothing you already entered is overwritten.
+      const existingDays = new Map((await tx.ibsDay.findMany()).map((d) => [d.date, d]));
+      const conflict = (date: string, field: string, existing: unknown, incoming: unknown) => {
+        result.conflictsTotal++;
+        if (result.conflicts.length < MAX_CONFLICTS_LISTED) {
+          result.conflicts.push({ date, field, existing: String(existing), incoming: String(incoming) });
+        }
+      };
       for (const d of file.days) {
-        if (existingDays.has(d.date)) {
-          result.daysSkipped++;
+        const current = existingDays.get(d.date);
+        if (!current) {
+          const created = await tx.ibsDay.create({
+            data: {
+              date: d.date,
+              status: d.status ?? null,
+              sickReason: d.sickReason ?? null,
+              fever: d.fever ?? false,
+              vomiting: d.vomiting ?? false,
+              tookMedication: d.tookMedication ?? false,
+              bloating: d.bloating ?? null,
+              painMax: d.painMax ?? null,
+              notes: d.notes ?? null,
+            },
+          });
+          existingDays.set(d.date, created);
+          result.daysAdded++;
           continue;
         }
-        await tx.ibsDay.create({
-          data: {
-            date: d.date,
-            status: d.status ?? null,
-            sickReason: d.sickReason ?? null,
-            fever: d.fever ?? false,
-            vomiting: d.vomiting ?? false,
-            tookMedication: d.tookMedication ?? false,
-            bloating: d.bloating ?? null,
-            painMax: d.painMax ?? null,
-            notes: d.notes ?? null,
-          },
-        });
-        existingDays.add(d.date);
-        result.daysAdded++;
+        const fill: Record<string, unknown> = {};
+        const pick = (field: 'status' | 'sickReason' | 'bloating' | 'painMax' | 'notes') => {
+          const incoming = d[field];
+          if (incoming === undefined || incoming === null || incoming === '') return;
+          const have = current[field];
+          if (have === null || have === '') fill[field] = incoming;
+          else if (have !== incoming) conflict(d.date, field, have, incoming);
+        };
+        (['status', 'sickReason', 'bloating', 'painMax', 'notes'] as const).forEach(pick);
+        for (const flag of ['fever', 'vomiting', 'tookMedication'] as const) {
+          if (d[flag] === true && !current[flag]) fill[flag] = true;
+        }
+        if (Object.keys(fill).length) {
+          await tx.ibsDay.update({ where: { date: d.date }, data: fill });
+          result.daysMerged++;
+        } else {
+          result.daysSkipped++;
+        }
       }
 
       // 3. Movements
@@ -240,9 +287,13 @@ export async function importJson(buffer: Buffer): Promise<IbsImportResult> {
         result.medicationsAdded = fresh.length;
         result.medicationsDuplicate = duplicates;
       }
+      if (preview) throw new PreviewDone();
     },
     { timeout: 120000, maxWait: 10000 }
   );
+  } catch (e) {
+    if (!(e instanceof PreviewDone)) throw e;
+  }
 
   return result;
 }

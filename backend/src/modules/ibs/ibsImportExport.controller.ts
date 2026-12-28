@@ -18,7 +18,7 @@ export async function handleExport(_req: Request, res: Response, next: NextFunct
 export async function handleImport(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
-    res.json({ success: true, data: await importJson(req.file.buffer) });
+    res.json({ success: true, data: await importJson(req.file.buffer, req.query.preview === 'true') });
   } catch (error) {
     next(error);
   }
