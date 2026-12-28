@@ -23,7 +23,8 @@ import FileUploadIcon from '@mui/icons-material/FileUpload';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import DescriptionIcon from '@mui/icons-material/Description';
 import TableChartIcon from '@mui/icons-material/TableChart';
-import { useGetWorklogsQuery } from '../store/worklogApi';
+import { useImportWorklogMutation } from '../store/worklogApi';
+import type { WorklogImportResult } from '../types/worklog.types';
 
 export interface ExportFilters {
   from?: string;
@@ -32,6 +33,10 @@ export interface ExportFilters {
   priority?: string;
   account?: string;
   noAccount?: boolean;
+  nature?: string;
+  status?: string;
+  achievement?: boolean;
+  incomplete?: boolean;
 }
 
 interface Props {
@@ -42,6 +47,16 @@ interface Props {
 }
 
 type Mode = 'import' | 'export';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const summary = (r: WorklogImportResult) =>
+  `${r.preview ? 'Would import' : 'Imported'} ${plural(r.imported, 'entry', 'entries')}` +
+  (r.achievements ? `, ${plural(r.achievements, 'achievement', 'achievements')}` : '') +
+  (r.undated ? `, ${r.undated} without a date` : '') +
+  `. ${r.duplicates > 0 ? `${r.duplicates} already in the Workbook (skipped${r.merged ? `, ${r.merged} gained a status or achievement` : ''}). ` : ''}` +
+  (r.optionsAdded.accounts + r.optionsAdded.projects + r.optionsAdded.natures + r.optionsAdded.statuses > 0
+    ? `Lists get ${r.optionsAdded.accounts} accounts, ${r.optionsAdded.projects} projects, ${r.optionsAdded.natures} natures, ${r.optionsAdded.statuses} statuses.`
+    : '');
 type ExportFormat = 'xlsx' | 'json' | 'csv';
 
 export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
@@ -55,42 +70,36 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { refetch } = useGetWorklogsQuery({});
+  const [importWorklog] = useImportWorklogMutation();
+  const [preview, setPreview] = useState<WorklogImportResult | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] || null;
     setFile(selected);
     setError(null);
     setResult(null);
+    setPreview(null);
   };
 
-  const handleImport = async () => {
+  // Preview runs the whole import on the server and rolls it back, so the counts are exactly what Import will do
+  const runImport = async (asPreview: boolean) => {
     if (!file) return;
     setLoading(true);
     setError(null);
     setResult(null);
-
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch('/api/v1/worklog/data/import', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Import failed');
-
-      setResult(
-        `Imported ${data.data.imported} worklog ${data.data.imported === 1 ? 'entry' : 'entries'} successfully.` +
-          (data.data.duplicates > 0 ? ` ${data.data.duplicates} already existed and were skipped.` : '')
-      );
-      setFile(null);
-      if (fileRef.current) fileRef.current.value = '';
-      refetch();
+      const r = await importWorklog({ file, preview: asPreview }).unwrap();
+      if (asPreview) {
+        setPreview(r);
+      } else {
+        setPreview(null);
+        setResult(summary(r));
+        setFile(null);
+        if (fileRef.current) fileRef.current.value = '';
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed');
+      const e = err as { data?: { error?: string } };
+      setError(e?.data?.error || (err instanceof Error ? err.message : 'Import failed'));
     } finally {
       setLoading(false);
     }
@@ -112,7 +121,7 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `worklog-export.${exportFormat}`;
+      a.download = `workbook-export.${exportFormat}`;
       a.click();
       URL.revokeObjectURL(url);
 
@@ -128,6 +137,7 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
     setFile(null);
     setError(null);
     setResult(null);
+    setPreview(null);
     onClose();
   };
 
@@ -176,7 +186,7 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
                 onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
                 label="Export format"
               >
-                <MenuItem value="xlsx">Excel (.xlsx) — includes all columns + row colors</MenuItem>
+                <MenuItem value="xlsx">Excel (.xlsx) — the workbook layout plus a Lists sheet</MenuItem>
                 <MenuItem value="json">JSON (.json)</MenuItem>
                 <MenuItem value="csv">CSV (.csv)</MenuItem>
               </Select>
@@ -188,7 +198,7 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
               />
             )}
             <Alert severity="info" sx={{ fontSize: '0.8rem' }}>
-              {hasFilters && onlyFiltered ? 'Exports only the filtered entries' : 'Exports all worklog entries'} with the same column structure as the grid, including row color values.
+              {hasFilters && onlyFiltered ? 'Exports only the filtered entries' : 'Exports all worklog entries'} with the workbook's columns (Status, Month, Week, Achievement included) and the dropdown lists.
             </Alert>
           </Box>
         )}
@@ -234,9 +244,15 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
             </Box>
 
             <Alert severity="info" sx={{ fontSize: '0.8rem' }}>
-              Expected columns: <strong>Date, Nature of Work, Account, Project / Work, Important Tasks / Features, Tools / Technology / Skills, Priority, Remarks, Attachments, Row Color</strong>.
-              Use the Export first to get the correct template.
+              Reads the workbook layout: <strong>Date, Nature of Work, Account, Project/Work, Important Tasks/Features, Tools/Technology/Skills, Remarks, Attachments, Status</strong>
+              {' '}(Month and Week are worked out). <strong>Green rows become achievements</strong>, a <strong>Lists</strong> sheet fills the dropdowns, rows already in the Workbook are skipped, and rows without a date are kept.
+              Use Export to get the same layout back.
             </Alert>
+            {preview && (
+              <Alert severity="success" data-testid="import-preview" sx={{ fontSize: '0.85rem' }}>
+                <strong>Preview, nothing saved yet.</strong> {summary(preview)}
+              </Alert>
+            )}
           </Box>
         )}
 
@@ -247,15 +263,21 @@ export function WorklogImportExportDialog({ open, onClose, filters }: Props) {
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={handleClose}>Close</Button>
         {mode === 'import' ? (
-          <Button
-            variant="contained"
-            onClick={handleImport}
-            disabled={!file || loading}
-            startIcon={loading ? <CircularProgress size={18} /> : <FileUploadIcon />}
-            sx={{ bgcolor: '#7b1fa2', '&:hover': { bgcolor: '#6a1b9a' } }}
-          >
-            Import
-          </Button>
+          <>
+            <Button onClick={() => runImport(true)} disabled={!file || loading} data-testid="import-preview-btn" sx={{ color: '#7b1fa2' }}>
+              Preview
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() => runImport(false)}
+              disabled={!file || loading}
+              data-testid="import-confirm"
+              startIcon={loading ? <CircularProgress size={18} /> : <FileUploadIcon />}
+              sx={{ bgcolor: '#7b1fa2', '&:hover': { bgcolor: '#6a1b9a' } }}
+            >
+              Import
+            </Button>
+          </>
         ) : (
           <Button
             variant="contained"

@@ -20,6 +20,14 @@ export interface TaskRef {
   level: number;
 }
 
+// The Workbook details an item will be logged with when completed: its own, else the nearest item above it that has them
+export interface WorkbookDetails {
+  nature: string | null;
+  account: string | null;
+  project: string | null;
+  tools: string | null;
+}
+
 // An item shown under its parent: a task's sub-tasks, or a sub-task's steps
 export interface TaskChild {
   id: number;
@@ -32,6 +40,11 @@ export interface TaskChild {
   ticketKey: string;
   sortOrder: number;
   parentId: number | null;
+  wlNature: string | null;
+  wlAccount: string | null;
+  wlProject: string | null;
+  wlTools: string | null;
+  wlEffective: WorkbookDetails;
   children?: TaskChild[];
 }
 export interface Task {
@@ -55,6 +68,11 @@ export interface Task {
   parentId: number | null;
   level: number; // 0 task, 1 sub-task, 2 step
   ticketKey: string; // e.g. PER-12, assigned once
+  wlNature: string | null; // Workbook details filled in ahead of time; the rest is asked for on completion
+  wlAccount: string | null;
+  wlProject: string | null;
+  wlTools: string | null;
+  wlEffective: WorkbookDetails;
   children: TaskChild[];
   ancestors: TaskRef[]; // the path above it, top-down (empty for a task)
   createdAt: string;
@@ -94,6 +112,23 @@ export interface UpdateTaskData {
   repeatUnit?: RepeatUnit | null; // null = stop repeating
   repeatEvery?: number;
   repeatDays?: string | null;
+  wlNature?: string | null;
+  wlAccount?: string | null;
+  wlProject?: string | null;
+  wlTools?: string | null;
+  worklog?: CompletionDetails; // with completed: true: what was asked for when ticking it
+}
+
+// The Workbook row a completion creates: what the dialog collected
+export interface CompletionDetails {
+  date?: string;
+  natureOfWork?: string | null;
+  account?: string | null;
+  projectWork?: string | null;
+  toolsTechSkills?: string | null;
+  status?: string | null;
+  remarks?: string | null;
+  achievement?: boolean;
 }
 
 // What updating a task returns. Completing a repeating task also returns the occurrence it just created.

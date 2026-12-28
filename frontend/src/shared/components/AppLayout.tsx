@@ -23,6 +23,8 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import TableChartIcon from '@mui/icons-material/TableChart';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import SavingsIcon from '@mui/icons-material/Savings';
@@ -115,7 +117,10 @@ const modules: ModuleConfig[] = [
     basePath: '/worklog',
     ready: true,
     subItems: [
-      { label: 'Worklog', icon: <TableChartIcon />, path: '/worklog' },
+      { label: 'Workbook', icon: <TableChartIcon />, path: '/worklog' },
+      { label: 'Dashboard', icon: <DashboardIcon />, path: '/worklog/dashboard' },
+      { label: 'Achievements', icon: <EmojiEventsIcon />, path: '/worklog/achievements' },
+      { label: 'Lists', icon: <ListAltIcon />, path: '/worklog/lists' },
     ],
   },
 ];

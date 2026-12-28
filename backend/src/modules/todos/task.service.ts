@@ -2,9 +2,11 @@ import { Prisma } from '@prisma/client';
 import prisma from '../../shared/db/prisma';
 import dayjs from 'dayjs';
 import { toDay, todayDay } from '../../shared/utils/dateText';
+import type { CompletionDetails } from '../worklog/worklog.types';
 import { CreateTaskInput, UpdateTaskInput, TaskQuery, CreateSubTaskInput, UpdateSubTaskInput } from './task.types';
 import { RepeatRule, RepeatUnit, nextDueDate, parseRepeatDays } from './recurrence';
-import { createWorklogFromTask, createWorklogFromSubTask, createWorklogFromStep } from '../worklog/worklog.service';
+import { createWorklogFromTask } from '../worklog/worklog.service';
+import { learnOptions } from '../worklog/worklogOptions.service';
 import { HttpError } from '../../shared/utils/httpError';
 
 // Task > Sub-task > Step: one self-referencing Task table. level 0 = task, 1 = sub-task, 2 = step. A sub-task or step always
@@ -15,7 +17,7 @@ const DEFAULT_PREFIX = 'TSK';
 const MAX_LEVEL = 2;
 const byOrder = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
 
-const parentSelect = { select: { id: true, title: true, ticketKey: true, level: true } };
+const parentSelect = { select: { id: true, title: true, ticketKey: true, level: true, wlNature: true, wlAccount: true, wlProject: true, wlTools: true } };
 
 // The item, its children and its children's children (a task shows sub-tasks, a sub-task shows steps), its list and the
 // two levels of parents above it (for the breadcrumb).
@@ -27,7 +29,16 @@ const taskInclude = {
 
 type TaskTree = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
 
+type WlHolder = { wlNature: string | null; wlAccount: string | null; wlProject: string | null; wlTools: string | null };
+
+// The Workbook details an item will be logged with: its own, else the nearest item above it that has them (nearest first in `chain`)
+function effectiveDetails(chain: (WlHolder | null | undefined)[]) {
+  const pick = (f: keyof WlHolder) => chain.map((t) => t?.[f]?.trim() || null).find(Boolean) ?? null;
+  return { nature: pick('wlNature'), account: pick('wlAccount'), project: pick('wlProject'), tools: pick('wlTools') };
+}
+
 // Replaces the raw `parent` chain with `ancestors`, top-down: [task, sub-task] for a step, [task] for a sub-task, [] for a task.
+// `wlEffective` is what each item (and each child under it) would be logged with, so the UI knows what it still has to ask for.
 function present(task: TaskTree) {
   const { parent, ...rest } = task;
   const ancestors: { id: number; title: string; ticketKey: string; level: number }[] = [];
@@ -35,7 +46,17 @@ function present(task: TaskTree) {
     if (parent.parent) ancestors.push({ id: parent.parent.id, title: parent.parent.title, ticketKey: parent.parent.ticketKey, level: parent.parent.level });
     ancestors.push({ id: parent.id, title: parent.title, ticketKey: parent.ticketKey, level: parent.level });
   }
-  return { ...rest, ancestors };
+  const above = [parent, parent?.parent]; // nearest first
+  return {
+    ...rest,
+    children: rest.children.map((c) => ({
+      ...c,
+      wlEffective: effectiveDetails([c, task, ...above]),
+      children: c.children.map((g) => ({ ...g, wlEffective: effectiveDetails([g, c, task, ...above]) })),
+    })),
+    ancestors,
+    wlEffective: effectiveDetails([task, ...above]),
+  };
 }
 
 // Due dates and the My Day mark are "YYYY-MM-DD" days (see dateText.ts)
@@ -131,6 +152,24 @@ function repeatColumns(unit: RepeatUnit | null, every: number | undefined, days:
   return { repeatUnit: unit, repeatEvery: every ?? 1, repeatDays: unit === 'WEEKLY' ? parseRepeatDays(days)?.join(',') ?? null : null };
 }
 
+// The Workbook details a task can carry (what is still empty is asked for when it is completed). Blank text means empty.
+const WL_FIELDS = ['wlNature', 'wlAccount', 'wlProject', 'wlTools'] as const;
+type WlInput = Partial<Record<(typeof WL_FIELDS)[number], string | null>>;
+const clean = (v: string | null | undefined) => v?.trim() || null;
+
+function wlColumns(data: WlInput) {
+  const out: Record<string, string | null> = {};
+  for (const f of WL_FIELDS) if (data[f] !== undefined) out[f] = clean(data[f]);
+  return out;
+}
+
+// A nature, account or project typed in without being on the lists yet is added to them
+async function learnWorkbookDetails(d: WlInput) {
+  if (d.wlNature || d.wlAccount || d.wlProject) {
+    await learnOptions(prisma, { natureOfWork: d.wlNature, account: d.wlAccount, projectWork: d.wlProject });
+  }
+}
+
 export async function createTask(data: CreateTaskInput) {
   const parent = data.parentId ? await prisma.task.findUnique({ where: { id: data.parentId } }) : null;
   if (data.parentId && !parent) throw HttpError.notFound('Parent task not found');
@@ -160,11 +199,13 @@ export async function createTask(data: CreateTaskInput) {
         level: parent ? parent.level + 1 : 0,
         ticketKey,
         sortOrder,
+        ...wlColumns(data),
         ...repeatColumns(data.repeatUnit ?? null, data.repeatEvery, data.repeatDays),
       },
     });
     return created.id;
   });
+  await learnWorkbookDetails(data);
   return getTaskById(id);
 }
 
@@ -204,6 +245,15 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
   if (data.important !== undefined) updateData.important = data.important;
   if (data.priority !== undefined) updateData.priority = data.priority;
   if (data.sortOrder !== undefined) updateData.sortOrder = data.sortOrder;
+  Object.assign(updateData, wlColumns(data));
+
+  // Completing with details: what was asked for in the dialog is remembered on the task (so a repeating task's next
+  // occurrence already has it). Blank answers never wipe what the task carried.
+  const done = data.worklog;
+  if (data.completed === true && done) {
+    const answers: WlInput = { wlNature: done.natureOfWork, wlAccount: done.account, wlProject: done.projectWork, wlTools: done.toolsTechSkills };
+    for (const f of WL_FIELDS) if (clean(answers[f])) updateData[f] = clean(answers[f]);
+  }
 
   // A sub-task or step always lives in its parent's list; moving a task moves everything under it.
   const movesList = data.listId !== undefined && data.listId !== existing.listId;
@@ -285,6 +335,10 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
           priority: (updateData.priority as string | undefined) ?? existing.priority,
           sortOrder: existing.sortOrder,
           dueDate: nextDue,
+          wlNature: ((updateData.wlNature as string | null | undefined) !== undefined ? (updateData.wlNature as string | null) : existing.wlNature),
+          wlAccount: ((updateData.wlAccount as string | null | undefined) !== undefined ? (updateData.wlAccount as string | null) : existing.wlAccount),
+          wlProject: ((updateData.wlProject as string | null | undefined) !== undefined ? (updateData.wlProject as string | null) : existing.wlProject),
+          wlTools: ((updateData.wlTools as string | null | undefined) !== undefined ? (updateData.wlTools as string | null) : existing.wlTools),
           repeatUnit: rule.unit,
           repeatEvery: rule.every,
           repeatDays: rule.days ? rule.days.join(',') : null,
@@ -321,7 +375,12 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
 
   const task = (await getTaskById(id)) as NonNullable<Awaited<ReturnType<typeof getTaskById>>>;
 
-  if (completingNow) await logWorklog(task);
+  await learnWorkbookDetails({
+    wlNature: updateData.wlNature as string | null | undefined,
+    wlAccount: updateData.wlAccount as string | null | undefined,
+    wlProject: updateData.wlProject as string | null | undefined,
+  });
+  if (completingNow) await logWorklog(task, done);
   for (const childId of closedChildIds) {
     const child = await getTaskById(childId);
     if (child) await logWorklog(child);
@@ -332,32 +391,42 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
 }
 
 // One Worklog entry per completed item, whatever its level. The guard on sourceType + sourceId keeps a reopened and
-// re-completed item from being logged twice.
-async function logWorklog(task: NonNullable<Awaited<ReturnType<typeof getTaskById>>>) {
+// re-completed item from being logged twice. Nature, account, project and tools come from the item itself, else from the
+// nearest task above it that has them; `details` (the completion dialog) adds the day, status, remarks and achievement.
+async function logWorklog(task: NonNullable<Awaited<ReturnType<typeof getTaskById>>>, details?: CompletionDetails) {
   const sourceType = task.level === 0 ? 'TASK' : task.level === 1 ? 'SUBTASK' : 'STEP';
   const already = await prisma.worklogEntry.findFirst({ where: { sourceType, sourceId: task.id } });
   if (already) return;
-  const completedAt = new Date();
-  if (task.level === 0) {
-    await createWorklogFromTask({ taskId: task.id, taskTitle: task.title, priority: task.priority, completedAt });
-  } else if (task.level === 1) {
-    await createWorklogFromSubTask({
-      subTaskId: task.id,
-      subTaskTitle: task.title,
-      parentTaskTitle: task.ancestors[0]?.title ?? '',
-      priority: task.priority,
-      completedAt,
-    });
-  } else {
-    await createWorklogFromStep({
-      stepId: task.id,
-      stepTitle: task.title,
-      parentTaskTitle: task.ancestors[0]?.title ?? '',
-      subTaskTitle: task.ancestors[1]?.title ?? '',
-      priority: task.priority,
-      completedAt,
-    });
-  }
+
+  const above = await prisma.task.findMany({
+    where: { id: { in: task.ancestors.map((a) => a.id) } },
+    select: { id: true, wlNature: true, wlAccount: true, wlProject: true, wlTools: true },
+  });
+  const chain = [task, ...task.ancestors.map((a) => above.find((t) => t.id === a.id)).reverse()]; // nearest first
+  const pick = (f: (typeof WL_FIELDS)[number]) => chain.map((t) => clean(t?.[f])).find(Boolean) ?? null;
+
+  // Until a project is chosen, a sub-task is logged under its parent's title and a step under "parent > sub-task"
+  const derivedProject =
+    task.level === 0 ? null : task.level === 1 ? task.ancestors[0]?.title ?? '' : `${task.ancestors[0]?.title ?? ''} > ${task.ancestors[1]?.title ?? ''}`;
+
+  await createWorklogFromTask({
+    sourceType,
+    sourceId: task.id,
+    title: task.title,
+    derivedProject,
+    priority: task.priority,
+    completedAt: new Date(),
+    details: {
+      date: details?.date,
+      status: details?.status,
+      remarks: details?.remarks,
+      achievement: details?.achievement,
+      natureOfWork: pick('wlNature'),
+      account: pick('wlAccount'),
+      projectWork: pick('wlProject'),
+      toolsTechSkills: pick('wlTools'),
+    },
+  });
 }
 
 // Deleting an item deletes everything under it (sub-tasks, steps)

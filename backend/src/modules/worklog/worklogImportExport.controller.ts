@@ -16,6 +16,10 @@ export async function handleExport(req: Request, res: Response, next: NextFuncti
       priority,
       account: str(req.query.account),
       noAccount: req.query.noAccount === 'true',
+      nature: str(req.query.nature),
+      status: str(req.query.status),
+      achievement: req.query.achievement === 'true',
+      incomplete: req.query.incomplete === 'true',
     };
     for (const d of [filter.from, filter.to]) {
       if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
@@ -27,7 +31,7 @@ export async function handleExport(req: Request, res: Response, next: NextFuncti
       case 'xlsx': {
         const buffer = await exportToExcel(filter);
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', 'attachment; filename=worklog-export.xlsx');
+        res.setHeader('Content-Disposition', 'attachment; filename=workbook-export.xlsx');
         res.send(buffer);
         break;
       }
@@ -72,7 +76,7 @@ export async function handleImport(req: Request, res: Response, next: NextFuncti
       return res.status(400).json({ success: false, error: 'Unsupported format. Use Excel (.xlsx), JSON, or CSV.' });
     }
 
-    const result = await importWorklog(req.file.buffer, format);
+    const result = await importWorklog(req.file.buffer, format, req.query.preview === 'true');
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

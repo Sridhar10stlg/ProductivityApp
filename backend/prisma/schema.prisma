@@ -156,6 +156,11 @@ model Task {
   children      Task[]    @relation("TaskTree")
   level         Int       @default(0)
   ticketKey     String    @unique // e.g. PER-12, assigned once
+  // Workbook details filled in ahead of time; what is still empty is asked for when the item is completed
+  wlNature      String?
+  wlAccount     String?
+  wlProject     String?
+  wlTools       String?
 
   @@index([parentId])
   @@index([listId])
@@ -168,7 +173,7 @@ model Task {
 
 model WorklogEntry {
   id                     Int      @id @default(autoincrement())
-  date                   String // "YYYY-MM-DD"
+  date                   String? // "YYYY-MM-DD"; null for old rows that never had a day (imported from a workbook)
   natureOfWork           String?
   account                String?
   projectWork            String?
@@ -177,13 +182,31 @@ model WorklogEntry {
   remarks                String?
   attachments            String?
   priority               String   @default("NONE") // NONE, LOW, MEDIUM, HIGH
-  rowColor               String? // null | "gold" | "green" | "red"
+  rowColor               String? // null | "gold" | "red" (green became `achievement` on 2026-12-29)
+  status                 String? // one of the Status options (Completed, In Progress, ...)
+  achievement            Boolean  @default(false) // a highlight of the work, shown on a green row and on the Achievements page
   sourceType             String   @default("TASK") // TASK, SUBTASK, STEP or MANUAL
   sourceId               Int? // id of the Task (any level: TASK, SUBTASK or STEP)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
   @@index([date])
+}
+
+// The dropdown lists of the workbook: Nature of Work, Account, Status and the Projects of each account.
+// Entries and tasks keep the chosen text itself, so removing an option never changes existing rows.
+model WorklogOption {
+  id        Int             @id @default(autoincrement())
+  kind      String // NATURE, ACCOUNT, STATUS or PROJECT
+  value     String
+  parentId  Int? // PROJECT only: the ACCOUNT option it belongs to
+  parent    WorklogOption?  @relation("OptionTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  WorklogOption[] @relation("OptionTree")
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+
+  @@index([kind])
+  @@index([parentId])
 }
 
 // ─── Streaks Module ──────────────────────────────────

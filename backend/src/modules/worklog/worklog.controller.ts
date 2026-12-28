@@ -1,12 +1,22 @@
 import { Request, Response } from 'express';
 import * as service from './worklog.service';
-import { createWorklogSchema, updateWorklogSchema, worklogQuerySchema } from './worklog.types';
+import { createWorklogSchema, dashboardQuerySchema, searchQuerySchema, updateWorklogSchema, worklogQuerySchema } from './worklog.types';
 import { parseId } from '../../shared/utils/params';
 
 export async function list(req: Request, res: Response) {
   const query = worklogQuerySchema.parse(req.query);
   const entries = await service.getWorklogs(query);
   res.json({ success: true, data: entries });
+}
+
+export async function search(req: Request, res: Response) {
+  const { q, limit } = searchQuerySchema.parse(req.query);
+  res.json({ success: true, data: await service.searchWorklogs(q, limit) });
+}
+
+export async function dashboard(req: Request, res: Response) {
+  const { month, account } = dashboardQuerySchema.parse(req.query);
+  res.json({ success: true, data: await service.getDashboard(month, account) });
 }
 
 export async function getById(req: Request, res: Response) {

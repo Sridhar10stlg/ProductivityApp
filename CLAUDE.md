@@ -109,17 +109,22 @@ Enter on a full id opens it, and `/todos?task=PER-15` is a deep link handled in 
 - This module renders its own sidebar; `AppLayout` hides the global drawer on `/todos`
 - `todoUiSlice` holds the selected view/list/task (the only non-RTK-Query client state)
 
-### Worklog (`/worklog`)
-Editable Excel-like grid with per-row priority and color coding.
-- Backend: `backend/src/modules/worklog/` (worklog.*, worklogImportExport.*)
-- Frontend: `frontend/src/modules/worklog/`
-- DB model: `WorklogEntry`
+### Worklog / Workbook (`/worklog`)
+The Excel-like work log, modelled on the user's `My_WorkBook.xlsx`. Pages: Workbook (grid), Dashboard, Achievements, Lists; every page has the search box of the whole log (`GET /worklog/search`, every word must match in any column; on the grid page the same box filters the grid).
+- Backend: `backend/src/modules/worklog/` (worklog.*, `worklog.engine.ts` pure rules and dashboard numbers, `worklogOptions.*` dropdown lists, worklogImportExport.*)
+- Frontend: `frontend/src/modules/worklog/` (`components/WorkbookFields.tsx` holds the shared dropdown fields used by the grid, the To-Do completion dialog and the task panel)
+- DB models: `WorklogEntry` (`date` may be null; `status`; `achievement`; `rowColor` is gold/red only), `WorklogOption` (kind NATURE, ACCOUNT, STATUS or PROJECT; a project's `parentId` is its account)
+- **Derived on read, never stored:** `month` ("2026-05"), ISO `week`, and `missing` (which of nature, account, project, status are empty).
+- **Dropdown lists:** `/worklog/options` (GET lists with usage counts and tool suggestions; POST/PUT/DELETE). Entries and tasks store the chosen *text*, so removing an option changes no row and renaming one rewrites the rows and tasks that used it. Saving an entry or task with a value that is not on a list adds it (`learnOptions`, a project goes under its account). Defaults (statuses, natures) are created lazily; accounts and projects come from your data or the import.
+- **Achievements** are the green rows of the workbook (`achievement` flag, shown green, trophy toggle, Achievements page, Dashboard).
+- **Dashboard** (`GET /worklog/dashboard?month=&account=`): KPIs, by month (18 months, account filter only), nature, account, status, weekday, 53-week heatmap, top projects and tools, latest achievements and entries.
+- **Import / export:** the importer reads the workbook layout by header names (any case or punctuation), the `Lists` sheet, and **green row fills** (`shared/utils/xlsxFills.ts` reads the fills from the xlsx XML because SheetJS community edition does not expose them); Excel dates are read as day numbers, rows without a date are kept, empty rows skipped, `?preview=true` runs it all in a transaction and rolls back. Rows already there are skipped (count based), but gain a status or the achievement mark from the file. Export writes the same layout plus a Lists sheet.
 
 **Task → Worklog automation:** completing a task, sub-task or step auto-creates a `WorklogEntry`
 (`task.service.ts`, in `updateTask`; `sourceType` TASK, SUBTASK or STEP, all keyed by the task id). Duplicates are prevented by looking
 up an existing entry with the same `sourceType` + `sourceId` before inserting, so re-completing
-a reopened task does not add a second row. Sub-task and step completions carry the parent task title
-into `projectWork`. If you touch task completion, preserve that guard. `PUT /tasks/:id` with `completed: true, completeChildren: true` also completes every open item under it (each logged once); the UI asks first (`useCompleteItem`).
+a reopened task does not add a second row. Until a project is chosen, a sub-task is logged under its parent's title and a step under "parent > sub-task". If you touch task completion, preserve that guard. `PUT /tasks/:id` with `completed: true, completeChildren: true` also completes every open item under it (each logged once); the UI asks first (`useCompleteItem`).
+**Workbook details on tasks:** a task carries optional `wlNature`, `wlAccount`, `wlProject`, `wlTools`; the task response adds `wlEffective` (its own, else the nearest item above it that has them). The row is logged with those. `useCompleteItem` opens the "Log to Workbook" dialog when nature, account or project are still unknown (skippable; "don't ask again" is `localStorage` `worklog.askOnComplete`, switch on the Lists page); the answers go in `PUT /tasks/:id { completed: true, worklog: {...} }`, are remembered on the task (so a repeating task's next occurrence has them) and children closed with it inherit them. Bulk complete does not ask.
 
 ### Daily Streaks (`/streaks`)
 Habit tracker driven by the `sridhar_habit_tracker.xlsx` workbook (daily grid, weekly
@@ -204,7 +209,8 @@ Microsoft To-Do print exports was retired on 2026-12-23; a `.pdf` upload is refu
 | `/api/v1/lists` | Task lists (CRUD) |
 | `/api/v1/tasks` | Tasks + `/stats` + `/:taskId/subtasks` (legacy wrappers over `parentId`) |
 | `/api/v1/tasks/data` | To-Do import/export (mounted before `/tasks`) |
-| `/api/v1/worklog` | Worklog entries (CRUD) |
+| `/api/v1/worklog` | Worklog entries (CRUD) + `/search`, `/dashboard` |
+| `/api/v1/worklog/options` | Dropdown lists (mounted before `/worklog`) |
 | `/api/v1/worklog/data` | Worklog import/export (mounted before `/worklog`) |
 | `/api/v1/streaks` | Habit config (`/config`, `/settings`, `/habits`), daily log (`/days`), `/summary`, `/weekly` |
 | `/api/v1/streaks/leetcode` | LeetCode log (CRUD + stats; mounted before `/streaks`) |

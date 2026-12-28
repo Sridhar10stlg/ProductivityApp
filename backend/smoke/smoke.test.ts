@@ -835,3 +835,104 @@ test('finance: repeating transactions are written as ordinary transactions, back
   assert.equal((await del(`/recurring-transactions/${daily.data.id}`)).status, 404);
   assert.ok((await get('/recurring-transactions')).data.some((r: { id: number }) => r.id === rent.data.id));
 });
+
+test('workbook: dropdown lists, status and achievements, search, dashboard, task completion details and import preview', async () => {
+  // lists: defaults, add, duplicates in any case refused, projects belong to an account
+  const lists0 = (await get('/worklog/options')).data;
+  assert.ok(lists0.natures.some((n: { value: string }) => n.value === 'Delivery'));
+  assert.ok(lists0.statuses.some((n: { value: string }) => n.value === 'Completed'));
+  const acme = await post('/worklog/options', { kind: 'ACCOUNT', value: 'Acme' });
+  assert.equal(acme.status, 201);
+  assert.equal((await post('/worklog/options', { kind: 'ACCOUNT', value: ' acme ' })).status, 409);
+  assert.equal((await post('/worklog/options', { kind: 'PROJECT', value: 'Portal' })).status, 400, 'a project needs an account');
+  const portal = await post('/worklog/options', { kind: 'PROJECT', value: 'Portal', parentId: acme.data.id });
+  assert.equal(portal.status, 201);
+
+  // an entry: no day, a status, an achievement; month and week are derived; a value typed in joins the lists
+  const dated = await post('/worklog', { date: '2026-05-18', account: 'Acme', projectWork: 'Portal', natureOfWork: 'Delivery', status: 'Completed', importantTasksFeatures: 'Built the wbsearch report', toolsTechSkills: 'Python, SQL', achievement: true });
+  assert.equal(dated.status, 201);
+  const undated = await post('/worklog', { date: null, account: 'NewCo', importantTasksFeatures: 'old wbsearch row' });
+  assert.equal(undated.status, 201);
+  const all = (await get('/worklog')).data as { id: number; month: string | null; week: number | null; missing: string[]; date: string | null }[];
+  const d = all.find((e) => e.id === dated.data.id)!;
+  assert.equal(d.month, '2026-05');
+  assert.equal(d.week, 21);
+  assert.deepEqual(d.missing, []);
+  const u = all.find((e) => e.id === undated.data.id)!;
+  assert.equal(u.date, null);
+  assert.equal(u.month, null);
+  assert.ok(u.missing.includes('Nature of Work'));
+  assert.ok((await get('/worklog/options')).data.accounts.some((a: { value: string }) => a.value === 'NewCo'), 'typed account joined the list');
+
+  // search: every word must match, any column, undated rows too
+  const found = (await get('/worklog/search?q=wbsearch')).data;
+  assert.equal(found.total, 2);
+  assert.equal((await get('/worklog/search?q=wbsearch python')).data.total, 1);
+  assert.equal((await get('/worklog/search?q=wbsearch nomatchword')).data.total, 0);
+
+  // dashboard
+  const dash = (await get('/worklog/dashboard?account=Acme')).data;
+  assert.equal(dash.totals.entries, 1);
+  assert.equal(dash.totals.achievements, 1);
+  assert.deepEqual(dash.byTool.map((t: { name: string }) => t.name).sort(), ['Python', 'SQL']);
+  assert.equal(dash.byMonth.length, 18);
+
+  // renaming an account follows the rows and the To-Do tasks that carry it
+  const task = await post('/tasks', { title: 'Workbook task', wlAccount: 'Acme', wlProject: 'Portal', wlNature: 'Delivery', wlTools: 'Go' });
+  assert.equal(task.data.wlEffective.account, 'Acme');
+  const sub = await post('/tasks', { title: 'Workbook sub', parentId: task.data.id });
+  assert.equal(sub.data.wlEffective.project, 'Portal', 'a sub-task inherits the task\'s details');
+  assert.equal((await put(`/worklog/options/${acme.data.id}`, { value: 'Acme Inc' })).status, 200);
+  assert.equal((await get(`/worklog/${dated.data.id}`)).data.account, 'Acme Inc');
+  assert.equal((await get(`/tasks/${task.data.id}`)).data.wlAccount, 'Acme Inc');
+  assert.equal((await get('/worklog/options')).data.accounts.find((a: { value: string }) => a.value === 'Acme Inc').projects[0].value, 'Portal');
+
+  // completing a sub-task logs it with the inherited details; completing a task with answers stores them on the task
+  assert.equal((await put(`/tasks/${sub.data.id}`, { completed: true })).status, 200);
+  const subRow = (await get('/worklog')).data.find((e: { sourceId: number; sourceType: string }) => e.sourceType === 'SUBTASK' && e.sourceId === sub.data.id);
+  assert.equal(subRow.account, 'Acme Inc');
+  assert.equal(subRow.projectWork, 'Portal');
+  assert.equal(subRow.toolsTechSkills, 'Go');
+  assert.equal(subRow.status, 'Completed');
+  const bare = await post('/tasks', { title: 'Bare task' });
+  assert.equal((await put(`/tasks/${bare.data.id}`, { completed: true, worklog: { natureOfWork: 'Solutioning', account: 'Acme Inc', projectWork: 'Portal', status: 'In Progress', remarks: 'half done', achievement: true } })).status, 200);
+  const bareRow = (await get('/worklog')).data.find((e: { sourceId: number; sourceType: string }) => e.sourceType === 'TASK' && e.sourceId === bare.data.id);
+  assert.deepEqual([bareRow.natureOfWork, bareRow.account, bareRow.projectWork, bareRow.status, bareRow.remarks, bareRow.achievement], ['Solutioning', 'Acme Inc', 'Portal', 'In Progress', 'half done', true]);
+  assert.equal((await get(`/tasks/${bare.data.id}`)).data.wlNature, 'Solutioning');
+
+  // import: preview rolls back; the real import adds rows, lists and an achievement; re-importing adds nothing
+  const payload = JSON.stringify({
+    worklog: [
+      { Date: '2026-03-02', 'Nature of Work': 'Delivery', Account: 'Zeta', 'Project/Work': 'Zeta Core', 'Important Tasks/Features': 'imported wbrow one', Status: 'Pending', Achievement: 'Yes' },
+      { Date: '', 'Important Tasks/Features': 'imported wbrow two' },
+    ],
+    lists: { natures: [], accounts: ['Zeta'], statuses: [], projects: { Zeta: ['Zeta Core', 'Zeta Extra'] } },
+  });
+  const upload = async (query: string) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([payload], { type: 'application/json' }), 'wb.json');
+    const res = await fetch(`${BASE}/worklog/data/import${query}`, { method: 'POST', body: fd });
+    return (await res.json()).data;
+  };
+  const pv = await upload('?preview=true');
+  assert.deepEqual([pv.imported, pv.undated, pv.achievements, pv.preview], [2, 1, 1, true]);
+  assert.equal((await get('/worklog/search?q=wbrow')).data.total, 0, 'preview saved nothing');
+  assert.equal((await get('/worklog/options')).data.accounts.some((a: { value: string }) => a.value === 'Zeta'), false, 'preview added no list items');
+  const real = await upload('');
+  assert.deepEqual([real.imported, real.undated, real.achievements, real.preview], [2, 1, 1, false]);
+  assert.equal((await get('/worklog/search?q=wbrow')).data.total, 2);
+  const zeta = (await get('/worklog/options')).data.accounts.find((a: { value: string }) => a.value === 'Zeta');
+  assert.deepEqual(zeta.projects.map((p: { value: string }) => p.value), ['Zeta Core', 'Zeta Extra']);
+  const again = await upload('');
+  assert.deepEqual([again.imported, again.duplicates], [0, 2]);
+
+  // export carries Status, Month, Week, Achievement and a Lists sheet
+  const xl = await fetch(`${BASE}/worklog/data/export?format=json&achievement=true`);
+  const exported = JSON.parse(await xl.text());
+  assert.ok(exported.worklog.length >= 2 && exported.worklog.every((r: { Achievement: string }) => r.Achievement === 'Yes'));
+  assert.ok(exported.lists.accounts.includes('Zeta'));
+
+  // removing a list item leaves the rows alone
+  assert.equal((await del(`/worklog/options/${zeta.id}`)).status, 200);
+  assert.equal((await get('/worklog/search?q=wbrow')).data.total, 2);
+});

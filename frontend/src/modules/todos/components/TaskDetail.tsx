@@ -24,6 +24,7 @@ import { useUpdateTaskMutation, useDeleteTaskMutation, useCreateTaskMutation, us
 import { ChildItem } from './ChildItem';
 import { RepeatControl } from './RepeatControl';
 import { TaskBreadcrumb } from './TaskBreadcrumb';
+import { WorkbookDetailsSection } from './WorkbookDetailsSection';
 import { LEVEL_NAME } from './TicketTag';
 import type { Task, Priority } from '../types/todo.types';
 
@@ -218,6 +219,13 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
 
         {/* Repeat: tasks only */}
         {task.level === 0 && <RepeatControl task={task} />}
+
+        <Divider />
+
+        {/* The Workbook row this becomes when completed */}
+        <WorkbookDetailsSection key={task.id} task={task} />
+
+        <Divider />
 
         {/* Priority */}
         <TextField

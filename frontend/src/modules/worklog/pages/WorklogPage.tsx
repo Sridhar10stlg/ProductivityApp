@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Box,
   Table,
@@ -22,16 +23,19 @@ import {
   CircularProgress,
   Alert,
   Popover,
-  InputAdornment,
 } from '@mui/material';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import PaletteIcon from '@mui/icons-material/Palette';
-import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import BarChartIcon from '@mui/icons-material/BarChart';
+import { WorklogPageHeader } from '../components/WorklogPageHeader';
+import { ComboField, ToolsField, statusColor, useWorkbookLists } from '../components/WorkbookFields';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import dayjs from 'dayjs';
 import {
@@ -56,34 +60,41 @@ const PRIORITY_COLORS: Record<Priority, 'default' | 'info' | 'warning' | 'error'
 
 const ROW_BG: Record<RowColor, string> = {
   gold: '#fff8e1',
-  green: '#e8f5e9',
   red: '#fce4ec',
 };
 
 const ROW_BG_HOVER: Record<RowColor, string> = {
   gold: '#fff3cd',
-  green: '#c8e6c9',
   red: '#f8bbd0',
 };
+
+// An achievement is a green row (the green rows of the original workbook)
+const ACHIEVEMENT_BG = '#dcefd5';
+const ACHIEVEMENT_BG_HOVER = '#c8e6c9';
 
 const COLOR_OPTIONS: { value: RowColor | null; label: string; bg: string; border: string }[] = [
   { value: null, label: 'None', bg: '#f5f5f5', border: '#bdbdbd' },
   { value: 'gold', label: 'Gold', bg: '#ffd54f', border: '#f9a825' },
-  { value: 'green', label: 'Green', bg: '#66bb6a', border: '#2e7d32' },
   { value: 'red', label: 'Red', bg: '#ef5350', border: '#b71c1c' },
 ];
 
-const COLUMNS: { key: keyof WorklogEntry | 'rowColor' | 'actions'; label: string; width: number }[] = [
+type ColumnKey = keyof WorklogEntry | 'rowColor' | 'actions' | 'trophy';
+
+const COLUMNS: { key: ColumnKey; label: string; width: number }[] = [
+  { key: 'trophy', label: '', width: 44 },
   { key: 'rowColor', label: '', width: 40 },
   { key: 'date', label: 'Date', width: 130 },
-  { key: 'natureOfWork', label: 'Nature of Work', width: 160 },
+  { key: 'natureOfWork', label: 'Nature of Work', width: 150 },
   { key: 'account', label: 'Account', width: 130 },
-  { key: 'projectWork', label: 'Project / Work', width: 160 },
-  { key: 'importantTasksFeatures', label: 'Important Tasks / Features', width: 220 },
+  { key: 'projectWork', label: 'Project / Work', width: 170 },
+  { key: 'importantTasksFeatures', label: 'Important Tasks / Features', width: 240 },
   { key: 'toolsTechSkills', label: 'Tools / Technology / Skills', width: 200 },
-  { key: 'priority', label: 'Priority', width: 120 },
-  { key: 'remarks', label: 'Remarks', width: 180 },
-  { key: 'attachments', label: 'Attachments', width: 180 },
+  { key: 'remarks', label: 'Remarks', width: 200 },
+  { key: 'attachments', label: 'Attachments', width: 160 },
+  { key: 'status', label: 'Status', width: 130 },
+  { key: 'month', label: 'Month', width: 84 },
+  { key: 'week', label: 'Week', width: 64 },
+  { key: 'priority', label: 'Priority', width: 110 },
   { key: 'actions', label: '', width: 84 },
 ];
 
@@ -159,15 +170,34 @@ function ColorCell({ rowId, current, onSave }: ColorCellProps) {
 
 // ─── Editable Cell ───────────────────────────────────
 
+// The tools cell while editing: chips with free typing, saved when the cell loses focus
+function ToolsFieldInGrid({ value, suggestions, onDone }: { value: string | null; suggestions: string[]; onDone: (value: string | null, changed: boolean) => void }) {
+  const [draft, setDraft] = useState<string | null>(value);
+  return (
+    <Box onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onDone(draft, draft !== value); }}>
+      <ToolsField value={draft} suggestions={suggestions} onChange={setDraft} variant="standard" autoFocus />
+    </Box>
+  );
+}
+
+type Lists = ReturnType<typeof useWorkbookLists>;
+
 interface EditableCellProps {
   row: WorklogEntry;
   field: keyof WorklogEntry;
   isEditing: boolean;
+  lists: Lists;
   onStartEdit: (rowId: number, field: string) => void;
   onSave: (id: number, data: UpdateWorklogData) => void;
 }
 
-function EditableCell({ row, field, isEditing, onStartEdit, onSave }: EditableCellProps) {
+const emptyText = (
+  <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.disabled', fontStyle: 'italic' }}>
+    Click to edit
+  </Typography>
+);
+
+function EditableCell({ row, field, isEditing, lists, onStartEdit, onSave }: EditableCellProps) {
   const rawValue = row[field];
   const value = rawValue !== null && rawValue !== undefined ? String(rawValue) : '';
   const inputRef = useRef<HTMLInputElement>(null);
@@ -191,21 +221,28 @@ function EditableCell({ row, field, isEditing, onStartEdit, onSave }: EditableCe
     [onStartEdit]
   );
 
+  // Month and week are worked out from the date
+  if (field === 'month') {
+    return <Typography variant="body2" sx={{ fontSize: '0.8rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>{row.month ? dayjs(`${row.month}-01`).format('MMM YYYY') : ''}</Typography>;
+  }
+  if (field === 'week') {
+    return <Typography variant="body2" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>{row.week ?? ''}</Typography>;
+  }
+
   if (field === 'date') {
     if (isEditing) {
       return (
         <TextField
           type="date"
-          defaultValue={dayjs(value).format('YYYY-MM-DD')}
+          defaultValue={row.date ?? ''}
           size="small"
           variant="standard"
           autoFocus
           inputRef={inputRef}
           onBlur={(e) => {
-            const newVal = e.target.value || null;
-            if (newVal && newVal !== dayjs(value).format('YYYY-MM-DD')) {
-              onSave(row.id, { date: newVal });
-            }
+            const newVal = e.target.value || null; // clearing the box leaves the row without a day
+            if (newVal !== row.date) onSave(row.id, { date: newVal });
+            else onStartEdit(-1, '');
           }}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           sx={{ width: '100%', '& input': { fontSize: '0.8rem' } }}
@@ -215,11 +252,55 @@ function EditableCell({ row, field, isEditing, onStartEdit, onSave }: EditableCe
     return (
       <Typography
         variant="body2"
-        sx={{ cursor: 'pointer', fontSize: '0.8rem', whiteSpace: 'nowrap' }}
+        sx={{ cursor: 'pointer', fontSize: '0.8rem', whiteSpace: 'nowrap', color: row.date ? 'text.primary' : 'text.disabled', fontStyle: row.date ? 'normal' : 'italic' }}
         onClick={() => onStartEdit(row.id, field)}
       >
-        {dayjs(value).format('DD MMM YYYY')}
+        {row.date ? dayjs(row.date).format('DD MMM YYYY') : 'No date'}
       </Typography>
+    );
+  }
+
+  // Dropdown columns: pick from the list, or type something new (it joins the list)
+  if (field === 'natureOfWork' || field === 'account' || field === 'projectWork' || field === 'status') {
+    const options =
+      field === 'natureOfWork' ? lists.natures : field === 'account' ? lists.accounts : field === 'status' ? lists.statuses : lists.projectsFor(row.account);
+    if (isEditing) {
+      return (
+        <ComboField
+          value={row[field]}
+          options={options}
+          variant="standard"
+          autoFocus
+          openOnFocus
+          testId={`cell-${field}`}
+          onChange={(v) => onSave(row.id, { [field]: v } as UpdateWorklogData)}
+          onClose={() => onStartEdit(-1, '')}
+        />
+      );
+    }
+    return (
+      <Box sx={{ cursor: 'pointer', minHeight: 24, display: 'flex', alignItems: 'center' }} onClick={() => onStartEdit(row.id, field)}>
+        {field === 'status' && row.status ? (
+          <Chip label={row.status} size="small" color={statusColor(row.status)} variant="outlined" sx={{ fontSize: '0.7rem', height: 22 }} />
+        ) : value ? (
+          <Typography variant="body2" sx={{ fontSize: '0.8rem', wordBreak: 'break-word' }}>{value}</Typography>
+        ) : (
+          emptyText
+        )}
+      </Box>
+    );
+  }
+
+  if (field === 'toolsTechSkills') {
+    if (isEditing) {
+      return (
+        <ToolsFieldInGrid value={row.toolsTechSkills} suggestions={lists.tools} onDone={(v, changed) => (changed ? onSave(row.id, { toolsTechSkills: v }) : onStartEdit(-1, ''))} />
+      );
+    }
+    return (
+      <Box sx={{ cursor: 'pointer', minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: 0.4, alignItems: 'center' }} onClick={() => onStartEdit(row.id, field)}>
+        {value ? value.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).map((t, i) => <Chip key={`${t}-${i}`} label={t} size="small" sx={{ height: 20, fontSize: '0.7rem' }} />) : emptyText}
+      </Box>
     );
   }
 
@@ -336,36 +417,179 @@ export function rollUp(rows: WorklogEntry[], period: Period): { key: string; lab
   const labelOf = (key: string) =>
     period === 'month' ? dayjs(key).format('MMM YYYY') : period === 'week' ? `Week of ${dayjs(key).format('D MMM')}` : dayjs(key).format('ddd D MMM');
   const counts = new Map<string, number>();
-  for (const r of rows) counts.set(keyOf(r.date), (counts.get(keyOf(r.date)) ?? 0) + 1);
+  for (const r of rows) {
+    if (!r.date) continue; // rows without a day belong to no period
+    counts.set(keyOf(r.date), (counts.get(keyOf(r.date)) ?? 0) + 1);
+  }
   return [...counts.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([key, count]) => ({ key, label: labelOf(key), count }));
 }
 
+interface WorklogRowProps {
+  row: WorklogEntry;
+  editingField: string | null; // the column being edited in this row, if any
+  flash: boolean;
+  lists: Lists;
+  onStartEdit: (rowId: number, field: string) => void;
+  onSave: (id: number, data: UpdateWorklogData) => void;
+  onDelete: (row: WorklogEntry) => void;
+}
+
+// One grid row. Memoised: with hundreds of rows, an edit in one must not redraw the others.
+const WorklogRow = React.memo(function WorklogRow({ row, editingField, flash, lists, onStartEdit, onSave, onDelete }: WorklogRowProps) {
+      const color = row.rowColor as RowColor | null;
+      const baseBg = row.achievement ? ACHIEVEMENT_BG : color ? ROW_BG[color] : 'background.paper';
+      const hoverBg = row.achievement ? ACHIEVEMENT_BG_HOVER : color ? ROW_BG_HOVER[color] : '#f3e5f5';
+
+      return (
+        <TableRow
+          key={row.id}
+          id={`wl-row-${row.id}`}
+          data-achievement={row.achievement ? 'true' : undefined}
+          sx={{
+            bgcolor: flash ? '#fff59d' : baseBg,
+            '&:hover': { bgcolor: hoverBg },
+            transition: 'background-color 0.6s',
+          }}
+        >
+          {COLUMNS.map((col) => (
+            <TableCell
+              key={col.key}
+              sx={{
+                borderRight: '1px solid',
+                borderColor: 'divider',
+                py: 0.75,
+                px: col.key === 'rowColor' || col.key === 'trophy' ? 0.5 : 1,
+                verticalAlign: 'middle',
+                width: col.width,
+                minWidth: col.width,
+                maxWidth: col.width,
+              }}
+            >
+              {col.key === 'actions' ? (
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                {row.missing.length > 0 && (
+                  <Tooltip title={`Still to fill in: ${row.missing.join(', ')}`}>
+                    <WarningAmberIcon fontSize="small" sx={{ color: 'warning.main', mr: 0.25 }} data-testid="missing-flag" />
+                  </Tooltip>
+                )}
+                {row.sourceTicketKey && (
+                  <Tooltip title={`Open the task ${row.sourceTicketKey} this came from`}>
+                    <IconButton
+                      size="small"
+                      component={RouterLink}
+                      to={`/todos?task=${row.sourceTicketKey}`}
+                      sx={{ color: 'text.disabled', '&:hover': { color: 'primary.main' } }}
+                    >
+                      <OpenInNewIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Tooltip title="Delete row">
+                  <IconButton
+                    size="small"
+                    onClick={() => onDelete(row)}
+                    sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                </Box>
+              ) : col.key === 'trophy' ? (
+                <Tooltip title={row.achievement ? 'Achievement (click to unmark)' : 'Mark as an achievement'}>
+                  <IconButton
+                    size="small"
+                    aria-label={row.achievement ? 'Unmark achievement' : 'Mark as achievement'}
+                    data-testid="achievement-toggle"
+                    onClick={() => onSave(row.id, { achievement: !row.achievement })}
+                    sx={{ color: row.achievement ? '#2e7d32' : 'text.disabled' }}
+                  >
+                    {row.achievement ? <EmojiEventsIcon fontSize="small" /> : <EmojiEventsOutlinedIcon fontSize="small" />}
+                  </IconButton>
+                </Tooltip>
+              ) : col.key === 'rowColor' ? (
+                <ColorCell rowId={row.id} current={color} onSave={onSave} />
+              ) : (
+                <EditableCell
+                  row={row}
+                  field={col.key as keyof WorklogEntry}
+                  isEditing={editingField === col.key}
+                  lists={lists}
+                  onStartEdit={onStartEdit}
+                  onSave={onSave}
+                />
+              )}
+            </TableCell>
+          ))}
+        </TableRow>
+      );
+});
+
+const PAGE_SIZE = 100;
+
+const SEARCH_KEYS = ['date', 'natureOfWork', 'account', 'projectWork', 'importantTasksFeatures', 'toolsTechSkills', 'remarks', 'attachments', 'status'] as const;
+
+// Every word has to appear somewhere in the row (same rule as the search of the whole log)
+function matchesSearch(e: WorklogEntry, words: string[]) {
+  if (words.length === 0) return true;
+  const text = SEARCH_KEYS.map((k) => e[k] ?? '').join('\u0001').toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
 export function WorklogPage() {
-  // The date range is filtered by the server; text, account and priority are filtered here
+  const [params] = useSearchParams();
+  const focusId = Number(params.get('entry')) || null;
+  const urlQuery = params.get('q') ?? '';
+
+  // The date range is filtered by the server; everything else is filtered here
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlQuery);
   const [priorityFilter, setPriorityFilter] = useState<Priority | ''>('');
   const [accountFilter, setAccountFilter] = useState('');
+  const [natureFilter, setNatureFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [onlyAchievements, setOnlyAchievements] = useState(false);
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [period, setPeriod] = useState<Period>('week');
   const [pendingDelete, setPendingDelete] = useState<WorklogEntry | null>(null);
+  const [flashId, setFlashId] = useState<number | null>(null);
+  const [visible, setVisible] = useState(PAGE_SIZE); // rows drawn so far; the grid draws a page at a time to stay fast
+
+  // A search started on another page of this module arrives as ?q=
+  useEffect(() => { setSearch(urlQuery); }, [urlQuery]);
 
   const { data: loaded = [], isLoading, isError } = useGetWorklogsQuery({ from: from || undefined, to: to || undefined });
-  const filtersActive = Boolean(from || to || search.trim() || priorityFilter || accountFilter);
+  const lists = useWorkbookLists();
+  const filtersActive = Boolean(from || to || search.trim() || priorityFilter || accountFilter || natureFilter || statusFilter || onlyAchievements || onlyIncomplete);
 
-  const accounts = useMemo(() => [...new Set(loaded.map((e) => e.account).filter((a): a is string => !!a))].sort(), [loaded]);
+  // Accounts and natures offered in the filters: the lists plus anything only used on rows
+  const accounts = useMemo(() => [...new Set([...lists.accounts, ...loaded.map((e) => e.account).filter((a): a is string => !!a)])].sort((a, b) => a.localeCompare(b)), [loaded, lists.accounts]);
+  const natures = useMemo(() => [...new Set([...lists.natures, ...loaded.map((e) => e.natureOfWork).filter((a): a is string => !!a)])], [loaded, lists.natures]);
+  const statuses = useMemo(() => [...new Set([...lists.statuses, ...loaded.map((e) => e.status).filter((a): a is string => !!a)])], [loaded, lists.statuses]);
+  const incompleteCount = useMemo(() => loaded.filter((e) => e.missing.length > 0).length, [loaded]);
 
   const entries = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return loaded.filter((e) => {
       if (priorityFilter && e.priority !== priorityFilter) return false;
       if (accountFilter && (accountFilter === NO_ACCOUNT ? e.account : e.account !== accountFilter)) return false;
-      if (!needle) return true;
-      return [e.natureOfWork, e.account, e.projectWork, e.importantTasksFeatures, e.toolsTechSkills, e.remarks]
-        .some((v) => v && v.toLowerCase().includes(needle));
+      if (natureFilter && e.natureOfWork !== natureFilter) return false;
+      if (statusFilter && e.status !== statusFilter) return false;
+      if (onlyAchievements && !e.achievement) return false;
+      if (onlyIncomplete && e.missing.length === 0) return false;
+      return matchesSearch(e, words);
     });
-  }, [loaded, search, priorityFilter, accountFilter]);
+  }, [loaded, search, priorityFilter, accountFilter, natureFilter, statusFilter, onlyAchievements, onlyIncomplete]);
+
+  // a new filter starts again from the first page
+  useEffect(() => { setVisible(PAGE_SIZE); }, [from, to, search, priorityFilter, accountFilter, natureFilter, statusFilter, onlyAchievements, onlyIncomplete]);
+  // a search hit further down the list is drawn before it is scrolled to
+  useEffect(() => {
+    if (!focusId) return;
+    const idx = entries.findIndex((e) => e.id === focusId);
+    if (idx >= 0) setVisible((v) => Math.max(v, idx + 1));
+  }, [focusId, entries]);
 
   const clearFilters = () => {
     setFrom('');
@@ -373,6 +597,10 @@ export function WorklogPage() {
     setSearch('');
     setPriorityFilter('');
     setAccountFilter('');
+    setNatureFilter('');
+    setStatusFilter('');
+    setOnlyAchievements(false);
+    setOnlyIncomplete(false);
   };
   const [createWorklog] = useCreateWorklogMutation();
   const [updateWorklog] = useUpdateWorklogMutation();
@@ -380,6 +608,17 @@ export function WorklogPage() {
 
   const [editing, setEditing] = useState<CellEditState | null>(null);
   const [importExportOpen, setImportExportOpen] = useState(false);
+
+  // Coming from a search hit: scroll to that row and flash it
+  useEffect(() => {
+    if (!focusId || loaded.length === 0) return;
+    const el = document.getElementById(`wl-row-${focusId}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    setFlashId(focusId);
+    const t = setTimeout(() => setFlashId(null), 3000);
+    return () => clearTimeout(t);
+  }, [focusId, loaded.length, visible]);
 
   const handleStartEdit = useCallback((rowId: number, field: string) => {
     setEditing(rowId === -1 ? null : { rowId, field });
@@ -421,74 +660,76 @@ export function WorklogPage() {
     );
   }
 
+  const outlined = { borderColor: '#7b1fa2', color: '#7b1fa2', '&:hover': { borderColor: '#6a1b9a', bgcolor: '#f3e5f5' } };
+
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Header */}
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ px: 3, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}
-      >
-        <Box>
-          <Typography variant="h6" fontWeight={700} color="#7b1fa2">
-            Task Worklog
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
+      <WorklogPageHeader
+        title="Task Worklog"
+        subtitle={
+          <>
             {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
-            {filtersActive ? ` shown${loaded.length !== entries.length ? ` (of ${loaded.length} in the date range)` : ''}` : ''} — tasks auto-populate when completed
-          </Typography>
-        </Box>
-        <Stack direction="row" gap={1}>
-          <Button
-            variant="outlined"
-            startIcon={<FileUploadIcon />}
-            onClick={() => setImportExportOpen(true)}
-            size="small"
-            sx={{ borderColor: '#7b1fa2', color: '#7b1fa2', '&:hover': { borderColor: '#6a1b9a', bgcolor: '#f3e5f5' } }}
-          >
-            Import / Export
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={handleAddRow}
-            size="small"
-            sx={{ bgcolor: '#7b1fa2', '&:hover': { bgcolor: '#6a1b9a' } }}
-          >
-            Add Row
-          </Button>
-        </Stack>
-      </Stack>
+            {filtersActive ? ` shown${loaded.length !== entries.length ? ` (of ${loaded.length} in the date range)` : ''}` : ''} — tasks add a row when completed
+          </>
+        }
+        search={{ value: search, onChange: setSearch }}
+        actions={
+          <>
+            <Button variant="outlined" startIcon={<FileUploadIcon />} onClick={() => setImportExportOpen(true)} size="small" sx={outlined}>
+              Import / Export
+            </Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddRow} size="small" sx={{ bgcolor: '#7b1fa2', '&:hover': { bgcolor: '#6a1b9a' } }}>
+              Add Row
+            </Button>
+          </>
+        }
+      />
 
       {/* Filters */}
       <Stack direction="row" gap={1.5} flexWrap="wrap" alignItems="center" sx={{ px: 3, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <TextField
-          size="small"
-          placeholder="Search work, account, project, remarks"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          inputProps={{ 'aria-label': 'Search worklog' }}
-          sx={{ minWidth: 280 }}
-          InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-        />
         <TextField size="small" type="date" label="From" value={from} onChange={(e) => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} />
         <TextField size="small" type="date" label="To" value={to} onChange={(e) => setTo(e.target.value)} InputLabelProps={{ shrink: true }} />
-        <TextField select size="small" label="Account" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} sx={{ minWidth: 150 }}>
+        <TextField select size="small" label="Account" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} sx={{ minWidth: 140 }}>
           <MenuItem value="">All accounts</MenuItem>
           {accounts.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
           <MenuItem value={NO_ACCOUNT}>{NO_ACCOUNT}</MenuItem>
         </TextField>
-        <TextField select size="small" label="Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as Priority | '')} sx={{ minWidth: 130 }}>
+        <TextField select size="small" label="Nature" value={natureFilter} onChange={(e) => setNatureFilter(e.target.value)} sx={{ minWidth: 130 }}>
+          <MenuItem value="">Any nature</MenuItem>
+          {natures.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+        </TextField>
+        <TextField select size="small" label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 130 }}>
+          <MenuItem value="">Any status</MenuItem>
+          {statuses.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+        </TextField>
+        <TextField select size="small" label="Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as Priority | '')} sx={{ minWidth: 120 }}>
           <MenuItem value="">Any priority</MenuItem>
           {(['HIGH', 'MEDIUM', 'LOW', 'NONE'] as Priority[]).map((p) => <MenuItem key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</MenuItem>)}
         </TextField>
+        <Chip
+          icon={<EmojiEventsIcon />}
+          label="Achievements"
+          clickable
+          color={onlyAchievements ? 'success' : 'default'}
+          variant={onlyAchievements ? 'filled' : 'outlined'}
+          onClick={() => setOnlyAchievements((v) => !v)}
+          data-testid="filter-achievements"
+        />
+        <Chip
+          icon={<WarningAmberIcon />}
+          label={`Incomplete (${incompleteCount})`}
+          clickable
+          color={onlyIncomplete ? 'warning' : 'default'}
+          variant={onlyIncomplete ? 'filled' : 'outlined'}
+          onClick={() => setOnlyIncomplete((v) => !v)}
+          data-testid="filter-incomplete"
+        />
         {filtersActive && (
           <Button size="small" startIcon={<ClearIcon />} onClick={clearFilters}>Clear filters</Button>
         )}
         <Box sx={{ flex: 1 }} />
         <Button size="small" startIcon={<BarChartIcon />} onClick={() => setShowSummary((v) => !v)} variant={showSummary ? 'contained' : 'outlined'}
-          sx={{ borderColor: '#7b1fa2', color: showSummary ? undefined : '#7b1fa2', bgcolor: showSummary ? '#7b1fa2' : undefined, '&:hover': { bgcolor: showSummary ? '#6a1b9a' : '#f3e5f5' } }}>
+          sx={{ ...outlined, color: showSummary ? undefined : '#7b1fa2', bgcolor: showSummary ? '#7b1fa2' : undefined, '&:hover': { bgcolor: showSummary ? '#6a1b9a' : '#f3e5f5' } }}>
           Summary
         </Button>
       </Stack>
@@ -503,6 +744,7 @@ export function WorklogPage() {
               {[
                 ['By account', countBy(entries, (r) => r.account || NO_ACCOUNT), 8],
                 ['By project', countBy(entries, (r) => r.projectWork || NO_PROJECT), 10],
+                ['By status', countBy(entries, (r) => r.status || '(no status)'), 6],
                 ['By priority', countBy(entries, (r) => r.priority), 4],
               ].map(([label, rows, max]) => (
                 <Stack key={label as string} direction="row" gap={0.75} flexWrap="wrap" alignItems="center">
@@ -534,15 +776,13 @@ export function WorklogPage() {
         </Box>
       )}
 
-      {/* Color legend */}
-      <Stack
-        direction="row"
-        gap={2}
-        sx={{ px: 3, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#fafafa' }}
-      >
-        <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
-          Row color:
-        </Typography>
+      {/* Legend */}
+      <Stack direction="row" gap={2} flexWrap="wrap" sx={{ px: 3, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#fafafa' }}>
+        <Stack direction="row" alignItems="center" gap={0.5}>
+          <Box sx={{ width: 14, height: 11, borderRadius: 0.5, bgcolor: ACHIEVEMENT_BG, border: '1.5px solid #66bb6a' }} />
+          <Typography variant="caption" color="text.secondary">Green row = achievement (click the trophy)</Typography>
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>Dot colour:</Typography>
         {COLOR_OPTIONS.filter((c) => c.value !== null).map((c) => (
           <Stack key={c.value} direction="row" alignItems="center" gap={0.5}>
             <Box sx={{ width: 11, height: 11, borderRadius: '50%', bgcolor: c.bg, border: `1.5px solid ${c.border}` }} />
@@ -591,79 +831,32 @@ export function WorklogPage() {
                 <TableCell colSpan={COLUMNS.length} sx={{ textAlign: 'center', py: 6 }}>
                   <CalendarTodayIcon sx={{ fontSize: 40, color: 'text.disabled', mb: 1, display: 'block', mx: 'auto' }} />
                   <Typography color="text.secondary" variant="body2">
-                    {filtersActive ? 'No entries match these filters.' : 'No worklog entries yet. Complete a task to auto-populate, or add a row manually.'}
+                    {filtersActive ? 'No entries match these filters.' : 'No worklog entries yet. Complete a task to auto-populate, import your workbook, or add a row manually.'}
                   </Typography>
                 </TableCell>
               </TableRow>
             ) : (
-              entries.map((row) => {
-                const color = row.rowColor as RowColor | null;
-                const baseBg = color ? ROW_BG[color] : 'background.paper';
-                const hoverBg = color ? ROW_BG_HOVER[color] : '#f3e5f5';
-
-                return (
-                  <TableRow
-                    key={row.id}
-                    sx={{
-                      bgcolor: baseBg,
-                      '&:hover': { bgcolor: hoverBg },
-                      transition: 'background-color 0.15s',
-                    }}
-                  >
-                    {COLUMNS.map((col) => (
-                      <TableCell
-                        key={col.key}
-                        sx={{
-                          borderRight: '1px solid',
-                          borderColor: 'divider',
-                          py: 0.75,
-                          px: col.key === 'rowColor' ? 0.5 : 1,
-                          verticalAlign: 'middle',
-                          width: col.width,
-                          minWidth: col.width,
-                          maxWidth: col.width,
-                        }}
-                      >
-                        {col.key === 'actions' ? (
-                          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          {row.sourceTicketKey && (
-                            <Tooltip title={`Open the task ${row.sourceTicketKey} this came from`}>
-                              <IconButton
-                                size="small"
-                                component={RouterLink}
-                                to={`/todos?task=${row.sourceTicketKey}`}
-                                sx={{ color: 'text.disabled', '&:hover': { color: 'primary.main' } }}
-                              >
-                                <OpenInNewIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                          <Tooltip title="Delete row">
-                            <IconButton
-                              size="small"
-                              onClick={() => setPendingDelete(row)}
-                              sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          </Box>
-                        ) : col.key === 'rowColor' ? (
-                          <ColorCell rowId={row.id} current={color} onSave={handleSave} />
-                        ) : (
-                          <EditableCell
-                            row={row}
-                            field={col.key as keyof WorklogEntry}
-                            isEditing={editing?.rowId === row.id && editing?.field === col.key}
-                            onStartEdit={handleStartEdit}
-                            onSave={handleSave}
-                          />
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                );
-              })
+              entries.slice(0, visible).map((row) => (
+                <WorklogRow
+                  key={row.id}
+                  row={row}
+                  editingField={editing?.rowId === row.id ? editing.field : null}
+                  flash={flashId === row.id}
+                  lists={lists}
+                  onStartEdit={handleStartEdit}
+                  onSave={handleSave}
+                  onDelete={setPendingDelete}
+                />
+              ))
+            )}
+            {entries.length > visible && (
+              <TableRow>
+                <TableCell colSpan={COLUMNS.length} sx={{ textAlign: 'center', py: 1.5 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ mr: 2 }}>Showing {visible} of {entries.length}</Typography>
+                  <Button size="small" onClick={() => setVisible((v) => v + PAGE_SIZE)} data-testid="show-more" sx={{ color: '#7b1fa2' }}>Show {Math.min(PAGE_SIZE, entries.length - visible)} more</Button>
+                  <Button size="small" onClick={() => setVisible(entries.length)} data-testid="show-all" sx={{ color: '#7b1fa2' }}>Show all</Button>
+                </TableCell>
+              </TableRow>
             )}
           </TableBody>
         </Table>
@@ -672,14 +865,14 @@ export function WorklogPage() {
       {/* Footer */}
       <Box sx={{ px: 3, py: 1, borderTop: '1px solid', borderColor: 'divider', bgcolor: '#fafafa' }}>
         <Typography variant="caption" color="text.disabled">
-          Click any cell to edit inline · Enter or click away to save · Click the color dot to highlight a row · Tasks auto-create an entry when marked complete
+          Click any cell to edit inline · Enter or click away to save · Dropdowns come from Lists (type a new value to add it) · Tasks add a row when completed
         </Typography>
       </Box>
 
       <ConfirmDialog
         open={pendingDelete !== null}
         title="Delete worklog entry"
-        message={`Delete the entry for ${pendingDelete ? dayjs(pendingDelete.date).format('D MMM YYYY') : ''}${
+        message={`Delete the entry for ${pendingDelete?.date ? dayjs(pendingDelete.date).format('D MMM YYYY') : 'no date'}${
           pendingDelete && (pendingDelete.projectWork || pendingDelete.natureOfWork) ? ` (${pendingDelete.projectWork || pendingDelete.natureOfWork})` : ''
         }? This cannot be undone.`}
         confirmLabel="Delete"
@@ -694,6 +887,8 @@ export function WorklogPage() {
           from, to, q: search.trim(), priority: priorityFilter,
           account: accountFilter && accountFilter !== NO_ACCOUNT ? accountFilter : '',
           noAccount: accountFilter === NO_ACCOUNT,
+          nature: natureFilter, status: statusFilter,
+          achievement: onlyAchievements, incomplete: onlyIncomplete,
         }}
       />
     </Box>

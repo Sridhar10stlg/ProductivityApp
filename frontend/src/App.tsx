@@ -10,6 +10,9 @@ import { BudgetPage } from './modules/expenses/pages/BudgetPage';
 import { RecurringPage } from './modules/expenses/pages/RecurringPage';
 import { TodoPage } from './modules/todos/pages/TodoPage';
 import { WorklogPage } from './modules/worklog/pages/WorklogPage';
+import { WorklogDashboardPage } from './modules/worklog/pages/WorklogDashboardPage';
+import { WorklogAchievementsPage } from './modules/worklog/pages/WorklogAchievementsPage';
+import { WorklogListsPage } from './modules/worklog/pages/WorklogListsPage';
 import { StreaksTodayPage } from './modules/streaks/pages/StreaksTodayPage';
 import { StreaksTrackerPage } from './modules/streaks/pages/StreaksTrackerPage';
 import { StreaksWeeklyPage } from './modules/streaks/pages/StreaksWeeklyPage';
@@ -37,6 +40,9 @@ function App() {
         <Route path="/expenses/recurring" element={<RecurringPage />} />
         <Route path="/todos" element={<TodoPage />} />
         <Route path="/worklog" element={<WorklogPage />} />
+        <Route path="/worklog/dashboard" element={<WorklogDashboardPage />} />
+        <Route path="/worklog/achievements" element={<WorklogAchievementsPage />} />
+        <Route path="/worklog/lists" element={<WorklogListsPage />} />
         <Route path="/streaks" element={<StreaksTodayPage />} />
         <Route path="/streaks/tracker" element={<StreaksTrackerPage />} />
         <Route path="/streaks/weekly" element={<StreaksWeeklyPage />} />

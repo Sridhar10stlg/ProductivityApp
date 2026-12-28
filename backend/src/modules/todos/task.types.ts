@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { dateStringSchema } from '../../shared/utils/dateText';
 import { REPEAT_UNITS } from './recurrence';
+import { completionDetailsSchema } from '../worklog/worklog.types';
 
 const repeatUnit = z.enum(REPEAT_UNITS);
 const repeatEvery = z.number().int().min(1).max(99);
+const wlText = z.string().max(500).nullable().optional(); // a Workbook detail (nature, account, project, tools)
 const repeatDays = z.string().regex(/^[0-6](,[0-6])*$/, 'Days must look like 1,3,5');
 
 export const createTaskSchema = z.object({
@@ -18,6 +20,10 @@ export const createTaskSchema = z.object({
   repeatUnit: repeatUnit.optional(),
   repeatEvery: repeatEvery.optional(),
   repeatDays: repeatDays.optional(),
+  wlNature: wlText,
+  wlAccount: wlText,
+  wlProject: wlText,
+  wlTools: wlText,
 });
 
 export const updateTaskSchema = z.object({
@@ -34,6 +40,11 @@ export const updateTaskSchema = z.object({
   repeatUnit: repeatUnit.nullable().optional(), // null = stop repeating
   repeatEvery: repeatEvery.optional(),
   repeatDays: repeatDays.nullable().optional(),
+  wlNature: wlText,
+  wlAccount: wlText,
+  wlProject: wlText,
+  wlTools: wlText,
+  worklog: completionDetailsSchema.optional(), // with completed: true, the Workbook details asked for when ticking it
 });
 
 export const reorderTasksSchema = z.object({
