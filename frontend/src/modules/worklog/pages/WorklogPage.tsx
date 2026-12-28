@@ -59,24 +59,27 @@ const PRIORITY_COLORS: Record<Priority, 'default' | 'info' | 'warning' | 'error'
   HIGH: 'error',
 };
 
+// The stored value 'gold' is the Yellow dot (In progress); it is kept so saved rows and exports stay valid.
+// Achievements are the gold rows, a deeper shade than the pale yellow of In progress.
 const ROW_BG: Record<RowColor, string> = {
-  gold: '#fff8e1',
+  gold: '#fffde7',
   red: '#fce4ec',
 };
 
 const ROW_BG_HOVER: Record<RowColor, string> = {
-  gold: '#fff3cd',
+  gold: '#fff9c4',
   red: '#f8bbd0',
 };
 
-// An achievement is a green row (the green rows of the original workbook)
-const ACHIEVEMENT_BG = '#dcefd5';
-const ACHIEVEMENT_BG_HOVER = '#c8e6c9';
+// An achievement is a gold row
+const ACHIEVEMENT_BG = '#ffe49a';
+const ACHIEVEMENT_BG_HOVER = '#ffd966';
+const ACHIEVEMENT_ACCENT = '#b8860b';
 
 const COLOR_OPTIONS: { value: RowColor | null; label: string; bg: string; border: string }[] = [
   { value: null, label: 'None', bg: '#f5f5f5', border: '#bdbdbd' },
-  { value: 'gold', label: 'Gold', bg: '#ffd54f', border: '#f9a825' },
-  { value: 'red', label: 'Red', bg: '#ef5350', border: '#b71c1c' },
+  { value: 'red', label: 'Red - Blocker', bg: '#ef5350', border: '#b71c1c' },
+  { value: 'gold', label: 'Yellow - In progress', bg: '#fdd835', border: '#f9a825' },
 ];
 
 type ColumnKey = keyof WorklogEntry | 'rowColor' | 'actions' | 'trophy';
@@ -550,7 +553,7 @@ const WorklogRow = React.memo(function WorklogRow({ row, editingField, flash, li
                     aria-label={row.achievement ? 'Unmark achievement' : 'Mark as achievement'}
                     data-testid="achievement-toggle"
                     onClick={() => onSave(row.id, { achievement: !row.achievement })}
-                    sx={{ color: row.achievement ? '#2e7d32' : 'text.disabled' }}
+                    sx={{ color: row.achievement ? ACHIEVEMENT_ACCENT : 'text.disabled' }}
                   >
                     {row.achievement ? <EmojiEventsIcon fontSize="small" /> : <EmojiEventsOutlinedIcon fontSize="small" />}
                   </IconButton>
@@ -828,8 +831,8 @@ export function WorklogPage() {
       {/* Legend */}
       <Stack direction="row" gap={2} flexWrap="wrap" sx={{ px: 3, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#fafafa' }}>
         <Stack direction="row" alignItems="center" gap={0.5}>
-          <Box sx={{ width: 14, height: 11, borderRadius: 0.5, bgcolor: ACHIEVEMENT_BG, border: '1.5px solid #66bb6a' }} />
-          <Typography variant="caption" color="text.secondary">Green row = achievement (click the trophy)</Typography>
+          <Box sx={{ width: 14, height: 11, borderRadius: 0.5, bgcolor: ACHIEVEMENT_BG, border: '1.5px solid #e0a800' }} />
+          <Typography variant="caption" color="text.secondary">Gold row = achievement (click the trophy)</Typography>
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>Dot colour:</Typography>
         {COLOR_OPTIONS.filter((c) => c.value !== null).map((c) => (
