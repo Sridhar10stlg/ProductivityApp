@@ -12,6 +12,7 @@ interface Props {
   onSkip: () => void; // complete without details
   onSubmit: (details: CompletionDetails) => void;
   onCancel: () => void;
+  count?: number; // set when several tasks are completed at once: remarks and the achievement mark are left out
 }
 
 // Ticking a task off logs it in the Workbook. This asks for the columns the task does not know yet; the ones it knows are filled in.
@@ -23,7 +24,8 @@ export function WorkbookCompletionDialog(props: Props) {
   );
 }
 
-function Form({ title, known, onSkip, onSubmit, onCancel }: Props) {
+function Form({ title, known, onSkip, onSubmit, onCancel, count }: Props) {
+  const many = count !== undefined;
   const lists = useWorkbookLists();
   const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [nature, setNature] = useState<string | null>(known.nature);
@@ -45,7 +47,7 @@ function Form({ title, known, onSkip, onSubmit, onCancel }: Props) {
       <DialogTitle sx={{ pb: 0.5 }}>
         Log to Workbook
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 400 }}>
-          Completing "{title}". Fill in what the Workbook should record.
+          {many ? `Completing ${count} tasks. What you fill in is used for the ones that do not have it yet; the rest keep their own.` : `Completing "${title}". Fill in what the Workbook should record.`}
         </Typography>
       </DialogTitle>
       <DialogContent>
@@ -59,9 +61,9 @@ function Form({ title, known, onSkip, onSubmit, onCancel }: Props) {
           <ToolsField label="Tools / Technology / Skills" value={tools} suggestions={lists.tools} onChange={setTools} testId="wb-tools" />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '180px 1fr' }, gap: 2 }}>
             <TextField size="small" type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} InputLabelProps={{ shrink: true }} />
-            <TextField size="small" label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+            {!many && <TextField size="small" label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />}
           </Box>
-          <FormControlLabel control={<Checkbox checked={achievement} onChange={(e) => setAchievement(e.target.checked)} />} label="Mark as an achievement" />
+          {!many && <FormControlLabel control={<Checkbox checked={achievement} onChange={(e) => setAchievement(e.target.checked)} />} label="Mark as an achievement" />}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
@@ -89,7 +91,7 @@ function Form({ title, known, onSkip, onSubmit, onCancel }: Props) {
               });
             }}
           >
-            Complete &amp; log
+            {many ? `Complete ${count} & log` : 'Complete & log'}
           </Button>
         </Box>
       </DialogActions>

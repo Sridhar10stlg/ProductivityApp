@@ -22,6 +22,9 @@ import { SORT_LABELS, sortTasks, groupByDue, type SortKey } from '../utils/taskO
 import { useTodoShortcuts, SHORTCUTS } from '../hooks/useTodoShortcuts';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
 import { TaskItem } from './TaskItem';
+import { WorkbookCompletionDialog } from './WorkbookCompletionDialog';
+import { getAskOnComplete } from '../../worklog/askOnComplete';
+import type { CompletionDetails } from '../types/todo.types';
 import { TodoImportExportDialog } from './TodoImportExportDialog';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { EmptyState } from '../../../shared/components/EmptyState';
@@ -111,7 +114,39 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
     try { for (const t of rows) await action(t); } finally { setBulkBusy(false); }
     leaveSelect();
   };
-  const bulkComplete = () => runBulk((t) => updateTask({ id: t.id, data: { completed: true } }), pickedTasks.filter((t) => !t.completed));
+  // Completing several at once asks for the Workbook details once, when some of the tasks do not know them yet
+  const [bulkAsk, setBulkAsk] = useState<typeof tasks | null>(null);
+  const bulkComplete = () => {
+    const open = pickedTasks.filter((t) => !t.completed);
+    const incomplete = open.some((t) => !(t.wlEffective.nature && t.wlEffective.account && t.wlEffective.project));
+    if (getAskOnComplete() && incomplete) setBulkAsk(open);
+    else void runBulk((t) => updateTask({ id: t.id, data: { completed: true } }), open);
+  };
+  const bulkCompleteWith = (open: typeof tasks, d?: CompletionDetails) => {
+    setBulkAsk(null);
+    // each task takes the answer only for what it does not know already
+    return runBulk(
+      (t) => updateTask({
+        id: t.id,
+        data: {
+          completed: true,
+          ...(d ? { worklog: {
+            date: d.date,
+            status: d.status,
+            natureOfWork: t.wlEffective.nature ? null : d.natureOfWork,
+            account: t.wlEffective.account ? null : d.account,
+            projectWork: t.wlEffective.project ? null : d.projectWork,
+            toolsTechSkills: t.wlEffective.tools ? null : d.toolsTechSkills,
+          } } : {}),
+        },
+      }),
+      open
+    );
+  };
+  const sameKnown = (pick: (t: (typeof tasks)[number]) => string | null) => {
+    const vals = new Set((bulkAsk ?? []).map(pick));
+    return vals.size === 1 ? [...vals][0] : null;
+  };
   const bulkImportant = () => {
     const make = pickedTasks.some((t) => !t.important); // all starred already? then unstar them
     return runBulk((t) => updateTask({ id: t.id, data: { important: make } }));
@@ -397,6 +432,16 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
           <Button size="small" onClick={leaveSelect}>Cancel</Button>
         </Paper>
       )}
+
+      <WorkbookCompletionDialog
+        open={!!bulkAsk}
+        title=""
+        count={bulkAsk?.length}
+        known={{ nature: sameKnown((t) => t.wlEffective.nature), account: sameKnown((t) => t.wlEffective.account), project: sameKnown((t) => t.wlEffective.project), tools: sameKnown((t) => t.wlEffective.tools) }}
+        onCancel={() => setBulkAsk(null)}
+        onSkip={() => bulkAsk && void bulkCompleteWith(bulkAsk)}
+        onSubmit={(d) => bulkAsk && void bulkCompleteWith(bulkAsk, d)}
+      />
 
       <ConfirmDialog
         open={confirmBulkDelete}

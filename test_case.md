@@ -324,3 +324,12 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 2. Use the list's export (Excel). The file has the columns Nature of Work, Account, Project / Work and Tools filled for that task. Export JSON too: the task has `wlNature`, `wlAccount`, `wlProject`, `wlTools`.
 3. Import either file into a new list (give it a new name). Open the imported task: the Workbook details are there.
 4. Type a brand-new account in the file before importing: after the import it is on the **Lists** page.
+
+## AN. To-Do: bulk Complete asks for the Workbook details once
+
+1. In **To-Do**, add three tasks. Give the third one Workbook details (Nature, Account, Project) in its side panel.
+2. Press the select icon, pick all three, press **Complete**. One **Log to Workbook** window opens ("Completing 3 tasks"). It has no Remarks or achievement box.
+3. Fill Nature, Account and Project, press **Complete 3 & log**. All three are done. In **Workbook**, the first two rows have your answers; the third keeps its own nature.
+4. Select tasks that all have their details and press Complete: no window, they just complete.
+5. Select two tasks without details, press Complete, then **Skip details**: both complete, and their Workbook rows show the warning icon.
+6. With "Don't ask again" on (Lists page), bulk Complete never asks.
