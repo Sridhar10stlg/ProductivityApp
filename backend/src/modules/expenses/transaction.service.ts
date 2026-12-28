@@ -14,7 +14,7 @@ const COUNTED_TYPES = { in: ['EXPENSE', 'INCOME'] };
 export const TRANSFER_CATEGORY_NAME = 'Transfer';
 
 // Transfers need a category row (every transaction has one); it is a hidden system category created on first use
-async function transferCategoryId(): Promise<number> {
+export async function transferCategoryId(): Promise<number> {
   const existing = await prisma.category.findFirst({ where: { type: 'TRANSFER' } });
   if (existing) return existing.id;
   const created = await prisma.category.create({ data: { name: TRANSFER_CATEGORY_NAME, type: 'TRANSFER', icon: 'SwapHoriz', color: '#78909c' } });

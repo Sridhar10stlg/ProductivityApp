@@ -71,13 +71,14 @@ Expenses **and** income, across multiple accounts, with budgets. Despite the `ex
 folder and route names, the core model is `Transaction` with a `type` of `EXPENSE` or `INCOME`.
 - Backend: `backend/src/modules/expenses/` (transaction.*, category.*, account.*, budget.*,
   importExport.*)
-- Frontend: `frontend/src/modules/expenses/` — 6 pages: Dashboard, Transactions (search, filters, paging), Calendar, Analytics, Budgets, Categories & Accounts
-- DB models: `Transaction`, `Category`, `Account`, `Budget`
+- Frontend: `frontend/src/modules/expenses/` — 7 pages: Dashboard, Transactions (search, filters, paging), Calendar, Analytics, Budgets, Repeating, Categories & Accounts
+- DB models: `Transaction`, `Category`, `Account`, `Budget`, `RecurringTransaction`, `FinanceSettings`
 - Summaries (daily/monthly/yearly/category) are aggregated server-side, not in the browser
 - `GET /transactions/search` (mounted before `/:id`) is the paged, searchable list behind the Transactions page; it also returns totals for every match
 - `GET /data/export` takes the same filters as `/transactions/search` (`q`, `type`, `categoryId`, `accountIds`, `startDate`, `endDate`, `minAmount`, `maxAmount`; shared `buildTransactionWhere`) plus the older `year`, `month`, `accountId`
 - **Currency:** `FinanceSettings` (single row, id 1; `GET/PUT /api/v1/finance-settings`, created on first read with INR). Amounts carry no currency and are never converted; the setting only decides how they are shown (`useCurrency()` in `frontend/src/modules/expenses/hooks/`, Intl-based `fmt(n, decimals?)` and `symbol`; never write a literal ₹ again) and the `CCY` columns of the Excel export. Offered codes are in `financeSettings.service.ts`; the selector is on Categories & Accounts.
 - **Transfers and balances:** a `Transaction` of type `TRANSFER` moves money from `accountId` to `toAccountId`; it is neither income nor expense, so every summary (daily/monthly/yearly/category), budget and the page totals leave it out, and the Excel export skips it. It points at a hidden system category (`type: 'TRANSFER'`, created on first use, not listed by `GET /categories`). A transfer cannot be turned into an expense or income or back. `Account.openingBalance` is stored; `GET /accounts` returns a computed `balance` = opening + income - expenses - transfers out + transfers in. A transfer shows under both accounts in the Transactions list filter, and an account used by one cannot be deleted.
+- **Repeating transactions:** `RecurringTransaction` rules (`/api/v1/recurring-transactions`; `recurring.service.ts`; Finance > Repeating) hold type (expense, income or transfer), amount, category/accounts, the repeat (same pure date rule as To-Do, `todos/recurrence.ts`), `startDate` (its day of the month is the anchor, so a rule on the 31st stays on the 31st or the month's last day), `nextDate`, optional `endDate` and `active`. `generateDue()` writes every occurrence up to today as an ordinary `Transaction` (dated on its due day, missed days included; `Transaction.recurringId` links back, set to null when the rule is deleted) and moves `nextDate` in the same database transaction, so nothing is written twice. There is no scheduler: `ensureGeneratedToday()` runs from a middleware before Finance requests at most once a day, and a save runs it too. An account or category used by a rule cannot be deleted.
 - Most endpoints accept an `accountIds` query param — comma-separated, e.g. `1,2,3`
 
 ### To-Do (`/todos`)
@@ -198,6 +199,7 @@ Microsoft To-Do print exports was retired on 2026-12-23; a `.pdf` upload is refu
 | `/api/v1/categories` | Categories (CRUD) |
 | `/api/v1/accounts` | Accounts (CRUD) |
 | `/api/v1/budgets` | Budgets (CRUD) + `/summary` with spent/remaining |
+| `/api/v1/recurring-transactions` | Repeating transactions (CRUD) |
 | `/api/v1/data` | Finance import/export |
 | `/api/v1/lists` | Task lists (CRUD) |
 | `/api/v1/tasks` | Tasks + `/stats` + `/:taskId/subtasks` (legacy wrappers over `parentId`) |

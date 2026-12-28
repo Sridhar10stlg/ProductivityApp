@@ -35,5 +35,9 @@ export async function deleteAccount(id: number) {
   if (txCount > 0) {
     throw HttpError.conflict(`Cannot delete account: ${txCount} transactions are using it`);
   }
+  const ruleCount = await prisma.recurringTransaction.count({ where: { OR: [{ accountId: id }, { toAccountId: id }] } });
+  if (ruleCount > 0) {
+    throw HttpError.conflict(`Cannot delete account: ${ruleCount} repeating transaction(s) use it. Delete those first`);
+  }
   return prisma.account.delete({ where: { id } });
 }

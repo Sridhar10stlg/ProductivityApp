@@ -11,7 +11,7 @@ Details of the larger features live in `docs/plans/` (`ibs-tracker.md`, `recurri
 
 | Module | Built | Main gaps | Main risks |
 |---|---|---|---|
-| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | No recurring transactions | Summaries are summed in JavaScript (fine for now) |
+| Finance Tracker (`/expenses`) | Transactions page (search, filters, paging, bulk delete, Excel export of the filtered list), categories and accounts screen, budgets with Dashboard alerts, 4 analysis pages, Excel import/export | Recurring transactions done 2026-12-28 | Summaries are summed in JavaScript (fine for now) |
 | To-Do (`/todos`) | Lists, 3-level hierarchy with ticket ids, recurring tasks, smart views, search and deep links, drag to reorder, bulk actions, keyboard shortcuts, nested view, import/export | Timezone-sensitive due dates, Excel import dates | Brittle PDF importer |
 | Worklog (`/worklog`) | Editable grid, task auto-entries with a link back to the task, filters, Day/Week/Month roll-ups, filtered export, Excel/CSV/JSON import/export | Entries are counts only (no hours field) | |
 | Daily Streaks (`/streaks`) | Scoring engine, 6 pages (Today, Tracker, Weekly, Trends, LeetCode, Settings), habit dashboard, LeetCode log with filters and pattern stats, lossless JSON backup and restore, Excel and JSON import | No phase editor (phases do not affect scoring), every tick refetches | Phases removed (migration written, not yet applied to the real database) |
@@ -86,7 +86,7 @@ headers and date formats and skips duplicates; Excel export; add/edit dialog wit
    income and expense totals.~~ **Done 2026-12-23** (migration `finance_transfers`, adds columns only): `Account.openingBalance`, `Transaction.toAccountId`, type `TRANSFER`. Balances are computed on read. Transfers are left out of every summary, budget and the Excel export.
 5. *Summaries in the database (S-M):* monthly, yearly and category totals are summed in JavaScript, and budgets run one
    query per budget. Fine now, worth changing before the data grows.
-6. *Recurring transactions (L):* reuse the To-Do recurrence approach.
+6. **DONE (2026-12-28, migration `recurring_transactions`: one table and one column).** *Recurring transactions (L):* Finance > Repeating. A rule (expense, income or transfer; daily, weekly on chosen days, monthly, yearly, every N; optional end date; pause) writes ordinary transactions on the day each is due, including missed days (rent due on the 1st is dated the 1st). Monthly rules keep their day (the 31st stays the 31st or the month's last day). Done once a day while the server is used, plus whenever a rule is saved; there is no scheduler. Deleting a rule keeps what it wrote. Not built: skipping one occurrence, auto-matching an existing transaction to a rule.
 7. *Smaller:* ~~currency setting instead of a hardcoded ₹ and "INR"~~ (**done 2026-12-23**, see CLAUDE.md); use `Budget.startDate` (stored, never read);
    budget alerts (done 2026-12-22: Dashboard bars for budgets at 80%+ and over; rollover not built); ~~export that follows the chosen accounts and dates~~ (done 2026-12-22: the export takes the Transactions page filters, and the Dashboard export honours the account filter); a mobile pass on the Dashboard header.
 

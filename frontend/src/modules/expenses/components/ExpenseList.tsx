@@ -12,6 +12,7 @@ import {
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import RepeatIcon from '@mui/icons-material/Repeat';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import dayjs from 'dayjs';
@@ -111,6 +112,7 @@ export function ExpenseList({ transactions, onEdit, showDate = true, selection }
                 }
                 secondary={
                   <Typography variant="body2" color="text.secondary">
+                    {tx.recurringId != null && <RepeatIcon titleAccess="Written by a repeating transaction" sx={{ fontSize: 14, mr: 0.5, verticalAlign: 'text-bottom' }} />}
                     {tx.description || 'No description'}
                     {showDate && <> &middot; {dayjs(tx.date).format('MMM D, YYYY')}</>}
                   </Typography>

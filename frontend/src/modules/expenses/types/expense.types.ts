@@ -60,6 +60,8 @@ export interface Transaction {
   // Only for a transfer: the account the money went to
   toAccountId: number | null;
   toAccount?: Account | null;
+  // The repeating rule that wrote it (null when you entered it yourself)
+  recurringId?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -148,3 +150,42 @@ export const transactionFormSchema = z
   });
 
 export type TransactionFormData = z.infer<typeof transactionFormSchema>;
+
+export type RepeatUnit = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+
+export interface RecurringTransaction {
+  id: number;
+  type: TransactionKind;
+  amount: number;
+  description: string | null;
+  categoryId: number;
+  category: Category;
+  accountId: number;
+  account: Account;
+  toAccountId: number | null;
+  toAccount?: Account | null;
+  repeatUnit: RepeatUnit;
+  repeatEvery: number;
+  repeatDays: number[] | null;
+  startDate: string;
+  nextDate: string;
+  endDate: string | null;
+  active: boolean;
+  summary: string; // "Every month", "Every 2 weeks on Mon, Wed", ...
+  status: 'ACTIVE' | 'PAUSED' | 'ENDED';
+  generated?: number; // only on the response to a save: how many transactions it wrote right away
+}
+
+export interface RecurringFormData {
+  type: TransactionKind;
+  amount: number;
+  description?: string;
+  categoryId?: number;
+  accountId: number;
+  toAccountId?: number;
+  repeatUnit: RepeatUnit;
+  repeatEvery: number;
+  repeatDays?: number[] | null;
+  startDate: string;
+  endDate?: string | null;
+}

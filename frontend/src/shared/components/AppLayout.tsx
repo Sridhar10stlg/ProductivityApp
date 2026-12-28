@@ -26,6 +26,7 @@ import TableChartIcon from '@mui/icons-material/TableChart';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import SavingsIcon from '@mui/icons-material/Savings';
+import RepeatIcon from '@mui/icons-material/Repeat';
 import TodayIcon from '@mui/icons-material/Today';
 import GridViewIcon from '@mui/icons-material/GridView';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
@@ -60,6 +61,7 @@ const modules: ModuleConfig[] = [
       { label: 'Calendar', icon: <CalendarMonthIcon />, path: '/expenses/calendar' },
       { label: 'Analytics', icon: <BarChartIcon />, path: '/expenses/analytics' },
       { label: 'Budgets', icon: <SavingsIcon />, path: '/expenses/budgets' },
+      { label: 'Repeating', icon: <RepeatIcon />, path: '/expenses/recurring' },
       { label: 'Categories & Accounts', icon: <SettingsIcon />, path: '/expenses/manage' },
     ],
   },

@@ -30,5 +30,9 @@ export async function deleteCategory(id: number) {
   if (budgetCount > 0) {
     throw HttpError.conflict(`Cannot delete category: ${budgetCount} budget(s) use it. Delete those budgets first`);
   }
+  const ruleCount = await prisma.recurringTransaction.count({ where: { categoryId: id } });
+  if (ruleCount > 0) {
+    throw HttpError.conflict(`Cannot delete category: ${ruleCount} repeating transaction(s) use it. Delete those first`);
+  }
   return prisma.category.delete({ where: { id } });
 }

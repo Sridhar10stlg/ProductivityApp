@@ -15,6 +15,8 @@ import type {
   TransactionKind,
   TransactionSearchParams,
   TransactionSearchResult,
+  RecurringTransaction,
+  RecurringFormData,
 } from '../types/expense.types';
 
 interface ApiResponse<T> {
@@ -25,7 +27,7 @@ interface ApiResponse<T> {
 export const transactionApi = createApi({
   reducerPath: 'transactionApi',
   baseQuery: fetchBaseQuery({ baseUrl: '/api/v1' }),
-  tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget', 'FinanceSettings'],
+  tagTypes: ['Transaction', 'Category', 'Summary', 'Account', 'Budget', 'FinanceSettings', 'Recurring'],
   endpoints: (builder) => ({
     // Transactions CRUD
     getTransactions: builder.query<Transaction[], { year?: number; month?: number; type?: TransactionKind; categoryId?: number; accountId?: number; accountIds?: string; startDate?: string; endDate?: string }>({
@@ -181,6 +183,27 @@ export const transactionApi = createApi({
     }),
 
     // Import/Export
+    // Repeating transactions. A save can write transactions straight away (a rule that starts in the past), so it refreshes the rest too.
+    getRecurring: builder.query<RecurringTransaction[], void>({
+      query: () => '/recurring-transactions',
+      transformResponse: (response: ApiResponse<RecurringTransaction[]>) => response.data,
+      providesTags: ['Recurring'],
+    }),
+    createRecurring: builder.mutation<RecurringTransaction, RecurringFormData>({
+      query: (body) => ({ url: '/recurring-transactions', method: 'POST', body }),
+      transformResponse: (response: ApiResponse<RecurringTransaction>) => response.data,
+      invalidatesTags: ['Recurring', 'Transaction', 'Summary', 'Account', 'Budget'],
+    }),
+    updateRecurring: builder.mutation<RecurringTransaction, { id: number; data: Partial<RecurringFormData> & { nextDate?: string; active?: boolean } }>({
+      query: ({ id, data }) => ({ url: `/recurring-transactions/${id}`, method: 'PUT', body: data }),
+      transformResponse: (response: ApiResponse<RecurringTransaction>) => response.data,
+      invalidatesTags: ['Recurring', 'Transaction', 'Summary', 'Account', 'Budget'],
+    }),
+    deleteRecurring: builder.mutation<void, number>({
+      query: (id) => ({ url: `/recurring-transactions/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Recurring', 'Transaction'],
+    }),
+
     importExcel: builder.mutation<
       { totalRows: number; imported: number; duplicates: number; skipped: number; accountsCreated: number; categoriesCreated: number },
       FormData
@@ -223,4 +246,8 @@ export const {
   useCreateBudgetMutation,
   useUpdateBudgetMutation,
   useDeleteBudgetMutation,
+  useGetRecurringQuery,
+  useCreateRecurringMutation,
+  useUpdateRecurringMutation,
+  useDeleteRecurringMutation,
 } = transactionApi;

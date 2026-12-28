@@ -278,3 +278,18 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 3. Preview again and press **Import**: the green message says it filled in empty fields on 1 existing day. The day now shows bloating 6, and your own status is still there.
 4. Preview the same file again: "leave 1 existing days as they are", no fill-ins.
 5. Export to JSON, then preview that same export: nothing new is added, every entry is "already have", and no values differ.
+
+## AJ. Repeating transactions
+**Before you test, apply the migration to your real database.** It adds one table and one column (no existing row is rewritten, but back up first anyway): stop `npm run dev`, copy `dev.db` to `dev-before-recurring.db`, then in `backend` run `npx prisma migrate deploy` and `npx prisma generate`, and start `npm run dev` again.
+1. **Finance > Repeating** (new item in the side menu): "No repeating transactions yet".
+2. Press the **+** button. Choose Expense, amount 100, description "Test rent", any category and account, repeat every 1 month, **First date: the 28th of three months ago**. A blue note says every month since then is added when you save. Save.
+3. The card shows "Test rent", "Every month", status Active and a "Next:" date on the 28th of next month.
+4. **Finance > Transactions**, search "Test rent": four transactions, one per month, each dated on the 28th, each with a small repeat icon. The month totals on the Dashboard include them.
+5. Edit one of those four (change the amount): it saves like any transaction and the rule does not change.
+6. Back on **Repeating**: turn the switch off: status Paused. Turn it on again: Active.
+7. Edit the rule (pencil): change the amount to 150 and save. The four old transactions keep 100; the next one written will be 150.
+8. Add a **Transfer** rule (From one account, To another, weekly, first date today): one transfer is written today; **Categories & Accounts** shows the two balances moved, and the Dashboard income and expense totals did not change.
+9. Add a monthly rule with first date the 31st of a month with 31 days and an end date a few months later: the dates go 31st, 28th or 30th, then back to the 31st, and the card says "Ended" after the end date.
+10. Try to delete an account or category that a rule uses: refused with a message naming the repeating transactions.
+11. Delete the "Test rent" rule: the card goes, the four transactions stay (no repeat icon any more). Delete them from the Transactions page (select, delete) to clean up.
+12. Close the app for a few days (or leave a rule whose next date is a few days ago) and open Finance: the missed ones appear on the days they were due.

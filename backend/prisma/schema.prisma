@@ -17,6 +17,7 @@ model Category {
   updatedAt    DateTime      @updatedAt
   transactions Transaction[]
   budgets      Budget[]
+  recurring    RecurringTransaction[]
 
   @@unique([name, type])
 }
@@ -52,6 +53,8 @@ model Account {
   openingBalance Float         @default(0)
   transactions   Transaction[] @relation("TransactionAccount")
   transfersIn    Transaction[] @relation("TransferTarget")
+  recurring      RecurringTransaction[] @relation("RecurringAccount")
+  recurringIn    RecurringTransaction[] @relation("RecurringTarget")
 }
 
 model Transaction {
@@ -66,14 +69,44 @@ model Transaction {
   account     Account  @relation("TransactionAccount", fields: [accountId], references: [id])
   toAccountId Int?
   toAccount   Account? @relation("TransferTarget", fields: [toAccountId], references: [id])
+  recurringId Int?     // the repeating rule that created it (null for one you entered); the link is dropped when the rule is deleted
+  recurring   RecurringTransaction? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@index([recurringId])
   @@index([date])
   @@index([toAccountId])
   @@index([categoryId])
   @@index([accountId])
   @@index([type])
+}
+
+// A repeating transaction (rent, salary, a subscription). Due occurrences are written as ordinary Transaction rows, dated on the
+// day they were due, by recurringTransaction.service.ts. nextDate is the next day not yet written; it moves on as they are.
+model RecurringTransaction {
+  id          Int      @id @default(autoincrement())
+  type        String   // "EXPENSE", "INCOME" or "TRANSFER"
+  amount      Float
+  description String?
+  categoryId  Int
+  category    Category @relation(fields: [categoryId], references: [id])
+  accountId   Int
+  account     Account  @relation("RecurringAccount", fields: [accountId], references: [id])
+  toAccountId Int?
+  toAccount   Account? @relation("RecurringTarget", fields: [toAccountId], references: [id])
+  repeatUnit  String   // DAILY, WEEKLY, MONTHLY, YEARLY
+  repeatEvery Int      @default(1)
+  repeatDays  String?  // weekly only: "1,3,5" (0 = Sunday); null = the weekday of nextDate
+  startDate   String   // "YYYY-MM-DD", the first occurrence; its day of the month is the anchor (a rule on the 31st stays on the 31st, or the last day of a short month)
+  nextDate    String   // "YYYY-MM-DD"
+  endDate     String?  // "YYYY-MM-DD", last day an occurrence may fall on
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  transactions Transaction[]
+
+  @@index([active, nextDate])
 }
 
 // ─── To-Do Module ───────────────────────────────────

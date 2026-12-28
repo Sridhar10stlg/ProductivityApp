@@ -7,6 +7,7 @@ import { ExpenseAnalyticsPage } from './modules/expenses/pages/ExpenseAnalyticsP
 import { TransactionsPage } from './modules/expenses/pages/TransactionsPage';
 import { ManageFinancePage } from './modules/expenses/pages/ManageFinancePage';
 import { BudgetPage } from './modules/expenses/pages/BudgetPage';
+import { RecurringPage } from './modules/expenses/pages/RecurringPage';
 import { TodoPage } from './modules/todos/pages/TodoPage';
 import { WorklogPage } from './modules/worklog/pages/WorklogPage';
 import { StreaksTodayPage } from './modules/streaks/pages/StreaksTodayPage';
@@ -33,6 +34,7 @@ function App() {
         <Route path="/expenses/calendar" element={<ExpenseCalendarPage />} />
         <Route path="/expenses/analytics" element={<ExpenseAnalyticsPage />} />
         <Route path="/expenses/budgets" element={<BudgetPage />} />
+        <Route path="/expenses/recurring" element={<RecurringPage />} />
         <Route path="/todos" element={<TodoPage />} />
         <Route path="/worklog" element={<WorklogPage />} />
         <Route path="/streaks" element={<StreaksTodayPage />} />

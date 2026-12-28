@@ -766,3 +766,72 @@ test('ibs: import merges into an existing day, previews first, and never overwri
   assert.equal(twice.movementsAdded, 0);
   assert.equal((await get(`/ibs/days/${d}`)).data.movements.length, 1);
 });
+
+test('finance: repeating transactions are written as ordinary transactions, backfilled, anchored and idempotent', async () => {
+  const dayjs = (await import('dayjs')).default;
+  const ago = (n: number) => dayjs().subtract(n, 'day').format('YYYY-MM-DD');
+  const cat = await post('/categories', { name: 'Rec rent', type: 'EXPENSE' });
+  const inc = await post('/categories', { name: 'Rec pay', type: 'INCOME' });
+  const a1 = await post('/accounts', { name: 'Rec A' });
+  const a2 = await post('/accounts', { name: 'Rec B' });
+  const base = { type: 'EXPENSE', amount: 50, categoryId: cat.data.id, accountId: a1.data.id, repeatUnit: 'DAILY', repeatEvery: 1 };
+
+  // validation
+  assert.equal((await post('/recurring-transactions', { ...base, startDate: ago(1), categoryId: inc.data.id })).status, 400, 'income category on an expense');
+  assert.equal((await post('/recurring-transactions', { ...base, startDate: ago(1), endDate: ago(5) })).status, 400, 'end before start');
+  assert.equal((await post('/recurring-transactions', { ...base, startDate: ago(1), repeatUnit: 'MONTHLY', repeatDays: [1] })).status, 400, 'days only for weekly');
+  assert.equal((await post('/recurring-transactions', { ...base, startDate: 'nope' })).status, 400);
+  assert.equal((await post('/recurring-transactions', { ...base, type: 'TRANSFER', toAccountId: a1.data.id, startDate: ago(1) })).status, 400, 'transfer needs two accounts');
+  assert.equal((await put('/recurring-transactions/99999', { amount: 1 })).status, 404);
+
+  // a daily rule that began 3 days ago is caught up at once, one transaction per day, dated on the day it was due
+  const daily = await post('/recurring-transactions', { ...base, description: 'Rec daily', startDate: ago(3) });
+  assert.equal(daily.status, 201);
+  assert.equal(daily.data.generated, 4);
+  assert.equal(daily.data.nextDate, dayjs().add(1, 'day').format('YYYY-MM-DD'));
+  const listed = (await get(`/transactions/search?q=Rec daily&pageSize=100`)).data.items as { date: string; recurringId: number; amount: number }[];
+  assert.deepEqual(listed.map((t) => t.date).sort(), [ago(3), ago(2), ago(1), ago(0)]);
+  assert.ok(listed.every((t) => t.recurringId === daily.data.id && t.amount === 50));
+
+  // writing again adds nothing, however often the app is used
+  await get('/transactions?year=2026&month=1');
+  assert.equal((await put(`/recurring-transactions/${daily.data.id}`, { description: 'Rec daily' })).data.generated, 0);
+  assert.equal((await get(`/transactions/search?q=Rec daily&pageSize=100`)).data.total, 4);
+
+  // an occurrence is an ordinary transaction: edit it and the rule does not care
+  const one = (await get(`/transactions/search?q=Rec daily&pageSize=100`)).data.items[0];
+  assert.equal((await put(`/transactions/${one.id}`, { amount: 75 })).data.amount, 75);
+
+  // pause and resume: nothing is written while paused, the missed days are caught up on resume
+  const paused = await post('/recurring-transactions', { ...base, description: 'Rec paused', startDate: ago(2) });
+  await put(`/recurring-transactions/${paused.data.id}`, { active: false, nextDate: ago(2) });
+  assert.equal((await get(`/transactions/search?q=Rec paused&pageSize=100`)).data.total, 3, 'the first three were written before pausing');
+  await put(`/recurring-transactions/${paused.data.id}`, { nextDate: dayjs().add(1, 'day').format('YYYY-MM-DD') });
+  assert.equal((await get(`/transactions/search?q=Rec paused&pageSize=100`)).data.total, 3, 'still paused');
+  const resumed = await put(`/recurring-transactions/${paused.data.id}`, { active: true, nextDate: ago(1) });
+  assert.equal(resumed.data.generated, 2, 'yesterday and today');
+
+  // monthly on the 31st stays on the 31st (or the last day) and stops at the end date
+  const rent = await post('/recurring-transactions', { ...base, description: 'Rec month', amount: 900, repeatUnit: 'MONTHLY', startDate: '2026-01-31', endDate: '2026-05-31' });
+  assert.equal(rent.data.generated, 5);
+  assert.equal(rent.data.status, 'ENDED');
+  const months = (await get(`/transactions/search?q=Rec month&pageSize=100`)).data.items as { date: string }[];
+  assert.deepEqual(months.map((t) => t.date).sort(), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+
+  // a repeating transfer moves money between accounts and is not income or expense
+  const before = (await get('/accounts')).data.find((a: { id: number }) => a.id === a2.data.id).balance;
+  const tr = await post('/recurring-transactions', { type: 'TRANSFER', amount: 10, accountId: a1.data.id, toAccountId: a2.data.id, description: 'Rec move', repeatUnit: 'WEEKLY', repeatEvery: 1, startDate: ago(0) });
+  assert.equal(tr.data.generated, 1);
+  assert.equal((await get('/accounts')).data.find((a: { id: number }) => a.id === a2.data.id).balance, before + 10);
+  assert.equal((await get(`/transactions/search?q=Rec move`)).data.items[0].type, 'TRANSFER');
+
+  // an account or category that a rule uses cannot be deleted; deleting the rule keeps what it wrote
+  assert.equal((await del(`/accounts/${a2.data.id}`)).status, 409);
+  assert.equal((await del(`/categories/${cat.data.id}`)).status, 409);
+  assert.equal((await del(`/recurring-transactions/${daily.data.id}`)).status, 200);
+  const kept = (await get(`/transactions/search?q=Rec daily&pageSize=100`)).data.items as { recurringId: number | null }[];
+  assert.equal(kept.length, 4, 'the transactions stay');
+  assert.ok(kept.every((t) => t.recurringId === null), 'but are no longer linked');
+  assert.equal((await del(`/recurring-transactions/${daily.data.id}`)).status, 404);
+  assert.ok((await get('/recurring-transactions')).data.some((r: { id: number }) => r.id === rent.data.id));
+});

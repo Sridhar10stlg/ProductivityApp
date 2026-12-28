@@ -10,6 +10,9 @@ import { accountRoutes } from './modules/expenses/account.routes';
 import { importExportRoutes } from './modules/expenses/importExport.routes';
 import { budgetRoutes } from './modules/expenses/budget.routes';
 import { financeSettingsRoutes } from './modules/expenses/financeSettings.routes';
+import { recurringRoutes } from './modules/expenses/recurring.routes';
+import { ensureGeneratedToday } from './modules/expenses/recurring.service';
+import { asyncHandler } from './shared/middleware/asyncHandler';
 import { taskListRoutes } from './modules/todos/taskList.routes';
 import { taskRoutes } from './modules/todos/task.routes';
 import { todoImportExportRoutes } from './modules/todos/todoImportExport.routes';
@@ -30,7 +33,15 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
 app.use(cors({ origin: CORS_ORIGIN.split(',') }));
 app.use(express.json({ limit: '2mb' }));
 
-// API Routes — Finance
+// API Routes — Finance. Repeating transactions that have come due are written first (at most once a day, see recurring.service.ts)
+app.use(
+  ['/api/v1/transactions', '/api/v1/accounts', '/api/v1/budgets', '/api/v1/data', '/api/v1/recurring-transactions'],
+  asyncHandler(async (_req, _res, next) => {
+    await ensureGeneratedToday();
+    next();
+  })
+);
+app.use('/api/v1/recurring-transactions', recurringRoutes);
 app.use('/api/v1/transactions', transactionRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/accounts', accountRoutes);
