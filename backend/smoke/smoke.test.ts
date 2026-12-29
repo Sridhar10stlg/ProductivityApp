@@ -1015,3 +1015,30 @@ test('workbook: a Tools list (add, learned from tasks, rename follows the rows, 
   assert.ok(!after.includes('Alteryx Designer'));
   assert.equal((await get(`/tasks/${task.id}`)).data.wlTools, 'Alteryx Designer, SQL', 'removing leaves the task as it is');
 });
+
+test('completing a LeetCode item fills Streaks: habit ticked on that day and the problem added once', async () => {
+  const cfg = (await get('/streaks/config')).data;
+  const habit = cfg.habits.find((h: { name: string }) => /leetcode/i.test(h.name));
+  assert.ok(habit, 'the default LeetCode habit exists');
+
+  const t = (await post('/tasks', { title: 'LeetCode #1299: Replace Elements With Greatest Element On Right Side', wlTools: 'DSA, Array', wlProject: 'LeetCode' })).data;
+  const done = await put(`/tasks/${t.id}`, { completed: true, worklog: { date: '2027-03-04' } });
+  assert.equal(done.status, 200);
+  const lc = (await get('/streaks/leetcode')).data.entries.filter((e: { date: string }) => e.date === '2027-03-04');
+  assert.equal(lc.length, 1);
+  assert.equal(lc[0].problem, '#1299 Replace Elements With Greatest Element On Right Side');
+  assert.equal(lc[0].pattern, 'Array');
+  assert.equal(lc[0].link, 'https://leetcode.com/problems/replace-elements-with-greatest-element-on-right-side/');
+  const day = (await get('/streaks/days?from=2027-03-04&to=2027-03-04')).data[0];
+  assert.equal(day.entries[habit.id], 'DONE', 'the habit is ticked');
+
+  // reopen and complete again: still one problem
+  await put(`/tasks/${t.id}`, { completed: false });
+  await put(`/tasks/${t.id}`, { completed: true, worklog: { date: '2027-03-04' } });
+  assert.equal((await get('/streaks/leetcode')).data.entries.filter((e: { date: string }) => e.date === '2027-03-04').length, 1);
+
+  // an unrelated task touches nothing
+  const other = (await post('/tasks', { title: 'Buy milk' })).data;
+  await put(`/tasks/${other.id}`, { completed: true, worklog: { date: '2027-03-05' } });
+  assert.equal((await get('/streaks/leetcode')).data.entries.filter((e: { date: string }) => e.date === '2027-03-05').length, 0);
+});

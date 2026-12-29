@@ -362,3 +362,12 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 3. Click **Download .ics**: a file named after the task downloads. Open it (double-click, or import it in Google/Outlook/Apple Calendar): the event has a 10 minute alert before the start.
 4. Check your phone: the Google Calendar app shows the event and alerts you at the calendar's default time (the .ics file asks for 10 minutes).
 5. Change the time on the task: the buttons use the new time. The calendar event is not updated by itself (delete the old one and add again). Clearing the time hides the buttons.
+
+## AR. LeetCode in To-Do fills the Streaks module
+
+1. In **To-Do** create a task `LeetCode #1 : Two Sum` (any number and name). In its Workbook details put Tools `DSA, Array`.
+2. Tick it off (accept or skip the Log to Workbook dialog).
+3. Open **Streaks > LeetCode**: a row `#1 Two Sum` is there for today with a link, pattern `Array`, difficulty Easy (a word easy/medium/hard in the title or note changes it) and "solved solo". Edit the difficulty or minutes there if the guess is wrong.
+4. Open **Streaks > Today**: the LeetCode habit is ticked for the day (a day you ticked yourself, or marked N/A, is left as it was).
+5. Reopen the task and tick it again: nothing is added twice.
+6. A task like `Leetcode DSA (Learn or Solve)` (no problem number) only ticks the habit. A task that does not mention LeetCode changes nothing in Streaks.

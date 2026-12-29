@@ -7,6 +7,7 @@ import { CreateTaskInput, UpdateTaskInput, TaskQuery, CreateSubTaskInput, Update
 import { RepeatRule, RepeatUnit, nextDueDate, parseRepeatDays } from './recurrence';
 import { createWorklogFromTask } from '../worklog/worklog.service';
 import { learnOptions } from '../worklog/worklogOptions.service';
+import { autoLogLeetCode } from '../streaks/leetcode.autolog';
 import { HttpError } from '../../shared/utils/httpError';
 
 // Task > Sub-task > Step: one self-referencing Task table. level 0 = task, 1 = sub-task, 2 = step. A sub-task or step always
@@ -435,7 +436,7 @@ async function logWorklog(task: NonNullable<Awaited<ReturnType<typeof getTaskByI
   const derivedProject =
     task.level === 0 ? null : task.level === 1 ? task.ancestors[0]?.title ?? '' : `${task.ancestors[0]?.title ?? ''} > ${task.ancestors[1]?.title ?? ''}`;
 
-  await createWorklogFromTask({
+  const created = await createWorklogFromTask({
     sourceType,
     sourceId: task.id,
     title: task.title,
@@ -453,6 +454,17 @@ async function logWorklog(task: NonNullable<Awaited<ReturnType<typeof getTaskByI
       toolsTechSkills: pick('wlTools'),
     },
   });
+
+  // A LeetCode item also fills the Streaks module for that day (habit ticked, problem added to the LeetCode log).
+  // The item is already completed and logged, so a failure here must not undo that.
+  try {
+    await autoLogLeetCode(
+      { title: task.title, note: task.note, project: pick('wlProject'), account: pick('wlAccount'), tools: pick('wlTools') },
+      created.date ?? toDay(new Date()),
+    );
+  } catch (err) {
+    console.error('LeetCode auto-log failed:', err);
+  }
 }
 
 // Deleting an item deletes everything under it (sub-tasks, steps)
