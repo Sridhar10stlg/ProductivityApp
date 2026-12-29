@@ -333,3 +333,15 @@ No migration. Make a small file `merge.json` (Notepad is fine), using a date you
 4. Select tasks that all have their details and press Complete: no window, they just complete.
 5. Select two tasks without details, press Complete, then **Skip details**: both complete, and their Workbook rows show the warning icon.
 6. With "Don't ask again" on (Lists page), bulk Complete never asks.
+
+## AO. My Day time slots and e-mail reminders
+
+Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a Gmail app password, see `backend/.env.example`) and `MAIL_TO`, then restart the backend. Run `cd backend && npx prisma migrate deploy` first (the migration only adds columns).
+
+1. In **To-Do**, open a task that is in **My Day**. Under "Added to My Day" there are **From** and **To** time boxes. Set From 14:00 and To 14:30: the row shows a clock with `14:00-14:30`.
+2. Set a To earlier than From: a red message says the end must be after the start, nothing is saved. **Clear time** removes the slot.
+3. Open **My Day**: tasks with a time are listed first, earliest first; the rest follow.
+4. Under the time boxes the note says where the e-mail goes. Press **Send test e-mail**: a mail "ProductivityApp test" arrives.
+5. Give a task a From time 5 minutes from now. Within a minute you get "Coming up: ..." (10 minutes before the start; `REMINDER_MINUTES` changes it).
+6. Give another task a slot that ends in 1 or 2 minutes and do not tick it. After the end you get "Not done: ...". Tick a task before its end: no mail. Each mail comes once.
+7. Remove a task from My Day: its time is cleared. Mails only go while the backend is running; a slot from yesterday never sends anything.

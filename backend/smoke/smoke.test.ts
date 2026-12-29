@@ -970,3 +970,30 @@ test('to-do export and import carry the Workbook details (JSON and Excel), and l
   const opts = (await get('/worklog/options')).data;
   assert.ok(JSON.stringify(opts).includes('Carry project'));
 });
+
+test('my day time slots: saved, validated, cleared on leaving My Day; reminder e-mail is off without Gmail settings', async () => {
+  const t = (await post('/tasks', { title: 'Slot meeting', myDay: true })).data;
+  const ok = await put(`/tasks/${t.id}`, { startTime: '23:00', endTime: '23:30' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.data.startTime, ok.data.endTime], ['23:00', '23:30']);
+
+  assert.equal((await put(`/tasks/${t.id}`, { endTime: '22:00' })).status, 400, 'end before start');
+  assert.equal((await put(`/tasks/${t.id}`, { startTime: '9:5' })).status, 400, 'not HH:mm');
+  assert.equal((await put(`/tasks/${t.id}`, { startTime: null })).data.endTime, null, 'no start, no end');
+
+  const plain = (await post('/tasks', { title: 'Not in My Day' })).data;
+  assert.equal((await put(`/tasks/${plain.id}`, { startTime: '10:00' })).status, 400, 'needs My Day first');
+  assert.equal((await post('/tasks', { title: 'x', startTime: '10:00' })).status, 400);
+  assert.equal((await post('/tasks', { title: 'Born with a slot', myDay: true, startTime: '23:10', endTime: '23:20' })).data.startTime, '23:10');
+
+  await put(`/tasks/${t.id}`, { startTime: '23:00', endTime: '23:30' });
+  const left = await put(`/tasks/${t.id}`, { myDay: false });
+  assert.deepEqual([left.data.startTime, left.data.endTime], [null, null], 'leaving My Day clears the time');
+
+  const status = (await get('/reminders')).status; // not a route
+  assert.equal(status, 404);
+  const s = (await get('/reminders/status')).data;
+  assert.equal(s.configured, false);
+  assert.equal(s.leadMinutes, 10);
+  assert.equal((await post('/reminders/test', {})).status, 400, 'a test mail says it is not set up');
+});

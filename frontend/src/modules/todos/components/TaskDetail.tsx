@@ -25,6 +25,7 @@ import { ChildItem } from './ChildItem';
 import { RepeatControl } from './RepeatControl';
 import { TaskBreadcrumb } from './TaskBreadcrumb';
 import { WorkbookDetailsSection } from './WorkbookDetailsSection';
+import { TimeSlotSection } from './TimeSlotSection';
 import { LEVEL_NAME } from './TicketTag';
 import type { Task, Priority } from '../types/todo.types';
 
@@ -176,6 +177,7 @@ export function TaskDetail({ task, onClose, onNavigate }: TaskDetailProps) {
           onClick={() => updateTask({ id: task.id, data: { myDay: !task.myDay } })}
           sx={{ alignSelf: 'flex-start' }}
         />
+        {task.myDay && <TimeSlotSection task={task} />}
 
         {/* Sub-tasks (of a task) or steps (of a sub-task): each opens in this panel */}
         {canHaveChildren && (

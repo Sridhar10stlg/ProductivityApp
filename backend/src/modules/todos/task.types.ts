@@ -6,6 +6,7 @@ import { completionDetailsSchema } from '../worklog/worklog.types';
 const repeatUnit = z.enum(REPEAT_UNITS);
 const repeatEvery = z.number().int().min(1).max(99);
 const wlText = z.string().max(500).nullable().optional(); // a Workbook detail (nature, account, project, tools)
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must look like 14:30'); // a My Day time slot
 const repeatDays = z.string().regex(/^[0-6](,[0-6])*$/, 'Days must look like 1,3,5');
 
 export const createTaskSchema = z.object({
@@ -17,6 +18,8 @@ export const createTaskSchema = z.object({
   parentId: z.number().int().positive().optional(), // makes it a sub-task (of a task) or a step (of a sub-task)
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
+  startTime: clockTime.nullable().optional(),
+  endTime: clockTime.nullable().optional(),
   repeatUnit: repeatUnit.optional(),
   repeatEvery: repeatEvery.optional(),
   repeatDays: repeatDays.optional(),
@@ -33,6 +36,8 @@ export const updateTaskSchema = z.object({
   completeChildren: z.boolean().optional(), // with completed: true, also completes every open sub-task and step under it
   important: z.boolean().optional(),
   myDay: z.boolean().optional(),
+  startTime: clockTime.nullable().optional(), // null = no time slot
+  endTime: clockTime.nullable().optional(),
   dueDate: dateStringSchema.nullable().optional(),
   priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']).optional(),
   listId: z.number().int().positive().nullable().optional(), // null = take the task out of its list

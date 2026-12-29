@@ -56,6 +56,8 @@ export interface Task {
   important: boolean;
   myDay: boolean;
   myDayDate: string | null;
+  startTime: string | null; // "HH:mm", a time slot in My Day
+  endTime: string | null;
   dueDate: string | null;
   priority: Priority;
   sortOrder: number;
@@ -96,6 +98,8 @@ export interface CreateTaskData {
   parentId?: number; // makes it a sub-task (of a task) or a step (of a sub-task)
   important?: boolean;
   myDay?: boolean;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 export interface UpdateTaskData {
@@ -105,6 +109,8 @@ export interface UpdateTaskData {
   completeChildren?: boolean; // with completed: true, also completes everything open under it
   important?: boolean;
   myDay?: boolean;
+  startTime?: string | null; // null = no time slot
+  endTime?: string | null;
   dueDate?: string | null;
   priority?: Priority;
   listId?: number | null; // null = take the task out of its list

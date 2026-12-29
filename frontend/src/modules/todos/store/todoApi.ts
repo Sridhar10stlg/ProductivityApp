@@ -73,6 +73,16 @@ export const todoApi = createApi({
       invalidatesTags: ['Task', 'TaskStats', 'TaskList'],
     }),
 
+    getReminderStatus: builder.query<{ configured: boolean; to: string | null; leadMinutes: number }, void>({
+      query: () => '/reminders/status',
+      transformResponse: (response: ApiResponse<{ configured: boolean; to: string | null; leadMinutes: number }>) => response.data,
+    }),
+
+    sendTestEmail: builder.mutation<{ sent: boolean }, void>({
+      query: () => ({ url: '/reminders/test', method: 'POST', body: {} }),
+      transformResponse: (response: ApiResponse<{ sent: boolean }>) => response.data,
+    }),
+
     deleteTask: builder.mutation<void, number>({
       query: (id) => ({ url: `/tasks/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Task', 'TaskStats', 'TaskList'],
@@ -87,6 +97,8 @@ export const todoApi = createApi({
 });
 
 export const {
+  useGetReminderStatusQuery,
+  useSendTestEmailMutation,
   useGetListsQuery,
   useCreateListMutation,
   useUpdateListMutation,

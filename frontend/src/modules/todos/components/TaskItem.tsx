@@ -1,5 +1,6 @@
 import { useDispatch } from 'react-redux';
 import { Box, Checkbox, Typography, IconButton, Tooltip } from '@mui/material';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import RepeatIcon from '@mui/icons-material/Repeat';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
@@ -118,6 +119,12 @@ export function TaskItem({ task, selected, onClick, tree }: TaskItemProps) {
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', mt: 0.25, flexWrap: 'wrap' }}>
           <TicketTag ticketKey={task.ticketKey} level={task.level} />
+          {task.startTime && (
+            <Typography variant="caption" color={task.completed ? 'text.disabled' : 'primary.main'} fontWeight={600} data-testid="time-slot-label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+              <AccessTimeIcon sx={{ fontSize: 13 }} />
+              {task.endTime ? `${task.startTime}-${task.endTime}` : task.startTime}
+            </Typography>
+          )}
           {task.dueDate && (
             <Typography variant="caption" color={isOverdue ? 'error.main' : 'text.secondary'}>
               {dayjs(task.dueDate).format('MMM D')}

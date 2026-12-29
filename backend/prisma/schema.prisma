@@ -138,6 +138,11 @@ model Task {
   important     Boolean   @default(false)
   myDay         Boolean   @default(false)
   myDayDate     String? // "YYYY-MM-DD": the day it was added to My Day
+  // Optional time slot in My Day ("HH:mm", this machine's clock). The reminder and missed e-mails are sent once each (see reminders.service.ts).
+  startTime     String?
+  endTime       String?
+  reminderSentAt DateTime?
+  missedSentAt  DateTime?
   dueDate       String? // "YYYY-MM-DD"
   priority      String    @default("NONE") // NONE, LOW, MEDIUM, HIGH
   sortOrder     Int       @default(0)

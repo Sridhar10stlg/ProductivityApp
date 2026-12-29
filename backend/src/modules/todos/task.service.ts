@@ -100,6 +100,17 @@ export async function getTaskByKey(key: string) {
   return task ? present(task) : null;
 }
 
+// The time slot columns for a start and optional end ("HH:mm"), after checking they make sense. Resets the "e-mail sent" marks.
+function slotColumns(start: string | null, end: string | null, inMyDay = true) {
+  if (!inMyDay) throw HttpError.badRequest('Add the task to My Day before giving it a time');
+  if (end && !start) throw HttpError.badRequest('Give a start time before an end time');
+  if (start && end && end <= start) throw HttpError.badRequest('The end time must be after the start time');
+  // A slot that is already over when it is saved never sends a "missed" mail (it would arrive the same minute)
+  const now = new Date();
+  const over = start !== null && (end ?? start) <= `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return { startTime: start, endTime: end, reminderSentAt: null, missedSentAt: over ? now : null };
+}
+
 export async function getTasks(query: TaskQuery) {
   if (query.q) return searchTasks(query.q);
   const where: Record<string, unknown> = {};
@@ -195,6 +206,7 @@ export async function createTask(data: CreateTaskInput) {
         important: data.important || false,
         myDay: data.myDay || false,
         myDayDate: data.myDay ? todayDay() : undefined,
+        ...(data.startTime || data.endTime ? slotColumns(data.startTime ?? null, data.endTime ?? null, !!data.myDay) : {}),
         parentId: parent?.id ?? null,
         level: parent ? parent.level + 1 : 0,
         ticketKey,
@@ -267,9 +279,23 @@ export async function updateTask(id: number, data: UpdateTaskInput) {
     completingNow = data.completed === true;
   }
 
+  // A time slot (start, and an optional end) belongs to a task that is in My Day; leaving My Day clears it. A new slot, or adding
+  // the task to My Day again, makes the reminder and missed e-mails due again.
+  const inMyDayToday = existing.myDay && existing.myDayDate === todayDay();
+  const myDayAfter = data.myDay !== undefined ? data.myDay : inMyDayToday;
   if (data.myDay !== undefined) {
     updateData.myDay = data.myDay;
     updateData.myDayDate = data.myDay ? todayDay() : null;
+  }
+  if (data.myDay === false) {
+    Object.assign(updateData, slotColumns(null, null));
+  } else if (data.startTime !== undefined || data.endTime !== undefined) {
+    if (!myDayAfter) throw HttpError.badRequest('Add the task to My Day before giving it a time');
+    const start = data.startTime !== undefined ? data.startTime : existing.startTime;
+    const end = data.startTime === null ? null : data.endTime !== undefined ? data.endTime : existing.endTime; // no start, no end
+    Object.assign(updateData, slotColumns(start, end));
+  } else if (data.myDay === true && !inMyDayToday) {
+    Object.assign(updateData, slotColumns(existing.startTime, existing.endTime)); // back in My Day on a new day: due again
   }
 
   if (data.dueDate !== undefined) {

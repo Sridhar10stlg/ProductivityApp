@@ -15,6 +15,8 @@ import { ensureGeneratedToday } from './modules/expenses/recurring.service';
 import { asyncHandler } from './shared/middleware/asyncHandler';
 import { taskListRoutes } from './modules/todos/taskList.routes';
 import { taskRoutes } from './modules/todos/task.routes';
+import { reminderRoutes } from './modules/todos/reminders.routes';
+import { startReminders } from './modules/todos/reminders.service';
 import { todoImportExportRoutes } from './modules/todos/todoImportExport.routes';
 import { worklogRoutes } from './modules/worklog/worklog.routes';
 import { worklogImportExportRoutes } from './modules/worklog/worklogImportExport.routes';
@@ -52,6 +54,7 @@ app.use('/api/v1/data', importExportRoutes);
 
 // API Routes — To-Do
 app.use('/api/v1/lists', taskListRoutes);
+app.use('/api/v1/reminders', reminderRoutes);
 app.use('/api/v1/tasks/data', todoImportExportRoutes);
 app.use('/api/v1/tasks', taskRoutes);
 
@@ -92,6 +95,7 @@ app.listen(Number(PORT), HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`);
   if (fs.existsSync(path.join(FRONTEND_DIR, 'index.html'))) console.log(`Serving the built app from ${FRONTEND_DIR}`);
   startBackups();
+  startReminders();
 });
 
 export default app;

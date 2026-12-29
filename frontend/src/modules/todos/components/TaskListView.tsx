@@ -166,6 +166,10 @@ export function TaskListView({ onOpenSidebar }: { onOpenSidebar?: () => void }) 
   useEffect(() => { setPendingOrder(null); }, [tasks]);
 
   let incompleteTasks = sortTasks(tasks.filter((t) => !t.completed), sortKey);
+  // My Day is a timetable: timed tasks first by start time, the rest after them in their usual order
+  if (selectedView === 'myday' && sortKey === 'MANUAL' && incompleteTasks.some((t) => t.startTime)) {
+    incompleteTasks = [...incompleteTasks].sort((a, b) => (a.startTime ? 0 : 1) - (b.startTime ? 0 : 1) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+  }
   if (pendingOrder) {
     const rank = new Map(pendingOrder.map((id, i) => [id, i]));
     incompleteTasks = [...incompleteTasks].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
