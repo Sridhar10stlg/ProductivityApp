@@ -44,7 +44,7 @@ before(async () => {
   fs.mkdirSync(path.join(siteDir, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(siteDir, 'index.html'), '<!doctype html><title>smoke-app</title>');
   fs.writeFileSync(path.join(siteDir, 'assets', 'app.js'), 'console.log("smoke")');
-  const env = { ...process.env, DATABASE_URL: `file:${dbFile}`, PORT: String(PORT), BACKUP_DISABLED: 'true', FRONTEND_DIR: siteDir };
+  const env = { ...process.env, DATABASE_URL: `file:${dbFile}`, PORT: String(PORT), BACKUP_DISABLED: 'true', FRONTEND_DIR: siteDir, GMAIL_USER: '', GMAIL_APP_PASSWORD: '', MAIL_TO: '', REMINDER_MINUTES: '10' }; // never mail from a test, whatever backend/.env holds
 
   execSync('npx prisma migrate deploy', { cwd: backendDir, env, stdio: 'pipe' });
 
@@ -996,4 +996,22 @@ test('my day time slots: saved, validated, cleared on leaving My Day; reminder e
   assert.equal(s.configured, false);
   assert.equal(s.leadMinutes, 10);
   assert.equal((await post('/reminders/test', {})).status, 400, 'a test mail says it is not set up');
+});
+
+test('workbook: a Tools list (add, learned from tasks, rename follows the rows, remove)', async () => {
+  const added = await post('/worklog/options', { kind: 'TOOL', value: 'Alteryx' });
+  assert.equal(added.status, 201);
+  assert.equal((await post('/worklog/options', { kind: 'TOOL', value: 'alteryx' })).status, 409, 'duplicate');
+  await post('/tasks', { title: 'Tool learner', wlTools: 'Power BI, Alteryx' });
+  const names = ((await get('/worklog/options')).data.toolList as { value: string }[]).map((t) => t.value);
+  assert.ok(names.includes('Alteryx') && names.includes('Power BI'), 'a tool typed on a task joins the list');
+
+  const task = (await post('/tasks', { title: 'Tool rename', wlTools: 'Alteryx, SQL' })).data;
+  const id = (((await get('/worklog/options')).data.toolList as { id: number; value: string }[]).find((t) => t.value === 'Alteryx'))!.id;
+  assert.equal((await put(`/worklog/options/${id}`, { value: 'Alteryx Designer' })).status, 200);
+  assert.equal((await get(`/tasks/${task.id}`)).data.wlTools, 'Alteryx Designer, SQL', 'the task follows the rename');
+  assert.equal((await del(`/worklog/options/${id}`)).status, 200);
+  const after = ((await get('/worklog/options')).data.toolList as { value: string }[]).map((t) => t.value);
+  assert.ok(!after.includes('Alteryx Designer'));
+  assert.equal((await get(`/tasks/${task.id}`)).data.wlTools, 'Alteryx Designer, SQL', 'removing leaves the task as it is');
 });

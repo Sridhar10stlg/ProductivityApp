@@ -176,8 +176,8 @@ function wlColumns(data: WlInput) {
 
 // A nature, account or project typed in without being on the lists yet is added to them
 async function learnWorkbookDetails(d: WlInput) {
-  if (d.wlNature || d.wlAccount || d.wlProject) {
-    await learnOptions(prisma, { natureOfWork: d.wlNature, account: d.wlAccount, projectWork: d.wlProject });
+  if (d.wlNature || d.wlAccount || d.wlProject || d.wlTools) {
+    await learnOptions(prisma, { natureOfWork: d.wlNature, account: d.wlAccount, projectWork: d.wlProject, toolsTechSkills: d.wlTools });
   }
 }
 

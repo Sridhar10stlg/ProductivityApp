@@ -316,7 +316,7 @@ export async function importTasks(
         ticketKey: await nextTicketKey(tx, targetListId),
       },
     });
-    await learnOptions(tx, { natureOfWork: t.wlNature, account: t.wlAccount, projectWork: t.wlProject });
+    await learnOptions(tx, { natureOfWork: t.wlNature, account: t.wlAccount, projectWork: t.wlProject, toolsTechSkills: t.wlTools });
     if (level >= 2) issues.tooDeep += t.subtasks.length;
     if (level < 2) {
       for (const [i, child] of t.subtasks.entries()) await createTree(tx, child, created.id, level + 1, i);

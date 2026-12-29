@@ -164,6 +164,7 @@ export function WorklogListsPage() {
         <Stack direction="row" gap={2} flexWrap="wrap" alignItems="flex-start">
           <ListCard title="Nature of Work" kind="NATURE" items={data.natures} addLabel="Add a nature of work" onDelete={setPending} testId="list-nature" />
           <ListCard title="Status" kind="STATUS" items={data.statuses} addLabel="Add a status" onDelete={setPending} testId="list-status" />
+          <ListCard title="Tools / Technology / Skills" kind="TOOL" items={data.toolList} addLabel="Add a tool or skill" onDelete={setPending} testId="list-tool" />
           <Paper variant="outlined" sx={{ p: 2, flex: '2 1 420px', minWidth: 300 }}>
             <Typography fontWeight={700} sx={{ color: '#4a148c' }}>Accounts and their projects</Typography>
             <Typography variant="caption" color="text.secondary">The Project / Work dropdown shows the projects of the chosen account.</Typography>

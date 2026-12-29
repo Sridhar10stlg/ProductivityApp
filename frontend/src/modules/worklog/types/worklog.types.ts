@@ -60,7 +60,7 @@ export interface CreateWorklogData {
 export type WorklogColumn = keyof Omit<WorklogEntry, 'id' | 'sourceType' | 'sourceId' | 'sourceTicketKey' | 'createdAt' | 'updatedAt'>;
 
 // ─── Dropdown lists ───
-export type OptionKind = 'NATURE' | 'ACCOUNT' | 'STATUS' | 'PROJECT';
+export type OptionKind = 'NATURE' | 'ACCOUNT' | 'STATUS' | 'PROJECT' | 'TOOL';
 export interface OptionItem {
   id: number;
   value: string;
@@ -73,6 +73,7 @@ export interface OptionLists {
   natures: OptionItem[];
   accounts: AccountItem[];
   statuses: OptionItem[];
+  toolList: OptionItem[];
   tools: string[];
 }
 

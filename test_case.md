@@ -345,3 +345,12 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 5. Give a task a From time 5 minutes from now. Within a minute you get "Coming up: ..." (10 minutes before the start; `REMINDER_MINUTES` changes it).
 6. Give another task a slot that ends in 1 or 2 minutes and do not tick it. After the end you get "Not done: ...". Tick a task before its end: no mail. Each mail comes once.
 7. Remove a task from My Day: its time is cleared. Mails only go while the backend is running; a slot from yesterday never sends anything.
+
+## AP. Tools list, and adding choices from the To-Do page
+
+1. Open **Worklog > Lists**: next to Nature of Work and Status there is a **Tools / Technology / Skills** card. Tools you already used in the Workbook are listed with a count.
+2. Type a new tool (say `Alteryx`) in its box and press Enter: it is added. Typing the same name again is refused.
+3. Pencil on a tool renames it: Workbook rows and To-Do tasks that used the old name show the new one. The bin removes it from the dropdown only; rows keep their text.
+4. Open **To-Do**, pick a task, scroll to **Workbook details**. In **Tools / Technology / Skills** type a new tool and press Enter. Go to Worklog > Lists: it is there at once.
+5. The same works for **Nature of Work**, **Account** and **Project / Work** (a project goes under the chosen account). The line under the fields says so and links to the Lists page.
+6. Tick a task off with the "Log to Workbook" dialog: new text typed into its dropdowns joins the lists the same way.

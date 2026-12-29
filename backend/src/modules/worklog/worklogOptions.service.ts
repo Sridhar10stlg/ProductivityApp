@@ -8,7 +8,7 @@ import { splitTools } from './worklog.engine';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export const OPTION_KINDS = ['NATURE', 'ACCOUNT', 'STATUS', 'PROJECT'] as const;
+export const OPTION_KINDS = ['NATURE', 'ACCOUNT', 'STATUS', 'PROJECT', 'TOOL'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 
 const DEFAULT_STATUSES = ['Completed', 'In Progress', 'Pending', 'Blocked'];
@@ -42,15 +42,22 @@ export interface OptionLists {
   natures: OptionItem[];
   accounts: AccountItem[];
   statuses: OptionItem[];
-  tools: string[]; // tools and skills already used, most used first (suggestions; the field itself is free text)
+  toolList: OptionItem[]; // the Tools / Technology / Skills list, with how many rows use each
+  tools: string[]; // the same names, most used first (the dropdown suggestions)
 }
 
 export async function getOptions(): Promise<OptionLists> {
   await ensureDefaults();
-  const [options, entries] = await Promise.all([
+  const [first, entries] = await Promise.all([
     prisma.worklogOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     prisma.worklogEntry.findMany({ select: { natureOfWork: true, account: true, projectWork: true, status: true, toolsTechSkills: true } }),
   ]);
+  // Tools already used in the log (before the list existed) join the list, so they can be renamed or removed here
+  const known = new Set(first.filter((o) => o.kind === 'TOOL').map((o) => o.value.toLowerCase()));
+  const missing = new Map<string, string>();
+  for (const e of entries) for (const t of splitTools(e.toolsTechSkills)) if (!known.has(t.toLowerCase()) && t.length <= MAX_LENGTH) missing.set(t.toLowerCase(), t);
+  for (const name of missing.values()) await learnOptions(prisma, { toolsTechSkills: name });
+  const options = missing.size ? await prisma.worklogOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }) : first;
 
   const count = (pick: (e: (typeof entries)[number]) => string | null) => {
     const m = new Map<string, number>();
@@ -79,6 +86,7 @@ export async function getOptions(): Promise<OptionLists> {
     }
   }
 
+  const toolItems = options.filter((o) => o.kind === 'TOOL').map((o) => ({ id: o.id, value: o.value, used: toolUse.get(o.value.toLowerCase())?.n ?? 0 }));
   const item = (o: { id: number; value: string }, used: number): OptionItem => ({ id: o.id, value: o.value, used });
   const ofKind = (k: OptionKind) => options.filter((o) => o.kind === k);
   return {
@@ -90,7 +98,8 @@ export async function getOptions(): Promise<OptionLists> {
         .filter((p) => p.kind === 'PROJECT' && p.parentId === a.id)
         .map((p) => item(p, projectUse.get(`${a.value.toLowerCase()}\u0000${p.value.toLowerCase()}`) ?? 0)),
     })),
-    tools: [...toolUse.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((t) => t.name),
+    toolList: toolItems,
+    tools: [...toolItems].sort((a, b) => b.used - a.used || a.value.localeCompare(b.value)).map((t) => t.value),
   };
 }
 
@@ -141,6 +150,26 @@ export async function renameOption(id: number, rawValue: string) {
       const ids = entries.filter((e) => hit(e.natureOfWork)).map((e) => e.id);
       await tx.worklogEntry.updateMany({ where: { id: { in: ids } }, data: { natureOfWork: value } });
       await tx.task.updateMany({ where: { id: { in: tasks.filter((t) => hit(t.wlNature)).map((t) => t.id) } }, data: { wlNature: value } });
+    } else if (option.kind === 'TOOL') {
+      // tools are comma separated text: swap the one name inside each list (case-insensitive), drop it if the new name is already there
+      const swap = (text: string | null) => {
+        const parts = splitTools(text);
+        if (!parts.some((t) => same(t, old))) return null;
+        const out: string[] = [];
+        for (const t of parts) {
+          const n = same(t, old) ? value : t;
+          if (!out.some((x) => same(x, n))) out.push(n);
+        }
+        return out.join(', ');
+      };
+      for (const e of await tx.worklogEntry.findMany({ select: { id: true, toolsTechSkills: true } })) {
+        const next = swap(e.toolsTechSkills);
+        if (next !== null) await tx.worklogEntry.update({ where: { id: e.id }, data: { toolsTechSkills: next } });
+      }
+      for (const t of await tx.task.findMany({ where: { wlTools: { not: null } }, select: { id: true, wlTools: true } })) {
+        const next = swap(t.wlTools);
+        if (next !== null) await tx.task.update({ where: { id: t.id }, data: { wlTools: next } });
+      }
     } else if (option.kind === 'STATUS') {
       await tx.worklogEntry.updateMany({ where: { id: { in: entries.filter((e) => hit(e.status)).map((e) => e.id) } }, data: { status: value } });
     } else if (option.kind === 'ACCOUNT') {
@@ -175,6 +204,7 @@ export interface UsedValues {
   account?: string | null;
   projectWork?: string | null;
   status?: string | null;
+  toolsTechSkills?: string | null; // comma separated; each tool joins the Tools list
 }
 
 // A value typed into a dropdown that is not in its list yet is added (a project goes under its account), so every value
@@ -188,6 +218,7 @@ export async function learnOptions(db: Db, used: UsedValues) {
     const last = await db.worklogOption.aggregate({ where: { kind, parentId }, _max: { sortOrder: true } });
     return db.worklogOption.create({ data: { kind, value, parentId, sortOrder: (last._max.sortOrder ?? 0) + 1 } });
   };
+  for (const tool of splitTools(used.toolsTechSkills)) await add('TOOL', tool);
   await add('NATURE', used.natureOfWork);
   await add('STATUS', used.status);
   const account = await add('ACCOUNT', used.account);

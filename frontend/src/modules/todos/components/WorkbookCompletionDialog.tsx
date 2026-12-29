@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
 import dayjs from 'dayjs';
-import { ComboField, ToolsField, useWorkbookLists } from '../../worklog/components/WorkbookFields';
+import { ComboField, ToolsField, splitTools, useWorkbookLists } from '../../worklog/components/WorkbookFields';
 import { setAskOnComplete } from '../../worklog/askOnComplete';
 import type { CompletionDetails, WorkbookDetails } from '../types/todo.types';
 
@@ -53,12 +53,12 @@ function Form({ title, known, onSkip, onSubmit, onCancel, count }: Props) {
       <DialogContent>
         <Stack gap={2} sx={{ pt: 1.5 }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-            <ComboField label="Nature of Work" value={nature} options={lists.natures} onChange={setNature} helperText={fromTask(known.nature)} testId="wb-nature" />
-            <ComboField label="Account" value={account} options={lists.accounts} onChange={(v) => { setAccount(v); }} helperText={fromTask(known.account)} testId="wb-account" />
-            <ComboField label="Project / Work" value={project} options={lists.projectsFor(account)} onChange={setProject} helperText={fromTask(known.project) ?? (account ? `Projects of ${account}` : undefined)} testId="wb-project" />
+            <ComboField label="Nature of Work" value={nature} options={lists.natures} onChange={(v) => { lists.addToList('NATURE', v); setNature(v); }} helperText={fromTask(known.nature)} testId="wb-nature" />
+            <ComboField label="Account" value={account} options={lists.accounts} onChange={(v) => { lists.addToList('ACCOUNT', v); setAccount(v); }} helperText={fromTask(known.account)} testId="wb-account" />
+            <ComboField label="Project / Work" value={project} options={lists.projectsFor(account)} onChange={(v) => { lists.addToList('PROJECT', v, account); setProject(v); }} helperText={fromTask(known.project) ?? (account ? `Projects of ${account}` : undefined)} testId="wb-project" />
             <ComboField label="Status" value={status} options={lists.statuses} onChange={setStatus} testId="wb-status" />
           </Box>
-          <ToolsField label="Tools / Technology / Skills" value={tools} suggestions={lists.tools} onChange={setTools} testId="wb-tools" />
+          <ToolsField label="Tools / Technology / Skills" value={tools} suggestions={lists.tools} onChange={(v) => { splitTools(v).forEach((t) => lists.addToList('TOOL', t)); setTools(v); }} testId="wb-tools" />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '180px 1fr' }, gap: 2 }}>
             <TextField size="small" type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} InputLabelProps={{ shrink: true }} />
             {!many && <TextField size="small" label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />}
