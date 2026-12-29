@@ -371,3 +371,10 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 4. Open **Streaks > Today**: the LeetCode habit is ticked for the day (a day you ticked yourself, or marked N/A, is left as it was).
 5. Reopen the task and tick it again: nothing is added twice.
 6. A task like `Leetcode DSA (Learn or Solve)` (no problem number) only ticks the habit. A task that does not mention LeetCode changes nothing in Streaks.
+
+## AS. Streaks: Food group
+
+1. Open **Streaks > Today**: habits are in four groups: Anchor, **Food** (Breakfast, Lunch, Dinner, Fruits/Dry fruits), Body, Brain. The summary card has a Food line (needed 3).
+2. Tick 3 Food habits, half of the Anchor habits, 2 Body and 1 Brain: the day shows Productive. Untick one Food habit: it falls back to "Not yet" and the hint says "1 more Food".
+3. Streaks > Settings: **Food habits needed** is next to Body and Brain; the sentence under the fields lists all four checks. Changing it recalculates every past day.
+4. In Settings, a habit's group can be set to Food (new habits too).

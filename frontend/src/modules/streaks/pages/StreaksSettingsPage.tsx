@@ -56,6 +56,7 @@ export function StreaksSettingsPage() {
   const [productive, setProductive] = useState('');
   const [planC, setPlanC] = useState('');
   const [weeklyGoal, setWeeklyGoal] = useState('');
+  const [foodMin, setFoodMin] = useState('');
   const [bodyMin, setBodyMin] = useState('');
   const [brainMin, setBrainMin] = useState('');
   const [gateEasy, setGateEasy] = useState('');
@@ -76,6 +77,7 @@ export function StreaksSettingsPage() {
     setProductive(pct(s.productiveThreshold));
     setPlanC(pct(s.planCThreshold));
     setWeeklyGoal(String(s.weeklyGoal));
+    setFoodMin(String(s.foodNeeded));
     setBodyMin(String(s.bodyNeeded));
     setBrainMin(String(s.brainNeeded));
     setGateEasy(String(s.gateEasy));
@@ -99,6 +101,7 @@ export function StreaksSettingsPage() {
         productiveThreshold: productiveN / 100,
         planCThreshold: planCN / 100,
         weeklyGoal: goalN,
+        foodNeeded: Math.max(0, parseInt(foodMin, 10) || 0),
         bodyNeeded: Math.max(0, parseInt(bodyMin, 10) || 0),
         brainNeeded: Math.max(0, parseInt(brainMin, 10) || 0),
         gateEasy: Math.max(0, parseInt(gateEasy, 10) || 0),
@@ -169,6 +172,9 @@ export function StreaksSettingsPage() {
                   {numberField('Plan C threshold (%)', planC, setPlanC, 'Anchor share on a Plan C day (sick, drained)', { inputProps: { min: 1, max: 100 } })}
                 </Grid>
                 <Grid item xs={12} sm={6}>
+                  {numberField('Food habits needed', foodMin, setFoodMin, 'Per day', { inputProps: { min: 0 } })}
+                </Grid>
+                <Grid item xs={12} sm={6}>
                   {numberField('Body habits needed', bodyMin, setBodyMin, 'Per day', { inputProps: { min: 0 } })}
                 </Grid>
                 <Grid item xs={12} sm={6}>
@@ -182,7 +188,7 @@ export function StreaksSettingsPage() {
                 <Grid item xs={12} sm={4}>{numberField('Medium problems', gateMedium, setGateMedium, undefined, { inputProps: { min: 0 } })}</Grid>
               </Grid>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                A Productive Day: at least {productive}% of that day's Anchor habits, {bodyMin} Body and {brainMin} Brain habits.
+                A Productive Day: at least {productive}% of that day's Anchor habits, {foodMin} Food, {bodyMin} Body and {brainMin} Brain habits.
               </Typography>
               <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Button variant="contained" onClick={saveSettings} disabled={savingSettings}>Save plan settings</Button>

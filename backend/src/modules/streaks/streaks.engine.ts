@@ -11,7 +11,8 @@ export interface EngineSettings {
   productiveThreshold: number;
   planCThreshold: number;
   weeklyGoal: number;
-  // Habits to do from the Body and Brain groups for a productive day.
+  // Habits to do from the Food, Body and Brain groups for a productive day.
+  foodNeeded: number;
   bodyNeeded: number;
   brainNeeded: number;
 }
@@ -53,10 +54,12 @@ export interface DayScore {
   // Habits in play that day and how many are done.
   applicable: number;
   done: number;
-  // The three checks of a productive day: most Anchor habits, enough Body, enough Brain.
+  // The four checks of a productive day: most Anchor habits, enough Food, enough Body, enough Brain.
   anchorDone: number;
   anchorNeeded: number;
   anchorTotal: number;
+  foodDone: number;
+  foodNeeded: number;
   bodyDone: number;
   bodyNeeded: number;
   brainDone: number;
@@ -185,11 +188,12 @@ export function scoreDay(
   // A day marked well spent counts as logged even when no habit was ticked (a trip, say).
   const logged = (hasEntries || wellSpent) && !neutral;
 
-  // Three checks per day. Anchor: a share of that day's Anchor habits. Body and Brain: a minimum number of
+  // Four checks per day. Anchor: a share of that day's Anchor habits. Food, Body and Brain: a minimum number of
   // habits (never more than the group has available that day). "Not applicable" habits drop out; weekly-target
   // habits are bonuses that count when done but are never required.
   const groups = {
     ANCHOR: { done: 0, required: 0, capable: 0 },
+    FOOD: { done: 0, required: 0, capable: 0 },
     BODY: { done: 0, required: 0, capable: 0 },
     BRAIN: { done: 0, required: 0, capable: 0 },
   };
@@ -216,13 +220,14 @@ export function scoreDay(
     }
   }
   const anchorNeeded = roundUpShare(ctx.settings.productiveThreshold, groups.ANCHOR.required);
+  const foodNeeded = Math.min(ctx.settings.foodNeeded, groups.FOOD.capable);
   const bodyNeeded = Math.min(ctx.settings.bodyNeeded, groups.BODY.capable);
   const brainNeeded = Math.min(ctx.settings.brainNeeded, groups.BRAIN.capable);
 
   let result: DayResult | null = null;
   if (logged) {
     // `done > 0`: a day where every habit is marked not applicable has nothing to be productive about (it can still be marked well spent)
-    if (done > 0 && groups.ANCHOR.done >= anchorNeeded && groups.BODY.done >= bodyNeeded && groups.BRAIN.done >= brainNeeded) {
+    if (done > 0 && groups.ANCHOR.done >= anchorNeeded && groups.FOOD.done >= foodNeeded && groups.BODY.done >= bodyNeeded && groups.BRAIN.done >= brainNeeded) {
       result = 'PRODUCTIVE';
     } else if (wellSpent) {
       result = 'WELL_SPENT';
@@ -247,6 +252,8 @@ export function scoreDay(
     anchorDone: groups.ANCHOR.done,
     anchorNeeded,
     anchorTotal: groups.ANCHOR.required,
+    foodDone: groups.FOOD.done,
+    foodNeeded,
     bodyDone: groups.BODY.done,
     bodyNeeded,
     brainDone: groups.BRAIN.done,

@@ -39,9 +39,9 @@ export const todayString = () => dayjs().format('YYYY-MM-DD');
 const DEFAULT_HABITS: { name: string; group: string }[] = [
   { name: 'Wake before 8', group: 'ANCHOR' },
   { name: 'Plan the day', group: 'ANCHOR' },
-  { name: 'Breakfast', group: 'ANCHOR' },
+  { name: 'Breakfast', group: 'FOOD' },
   { name: 'Office', group: 'ANCHOR' },
-  { name: 'Lunch', group: 'ANCHOR' },
+  { name: 'Lunch', group: 'FOOD' },
   { name: 'Not home before 6', group: 'ANCHOR' },
   { name: 'Walking', group: 'ANCHOR' },
   { name: 'German', group: 'ANCHOR' },
@@ -107,6 +107,7 @@ export async function updateSettings(data: UpdateSettingsInput) {
   if (data.productiveThreshold !== undefined) updateData.productiveThreshold = data.productiveThreshold;
   if (data.planCThreshold !== undefined) updateData.planCThreshold = data.planCThreshold;
   if (data.weeklyGoal !== undefined) updateData.weeklyGoal = data.weeklyGoal;
+  if (data.foodNeeded !== undefined) updateData.foodNeeded = data.foodNeeded;
   if (data.bodyNeeded !== undefined) updateData.bodyNeeded = data.bodyNeeded;
   if (data.brainNeeded !== undefined) updateData.brainNeeded = data.brainNeeded;
   if (data.gateEasy !== undefined) updateData.gateEasy = data.gateEasy;
@@ -175,6 +176,7 @@ async function loadContext(): Promise<EngineContext> {
     productiveThreshold: settings.productiveThreshold,
     planCThreshold: settings.planCThreshold,
     weeklyGoal: settings.weeklyGoal,
+    foodNeeded: settings.foodNeeded,
     bodyNeeded: settings.bodyNeeded,
     brainNeeded: settings.brainNeeded,
   };

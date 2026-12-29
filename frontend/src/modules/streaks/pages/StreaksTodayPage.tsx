@@ -37,7 +37,7 @@ import {
 import { GROUP_COLORS, GROUP_LABELS, PLAN_LABELS } from '../types/streaks.types';
 import type { DayScore, HabitGroup, PlanType, StreaksSummary } from '../types/streaks.types';
 
-const GROUPS: HabitGroup[] = ['ANCHOR', 'BODY', 'BRAIN'];
+const GROUPS: HabitGroup[] = ['ANCHOR', 'FOOD', 'BODY', 'BRAIN'];
 
 function motivation(summary: StreaksSummary, day: DayScore, isToday: boolean): { severity: 'success' | 'info' | 'warning'; text: string } {
   const { current, best } = summary.overall;
@@ -55,6 +55,7 @@ function motivation(summary: StreaksSummary, day: DayScore, isToday: boolean): {
   }
   const parts = [
     { n: Math.max(0, day.anchorNeeded - day.anchorDone), name: 'Anchor' },
+    { n: Math.max(0, day.foodNeeded - day.foodDone), name: 'Food' },
     { n: Math.max(0, day.bodyNeeded - day.bodyDone), name: 'Body' },
     { n: Math.max(0, day.brainNeeded - day.brainDone), name: 'Brain' },
   ]
@@ -132,6 +133,7 @@ export function StreaksTodayPage() {
               </Box>
               {[
                 { name: 'Anchor', done: day.anchorDone, needed: day.anchorNeeded, note: `of ${day.anchorTotal}` },
+                { name: 'Food', done: day.foodDone, needed: day.foodNeeded, note: '' },
                 { name: 'Body', done: day.bodyDone, needed: day.bodyNeeded, note: '' },
                 { name: 'Brain', done: day.brainDone, needed: day.brainNeeded, note: '' },
               ].map((c) => {

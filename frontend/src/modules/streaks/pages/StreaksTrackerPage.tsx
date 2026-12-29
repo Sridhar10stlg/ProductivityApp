@@ -28,7 +28,7 @@ import { useGetConfigQuery, useGetDaysQuery, useSaveDayMutation } from '../store
 import { GROUP_COLORS, GROUP_LABELS } from '../types/streaks.types';
 import type { HabitGroup, PlanType } from '../types/streaks.types';
 
-const GROUPS: HabitGroup[] = ['ANCHOR', 'BODY', 'BRAIN'];
+const GROUPS: HabitGroup[] = ['ANCHOR', 'FOOD', 'BODY', 'BRAIN'];
 
 export function StreaksTrackerPage() {
   const [month, setMonth] = useState(dayjs().startOf('month'));
@@ -59,7 +59,7 @@ export function StreaksTrackerPage() {
         <IconButton onClick={() => setMonth(month.add(1, 'month'))}><ChevronRightIcon /></IconButton>
         <Button onClick={() => setMonth(dayjs().startOf('month'))}>This month</Button>
         <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
-          Plan starts {dayjs(startDate).format('D MMM YYYY')}. Done is habits done out of the habits in play that day. A Productive Day needs half of the Anchor habits, enough Body and enough Brain habits. A grey cell is a day the habit is not part of: before it was added or not scheduled that day. You can still tick it.
+          Plan starts {dayjs(startDate).format('D MMM YYYY')}. Done is habits done out of the habits in play that day. A Productive Day needs half of the Anchor habits, enough Food, enough Body and enough Brain habits. A grey cell is a day the habit is not part of: before it was added or not scheduled that day. You can still tick it.
         </Typography>
       </Box>
 

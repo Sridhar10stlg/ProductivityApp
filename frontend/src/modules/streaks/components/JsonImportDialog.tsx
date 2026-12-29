@@ -27,7 +27,7 @@ interface Props {
   onDone: (result: JsonImportResult) => void;
 }
 
-const GROUPS: HabitGroup[] = ['ANCHOR', 'BODY', 'BRAIN'];
+const GROUPS: HabitGroup[] = ['ANCHOR', 'FOOD', 'BODY', 'BRAIN'];
 
 // Select values: "skip", "map:<habitId>" or "create:<GROUP>"
 const initialChoice = (h: JsonPreviewHabit) =>

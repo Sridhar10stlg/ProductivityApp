@@ -147,9 +147,8 @@ Weekly, Trends (day heatmap and weekly charts), LeetCode, Settings.
 - Settings (start date, thresholds, weekly goal, LeetCode gates) and habits are all editable
   in the Settings page. Defaults (the workbook's 19 habits) are created lazily by
   `ensureDefaults()` on first use, not by `prisma db seed`.
-- **A Productive Day is three checks, no points.** At least half of that day's Anchor habits
-  (`HabitSettings.productiveThreshold`), `bodyNeeded` (2) Body habits and `brainNeeded` (1) Brain habits, the
-  Body/Brain minimums capped at what the group has available that day. N/A habits drop out. A habit has an optional
+- **A Productive Day is four checks, no points.** At least `productiveThreshold` of that day's Anchor habits, `foodNeeded` (3) Food habits (group `FOOD`: Breakfast, Lunch, Dinner, Fruits/Dry fruits; added 2026-12-30, migration `streaks_food_group`), `bodyNeeded` (2) Body habits and `brainNeeded` (1) Brain habits, the
+  Food/Body/Brain minimums capped at what the group has available that day. N/A habits drop out. A habit has an optional
   `weekdays` schedule (`"1,2,3,4,5"`, 0=Sun; unscheduled days never break its streak; a one-off tick on an
   unscheduled day just counts), an optional `startDate` (before it the habit is not part of the day), or a
   `weeklyTarget` ("N days a week", Monday-Sunday): a bonus that counts when done, never required; its streak

@@ -9,7 +9,7 @@ import { HttpError } from '../../shared/utils/httpError';
 dayjs.extend(customParseFormat);
 
 const TEXT_DATE_FORMATS = ['DD-MMM-YY', 'DD-MMM-YYYY', 'DD/MMM/YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY'];
-const GROUPS = ['ANCHOR', 'BODY', 'BRAIN'];
+const GROUPS = ['ANCHOR', 'FOOD', 'BODY', 'BRAIN'];
 // Columns in the Tracker sheet that are not habits.
 const TRACKER_META = ['date', 'day', 'week', 'phase', 'plan', 'applicable', 'done', 'needed', 'brain done',
   'brain needed', 'score', 'result', 'notes'];

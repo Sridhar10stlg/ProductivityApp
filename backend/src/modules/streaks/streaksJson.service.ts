@@ -31,7 +31,7 @@ export const mappingSchema = z.array(
     z.object({
       index: z.number().int(),
       action: z.literal('create'),
-      group: z.enum(['ANCHOR', 'BODY', 'BRAIN']),
+      group: z.enum(['ANCHOR', 'FOOD', 'BODY', 'BRAIN']),
     }),
   ])
 );
@@ -234,7 +234,7 @@ export async function importJson(buffer: Buffer, mapping: ImportMapping) {
 
 // ─── Export ──────────────────────────────────────────────────
 
-const GROUP_COLORS: Record<string, string> = { ANCHOR: '#A3D8FF', BODY: '#FFB726', BRAIN: '#C4A3FF' };
+const GROUP_COLORS: Record<string, string> = { ANCHOR: '#A3D8FF', FOOD: '#FFD180', BODY: '#FFB726', BRAIN: '#C4A3FF' };
 
 export async function exportJson() {
   await ensureDefaults();

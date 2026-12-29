@@ -14,7 +14,7 @@ import { ensureDefaults } from './streaks.service';
 
 export const BACKUP_FORMAT = 'productivity-streaks-backup';
 
-const habitGroup = z.enum(['ANCHOR', 'BODY', 'BRAIN']);
+const habitGroup = z.enum(['ANCHOR', 'FOOD', 'BODY', 'BRAIN']);
 
 export const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -25,6 +25,7 @@ export const backupSchema = z.object({
     productiveThreshold: z.number().min(0).max(1),
     planCThreshold: z.number().min(0).max(1),
     weeklyGoal: z.number().int().min(0).max(7),
+    foodNeeded: z.number().int().min(0).max(50).default(3), // older backups have no Food check
     bodyNeeded: z.number().int().min(0).max(50),
     brainNeeded: z.number().int().min(0).max(50),
     gateEasy: z.number().int().min(0),
@@ -86,6 +87,7 @@ export async function createBackup(): Promise<StreaksBackup> {
       productiveThreshold: settings.productiveThreshold,
       planCThreshold: settings.planCThreshold,
       weeklyGoal: settings.weeklyGoal,
+      foodNeeded: settings.foodNeeded,
       bodyNeeded: settings.bodyNeeded,
       brainNeeded: settings.brainNeeded,
       gateEasy: settings.gateEasy,
@@ -94,7 +96,7 @@ export async function createBackup(): Promise<StreaksBackup> {
     },
     habits: habits.map((h) => ({
       name: h.name,
-      group: h.group as 'ANCHOR' | 'BODY' | 'BRAIN',
+      group: h.group as 'ANCHOR' | 'FOOD' | 'BODY' | 'BRAIN',
       startDate: h.startDate,
       weekdays: h.weekdays,
       weeklyTarget: h.weeklyTarget,

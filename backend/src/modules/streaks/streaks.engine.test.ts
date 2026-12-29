@@ -21,7 +21,7 @@ const baseHabits = (): EngineHabit[] => [
 ];
 
 const ctxOf = (habits = baseHabits(), settings: Partial<EngineContext['settings']> = {}): EngineContext => ({
-  settings: { startDate: START, productiveThreshold: 0.5, planCThreshold: 0.25, weeklyGoal: 5, bodyNeeded: 2, brainNeeded: 1, ...settings },
+  settings: { startDate: START, productiveThreshold: 0.5, planCThreshold: 0.25, weeklyGoal: 5, foodNeeded: 3, bodyNeeded: 2, brainNeeded: 1, ...settings },
   habits,
 });
 
@@ -326,4 +326,21 @@ test('a neutral (all not applicable) past day neither extends nor breaks the ove
   });
   assert.deepEqual(overallStreak(scores, addDays(START, 3)), { current: 2, best: 2 });
   assert.deepEqual(overallChain(scores, addDays(START, 3), 3).map((c) => c.state), ['PRODUCTIVE', 'NA', 'PRODUCTIVE']);
+});
+
+test('Food is its own check: 3 of 4 food habits, and Anchor is counted without them', () => {
+  const habits = [...baseHabits(), habit(10, 'FOOD'), habit(11, 'FOOD'), habit(12, 'FOOD'), habit(13, 'FOOD')];
+  const ctx = ctxOf(habits);
+  const ok = score(record(START, [1, 2, 5, 6, 8, 10, 11, 12]), ctx);
+  assert.equal(ok.result, 'PRODUCTIVE');
+  assert.equal(ok.foodNeeded, 3);
+  assert.equal(ok.foodDone, 3);
+  assert.equal(ok.anchorTotal, 4, 'food habits are not part of the Anchor count');
+  const short = score(record(START, [1, 2, 5, 6, 8, 10, 11]), ctx);
+  assert.equal(short.result, 'NOT_YET');
+  assert.equal(short.foodDone, 2);
+  // Food habits marked not applicable lower what is needed (never more than the group has that day)
+  const fewer = score(record(START, [1, 2, 5, 6, 8, 10], {}, [11, 12]), ctx);
+  assert.equal(fewer.foodNeeded, 2);
+  assert.equal(fewer.result, 'NOT_YET');
 });

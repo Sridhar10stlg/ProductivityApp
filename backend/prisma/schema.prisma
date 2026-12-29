@@ -224,6 +224,7 @@ model HabitSettings {
   productiveThreshold Float    @default(0.5) // share of the day's Anchor habits to do for a productive day
   planCThreshold      Float    @default(0.63)
   weeklyGoal          Int      @default(5)
+  foodNeeded          Int      @default(3) // Food habits to do for a productive day
   bodyNeeded          Int      @default(2) // Body habits to do for a productive day
   brainNeeded         Int      @default(1) // Brain habits to do for a productive day
   gateEasy            Int      @default(30) // LeetCode gate: easy problems
@@ -236,7 +237,7 @@ model HabitSettings {
 model Habit {
   id           Int          @id @default(autoincrement())
   name         String       @unique
-  group        String // ANCHOR, BODY, BRAIN
+  group        String // ANCHOR, FOOD, BODY, BRAIN
   startDate    String? // "YYYY-MM-DD": counts toward the daily total from this date; null = from the beginning
   weekdays     String? // "1,2,3,4,5" (0=Sun..6=Sat): days it is scheduled; null = every day
   weeklyTarget Int? // "do it N days a week" (any days, Monday to Sunday weeks); null = scheduled by weekdays

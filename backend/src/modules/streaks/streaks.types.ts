@@ -8,6 +8,7 @@ export const updateSettingsSchema = z.object({
   productiveThreshold: z.number().gt(0).max(1).optional(),
   planCThreshold: z.number().gt(0).max(1).optional(),
   weeklyGoal: z.number().int().min(1).max(7).optional(),
+  foodNeeded: z.number().int().min(0).max(10).optional(),
   bodyNeeded: z.number().int().min(0).max(10).optional(),
   brainNeeded: z.number().int().min(0).max(10).optional(),
   gateEasy: z.number().int().min(0).optional(),
@@ -15,7 +16,7 @@ export const updateSettingsSchema = z.object({
   gateMedium: z.number().int().min(0).optional(),
 });
 
-export const habitGroupSchema = z.enum(['ANCHOR', 'BODY', 'BRAIN']);
+export const habitGroupSchema = z.enum(['ANCHOR', 'FOOD', 'BODY', 'BRAIN']);
 
 export const createHabitSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),

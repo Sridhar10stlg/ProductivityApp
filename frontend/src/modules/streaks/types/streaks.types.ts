@@ -1,4 +1,4 @@
-export type HabitGroup = 'ANCHOR' | 'BODY' | 'BRAIN';
+export type HabitGroup = 'ANCHOR' | 'FOOD' | 'BODY' | 'BRAIN';
 export type EntryStatus = 'DONE' | 'NA';
 export type DayResult = 'PRODUCTIVE' | 'WELL_SPENT' | 'PLAN_C_OK' | 'NOT_YET';
 export type PlanType = 'A' | 'B' | 'C';
@@ -9,6 +9,7 @@ export interface HabitSettings {
   productiveThreshold: number;
   planCThreshold: number;
   weeklyGoal: number;
+  foodNeeded: number; // Food habits to do for a productive day
   bodyNeeded: number; // Body habits to do for a productive day
   brainNeeded: number; // Brain habits to do for a productive day
   gateEasy: number;
@@ -46,6 +47,8 @@ export interface DayScore {
   anchorDone: number;
   anchorNeeded: number;
   anchorTotal: number;
+  foodDone: number;
+  foodNeeded: number;
   bodyDone: number;
   bodyNeeded: number;
   brainDone: number;
@@ -221,12 +224,14 @@ export interface JsonImportResult {
 
 export const GROUP_LABELS: Record<HabitGroup, string> = {
   ANCHOR: 'Anchor',
+  FOOD: 'Food',
   BODY: 'Body',
   BRAIN: 'Brain',
 };
 
 export const GROUP_COLORS: Record<HabitGroup, string> = {
   ANCHOR: '#1976d2',
+  FOOD: '#e65100',
   BODY: '#2e7d32',
   BRAIN: '#7b1fa2',
 };
