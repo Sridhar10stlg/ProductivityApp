@@ -354,3 +354,11 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 4. Open **To-Do**, pick a task, scroll to **Workbook details**. In **Tools / Technology / Skills** type a new tool and press Enter. Go to Worklog > Lists: it is there at once.
 5. The same works for **Nature of Work**, **Account** and **Project / Work** (a project goes under the chosen account). The line under the fields says so and links to the Lists page.
 6. Tick a task off with the "Log to Workbook" dialog: new text typed into its dropdowns joins the lists the same way.
+
+## AQ. Add a timed task to your calendar (phone alert while the laptop is off)
+
+1. In **To-Do > My Day**, open a task and give it a From time (and a To time). Under the time boxes two buttons appear: **Add to Google Calendar** and **Download .ics**.
+2. Click **Add to Google Calendar**: Google Calendar opens in a new tab with the title, today's date and the times filled in. Press Save there. With no To time the event is 30 minutes long.
+3. Click **Download .ics**: a file named after the task downloads. Open it (double-click, or import it in Google/Outlook/Apple Calendar): the event has a 10 minute alert before the start.
+4. Check your phone: the Google Calendar app shows the event and alerts you at the calendar's default time (the .ics file asks for 10 minutes).
+5. Change the time on the task: the buttons use the new time. The calendar event is not updated by itself (delete the old one and add again). Clearing the time hides the buttons.

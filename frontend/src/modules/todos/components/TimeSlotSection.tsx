@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Button, TextField, Typography } from '@mui/material';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import { useUpdateTaskMutation, useGetReminderStatusQuery, useSendTestEmailMutation } from '../store/todoApi';
+import EventIcon from '@mui/icons-material/Event';
 import type { Task } from '../types/todo.types';
+import { ALERT_MINUTES, calendarEvent, downloadIcs, googleCalendarUrl } from '../utils/calendarLink';
 
 // The time slot of a My Day task ("Important meeting 14:00 to 14:30"). The server e-mails a reminder before the start and a
 // message when the end has passed and the task is still open.
@@ -38,6 +40,9 @@ export function TimeSlotSection({ task }: { task: Task }) {
     }
   };
 
+  // only for the saved slot (what the server has), not a half-typed one
+  const event = calendarEvent(task);
+
   return (
     <Box data-testid="time-slot">
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -66,6 +71,14 @@ export function TimeSlotSection({ task }: { task: Task }) {
             <Button size="small" onClick={test} disabled={sending} sx={{ ml: 1 }} data-testid="slot-test-mail">Send test e-mail</Button>
           )}
         </Typography>
+      )}
+      {event && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
+          <EventIcon fontSize="small" color="action" />
+          <Button size="small" component="a" href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" data-testid="slot-gcal">Add to Google Calendar</Button>
+          <Button size="small" onClick={() => downloadIcs(event, task.ticketKey, task.title)} data-testid="slot-ics">Download .ics</Button>
+          <Typography variant="caption" color="text.secondary">Your phone then alerts you even when this laptop is off. The .ics file carries a {ALERT_MINUTES}-minute alert; Google uses your calendar's default.</Typography>
+        </Box>
       )}
       {note && <Typography variant="caption" color={note.ok ? 'success.main' : 'error'} display="block">{note.text}</Typography>}
     </Box>
