@@ -313,22 +313,19 @@ export async function importFromExcel(buffer: Buffer, options: { overwriteSettin
             create: { date: day.date, plan: day.plan, notes: day.notes },
           });
 
-          const habitIds: number[] = [];
           const rows: { dayId: number; habitId: number; status: string }[] = [];
           for (const habit of tracker.habits) {
             const h = byName.get(habit.name.toLowerCase());
-            if (!h) {
-              missing.add(habit.name);
-              continue;
-            }
-            habitIds.push(h.id);
+            if (!h) missing.add(habit.name);
           }
           for (const e of day.entries) {
             const h = byName.get(e.habitName.toLowerCase());
             if (h) rows.push({ dayId: record.id, habitId: h.id, status: e.status });
           }
 
-          await tx.habitEntry.deleteMany({ where: { dayId: record.id, habitId: { in: habitIds } } });
+          // Only habits the file actually ticks are replaced; a blank cell never clears an existing tick
+          const filled = Array.from(new Set(rows.map((r) => r.habitId)));
+          await tx.habitEntry.deleteMany({ where: { dayId: record.id, habitId: { in: filled } } });
           if (rows.length > 0) await tx.habitEntry.createMany({ data: rows });
           result.daysImported++;
           result.entriesImported += rows.length;

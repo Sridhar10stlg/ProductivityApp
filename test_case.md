@@ -378,3 +378,9 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 2. Tick 3 Food habits, half of the Anchor habits, 2 Body and 1 Brain: the day shows Productive. Untick one Food habit: it falls back to "Not yet" and the hint says "1 more Food".
 3. Streaks > Settings: **Food habits needed** is next to Body and Brain; the sentence under the fields lists all four checks. Changing it recalculates every past day.
 4. In Settings, a habit's group can be set to Food (new habits too).
+
+## AT. Streaks Excel import never clears a blank tick
+1. On Streaks > Today, tick a habit (say LeetCode) for a day, e.g. today.
+2. Import a tracker Excel that contains that same day with the LeetCode cell blank (other habits filled).
+3. After import, the LeetCode tick is still there; the habits the file did fill are updated to the file's values.
+4. Problems already in the LeetCode log stay; only rows with a new date + problem are added.
