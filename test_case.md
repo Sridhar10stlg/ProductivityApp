@@ -384,3 +384,9 @@ Set up e-mail once: in `backend/.env` add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (a 
 2. Import a tracker Excel that contains that same day with the LeetCode cell blank (other habits filled).
 3. After import, the LeetCode tick is still there; the habits the file did fill are updated to the file's values.
 4. Problems already in the LeetCode log stay; only rows with a new date + problem are added.
+
+## AU. Delete icon on every To-Do row
+1. Open **/todos**: each row now has a small bin icon next to the star (it turns red on hover).
+2. Click it: a "Delete" confirmation asks first and names the task (and how many items sit under it). Cancel keeps the task and does not open the side panel.
+3. Confirm: the task disappears with its sub-tasks and steps. Works for sub-task and step rows too.
+4. With a task open in the side panel, delete that same task from its row: the panel closes.

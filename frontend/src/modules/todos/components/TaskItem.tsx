@@ -1,14 +1,18 @@
-import { useDispatch } from 'react-redux';
+import { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Box, Checkbox, Typography, IconButton, Tooltip } from '@mui/material';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import RepeatIcon from '@mui/icons-material/Repeat';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import dayjs from 'dayjs';
-import { useUpdateTaskMutation } from '../store/todoApi';
-import { setRepeatNotice } from '../store/todoUiSlice';
+import { useUpdateTaskMutation, useDeleteTaskMutation } from '../store/todoApi';
+import { setRepeatNotice, selectTask } from '../store/todoUiSlice';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
+import type { RootState } from '../../../store';
 import { useCompleteItem } from '../hooks/useCompleteItem';
 import { describeRepeat } from '../utils/repeat';
 import { TicketTag } from './TicketTag';
@@ -30,7 +34,11 @@ interface TaskItemProps {
 
 export function TaskItem({ task, selected, onClick, tree }: TaskItemProps) {
   const [updateTask] = useUpdateTaskMutation();
+  const [deleteTask] = useDeleteTaskMutation();
   const dispatch = useDispatch();
+  const selectedTaskId = useSelector((state: RootState) => state.todoUi.selectedTaskId);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const underneath = task.children.reduce((n, c) => n + 1 + (c.children?.length ?? 0), 0);
 
   // Completing a repeating task creates the next one: say when it is due, with an Undo
   const { toggle, dialog } = useCompleteItem((result) => {
@@ -46,6 +54,13 @@ export function TaskItem({ task, selected, onClick, tree }: TaskItemProps) {
   const toggleImportant = (e: React.MouseEvent) => {
     e.stopPropagation();
     updateTask({ id: task.id, data: { important: !task.important } });
+  };
+
+  const handleDelete = async () => {
+    setConfirmDelete(false);
+    await deleteTask(task.id);
+    // Close the side panel if it was showing this item (or something under it, which goes with it)
+    if (selectedTaskId === task.id) dispatch(selectTask(null));
   };
 
   const isOverdue = task.dueDate && !task.completed && dayjs(task.dueDate).isBefore(dayjs(), 'day');
@@ -155,7 +170,23 @@ export function TaskItem({ task, selected, onClick, tree }: TaskItemProps) {
           <StarBorderIcon fontSize="small" sx={{ color: 'text.disabled' }} />
         )}
       </IconButton>
+      <Tooltip title="Delete">
+        <IconButton size="small" aria-label={`Delete ${task.title}`} data-testid="task-delete" onClick={(e) => { e.stopPropagation(); setConfirmDelete(true); }}>
+          <DeleteOutlineIcon fontSize="small" sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }} />
+        </IconButton>
+      </Tooltip>
       {dialog}
+      <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'contents' }}>
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete"
+        message={underneath > 0
+          ? `Delete "${task.title}" and the ${underneath} ${underneath === 1 ? 'item' : 'items'} under it? This cannot be undone.`
+          : `Delete "${task.title}"? This cannot be undone.`}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
+      </Box>
     </Box>
   );
 }
